@@ -1,0 +1,24 @@
+<resources>
+    <item type="id" name="settings" />
+    <item type="id" name="import_calendar" />
+    <item type="id" name="first_weekday" />
+    <item type="id" name="period" />
+    <item type="id" name="month_mode" />
+    <item type="id" name="year_mode" />
+    <item type="id" name="go_today" />
+    <item type="id" name="previous" />
+    <item type="id" name="next" />
+    <item type="id" name="palette" />
+    <item type="id" name="week_mode" />
+    <item type="id" name="agenda" />
+    <item type="id" name="agenda_date" />
+    <item type="id" name="add_event" />
+    <item type="id" name="event_title_field" />
+    <item type="id" name="start_date" />
+    <item type="id" name="end_date" />
+    <item type="id" name="start_time_control" />
+    <item type="id" name="end_time_control" />
+    <item type="id" name="colour_control" />
+    <item type="id" name="save_event" />
+    <item type="id" name="all_day_control" />
+</resources>

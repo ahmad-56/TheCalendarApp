@@ -1,0 +1,230 @@
+package com.peakcalendar.app
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.database.ContentObserver
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.text.Layout
+import java.time.Month
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** The scenery and lettering keep their display lists while the small motif layer animates. */
+internal class MonthCover(
+    context: Context, style: CalendarStyle, month: Month, year: String, period: String, weekly: Boolean
+) : FrameLayout(context) {
+    private val scene = SeasonIllustration(style, month)
+    private val motion = MonthMotion(context, scene)
+    private val yearLabel = context.label(year, 13, scene.yearInk).apply {
+        typeface = resources.getFont(R.font.rubik_medium)
+        letterSpacing = .10f
+    }
+    private val titleLabel = context.label(period, if (weekly) 31 else 44, scene.titleInk).apply {
+        id = R.id.period
+        typeface = resources.getFont(R.font.rubik_bold)
+        letterSpacing = -.015f
+    }
+    private val preferredTitleSize = titleLabel.textSize
+    private val preferredYearSize = yearLabel.textSize
+    private val yearBounds = Rect()
+    private val titleBounds = Rect()
+
+    init {
+        background = context.shape(scene.sky, style.radius - 2)
+        clipToOutline = true
+        isFocusable = true
+        contentDescription = "$period, $year"
+        if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        setOnClickListener { motion.accent() }
+        val landscape = object : View(context) {
+            init {
+                // Rasterize the static curves once with coverage antialiasing. The moving
+                // motifs stay on a separate layer and never invalidate this backing image.
+                setLayerType(LAYER_TYPE_SOFTWARE, null)
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            override fun onDraw(canvas: Canvas) {
+                if (height > 0) inScene(canvas) { w -> scene.landscape(canvas, w) }
+            }
+        }
+        addView(landscape, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(motion, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        for (label in arrayOf(yearLabel, titleLabel)) {
+            label.setSingleLine()
+            label.gravity = Gravity.START or Gravity.TOP
+            label.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+            AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.animate_month)))
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        val inset = (min(height / 156f, width / 384f) * 20f).roundToInt()
+        val available = (width * LABEL_END - inset).coerceAtLeast(1f)
+        fun sizeLabel(label: TextView, preferredSize: Float, bounds: Rect) {
+            val paint = label.paint
+            val currentSize = paint.textSize
+            val widthInEm = Layout.getDesiredWidth(label.text, paint) / currentSize
+            val size = min(preferredSize, (available - 2f) / widthInEm.coerceAtLeast(.01f)).coerceAtLeast(1f)
+            if (label.textSize != size) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+            paint.getTextBounds(label.text.toString(), 0, label.text.length, bounds)
+            val params = label.layoutParams as LayoutParams
+            params.width = available.toInt().coerceAtLeast(1)
+        }
+        sizeLabel(yearLabel, preferredYearSize, yearBounds)
+        sizeLabel(titleLabel, preferredTitleSize, titleBounds)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val unit = min(height / 156f, width / 384f)
+        val gutter = (20f * unit).roundToInt()
+        val titleBaseline = (height * .535f).roundToInt()
+        val yearBaseline = titleBaseline + titleBounds.top - (8f * unit).roundToInt() - yearBounds.bottom
+        fun align(label: TextView, bounds: Rect, baseline: Int) {
+            // Align the ink, including the different side bearings of "1", "J", "O", etc.
+            val x = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                val advance = Layout.getDesiredWidth(label.text, label.paint)
+                width - gutter - label.measuredWidth + (advance - bounds.right).roundToInt()
+            } else gutter - bounds.left
+            val y = baseline - label.baseline
+            label.layout(x, y, x + label.measuredWidth, y + label.measuredHeight)
+        }
+        align(yearLabel, yearBounds, yearBaseline)
+        align(titleLabel, titleBounds, titleBaseline)
+    }
+
+    companion object {
+        // All scenes reserve the upper start edge of the card for the date.
+        const val LABEL_END = .58f
+    }
+}
+
+private inline fun View.inScene(canvas: Canvas, draw: (Float) -> Unit) {
+    val scale = height / 156f
+    canvas.save()
+    if (layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+        canvas.translate(width.toFloat(), 0f)
+        canvas.scale(-1f, 1f)
+    }
+    canvas.scale(scale, scale)
+    draw(width / scale)
+    canvas.restore()
+}
+
+private class MonthMotion(context: Context, private val scene: SeasonIllustration) :
+    View(context), ViewTreeObserver.OnScrollChangedListener {
+    private val visibleBounds = Rect()
+    private val frame = Runnable { invalidate() }
+    private var aggregated = false
+    private var playing = false
+    private var elapsed = 0L
+    private var started = 0L
+    private var pulseStart = -1L
+    private var initialStrength = 0f
+    private var durationScale = 1f
+    private val settings = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = readSettings()
+    }
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnScrollChangedListener(this)
+        context.contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, settings)
+        readSettings()
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnScrollChangedListener(this)
+        context.contentResolver.unregisterContentObserver(settings)
+        setPlaying(false)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        aggregated = isVisible
+        updatePlayback()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (w > 0 && h > 0) scene.prepareMotifs(min(h / 156f, w / 384f) * 1.25f)
+        updatePlayback()
+    }
+    override fun onScrollChanged() = updatePlayback()
+
+    private fun readSettings() {
+        setPlaying(false)
+        durationScale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        updatePlayback()
+    }
+
+    private fun updatePlayback() = setPlaying(aggregated && isAttachedToWindow && durationScale > 0f &&
+        ValueAnimator.areAnimatorsEnabled() && getLocalVisibleRect(visibleBounds))
+
+    private fun setPlaying(next: Boolean) {
+        if (playing == next) return
+        val now = SystemClock.uptimeMillis()
+        if (next) started = now else {
+            elapsed = sceneTime(now) % scene.duration
+            pulseStart = -1L
+        }
+        playing = next
+        removeCallbacks(frame)
+        invalidate()
+    }
+
+    private fun sceneTime(now: Long) = elapsed + if (playing) ((now - started) / durationScale).toLong() else 0L
+
+    private fun strength(now: Long): Float {
+        if (pulseStart < 0) return 0f
+        val t = ((now - pulseStart) / (1800f * durationScale)).coerceIn(0f, 1f)
+        val rising = t < .40f
+        val u = if (rising) t / .40f else (1f - t) / .60f
+        val smooth = u * u * (3f - 2f * u)
+        return if (rising) initialStrength + (1f - initialStrength) * smooth else smooth
+    }
+
+    fun accent() {
+        if (!playing) return
+        val now = SystemClock.uptimeMillis()
+        initialStrength = strength(now)
+        pulseStart = now
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (height == 0) return
+        val now = SystemClock.uptimeMillis()
+        val phase = (sceneTime(now) % scene.duration).toFloat() / scene.duration
+        inScene(canvas) { w -> scene.motifs(canvas, w, phase, strength(now)) }
+        if (playing) {
+            removeCallbacks(frame)
+            postOnAnimationDelayed(frame, 36L)
+        }
+    }
+}

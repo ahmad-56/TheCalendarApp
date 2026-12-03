@@ -1,0 +1,328 @@
+package com.peakcalendar.app
+
+import android.app.Dialog
+import android.app.DialogFragment
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.text.format.DateFormat
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.*
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+internal fun Context.timeLabel(time: LocalTime): String {
+    val pattern = if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"
+    return time.format(DateTimeFormatter.ofPattern(pattern, resources.configuration.locales[0]))
+}
+
+@Suppress("DEPRECATION")
+class EventEditorDialog : DialogFragment() {
+    private lateinit var ctx: Context
+    private lateinit var style: CalendarStyle
+    private lateinit var nameField: EditText
+    private lateinit var notesField: EditText
+    private lateinit var allDay: Switch
+    private lateinit var date: LocalDate
+    private lateinit var endDate: LocalDate
+    private lateinit var start: LocalTime
+    private lateinit var end: LocalTime
+    private lateinit var color: EventColor
+    private lateinit var dial: EventDial
+    private lateinit var error: TextView
+    private val dates = mutableListOf<TextView>()
+    private val times = mutableListOf<TextView>()
+    private val dialogTheme get() = if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight
+
+    private fun dp(v: Int) = ctx.dp(v)
+    private fun column() = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
+    private fun LinearLayout.gap(n: Int) = addView(Space(ctx), dp(n), dp(n))
+    private fun LinearLayout.flex(view: View, weight: Float = 1f) = addView(view, LinearLayout.LayoutParams(0, -2, weight))
+    private fun caption(id: Int) = ctx.label(getString(id), 13, style.ink, true)
+
+    override fun onCreateDialog(saved: Bundle?): Dialog {
+        val data = saved ?: arguments
+        style = CalendarStyle.valueOf(arguments.getString("style")!!)
+        ctx = ContextThemeWrapper(activity, dialogTheme)
+        date = LocalDate.parse(data.getString("date"))
+        endDate = LocalDate.parse(data.getString("endDate") ?: date.toString())
+        start = LocalTime.parse(data.getString("start"))
+        end = LocalTime.parse(data.getString("end"))
+        color = EventColor.valueOf(data.getString("color")!!)
+        dates.clear()
+        times.clear()
+        val editing = arguments.getBoolean("editing")
+        val shell = column().apply {
+            background = ctx.shape(style.surface, 26, style.edge)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isFocusableInTouchMode = true
+        }
+        dial = EventDial(ctx)
+        shell.addView(row().apply {
+            background = ctx.shape(style.cover, 18)
+            setPadding(dp(14), dp(8), dp(10), dp(8))
+            flex(ctx.label(getString(if (editing) R.string.edit_event else R.string.new_event), 28, style.ink, true).apply {
+                typeface = resources.getFont(R.font.dm_sans_display)
+                letterSpacing = -.035f
+            })
+            addView(dial, dp(48), dp(48))
+            if (editing) {
+                gap(6)
+                addView(ctx.trashAction(style, ::confirmDelete), dp(48), dp(48))
+            }
+        })
+        val fields = column().apply { setPadding(dp(4), dp(12), dp(4), dp(4)) }
+        fun input(value: String?, multiline: Boolean) = EditText(ctx).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                (if (multiline) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+            if (!multiline) setSingleLine() else maxLines = 4
+            textSize = if (multiline) 15f else 19f
+            typeface = resources.getFont(if (multiline) R.font.dm_sans else R.font.dm_sans_medium)
+            setTextColor(style.ink)
+            setHintTextColor(style.muted)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            minHeight = dp(46)
+            background = ctx.shape(style.paper, 13, style.rule)
+            setText(value)
+        }
+        nameField = input(data.getString("title"), false).apply {
+            id = R.id.event_title_field
+            hint = getString(R.string.event_title)
+        }
+        fields.addView(nameField)
+        fields.gap(10)
+        allDay = Switch(ctx).apply {
+            id = R.id.all_day_control
+            text = getString(R.string.all_day)
+            setTextColor(style.ink)
+            textSize = 15f
+            typeface = resources.getFont(R.font.dm_sans_medium)
+            switchPadding = dp(8)
+            minimumHeight = dp(48)
+            isChecked = data.getBoolean("allDay")
+        }
+        val options = row()
+        options.flex(allDay)
+        options.gap(14)
+        options.flex(colorDropdown())
+        fields.addView(options)
+        fields.gap(8)
+        fields.addView(scheduleRow(true))
+        fields.gap(7)
+        fields.addView(scheduleRow(false))
+        error = ctx.label("", 13, style.ink, true).apply {
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        fields.addView(error)
+        fields.gap(12)
+        fields.addView(caption(R.string.notes))
+        fields.gap(4)
+        notesField = input(data.getString("notes"), true)
+        fields.addView(notesField)
+        shell.addView(ScrollView(ctx).apply { addView(fields) }, LinearLayout.LayoutParams(-1, -2, 1f))
+        allDay.setOnCheckedChangeListener { _, _ -> refresh() }
+        refresh()
+        shell.addView(PopupActions(ctx, style, R.string.save, android.R.string.cancel, ::dismiss, ::save))
+        return Dialog(ctx, dialogTheme).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(shell)
+            window?.apply {
+                setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val width = minOf(resources.displayMetrics.widthPixels - dp(12), dp(560))
+        dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun colorDropdown(): Spinner {
+        val options = EventColor.entries
+        fun item(index: Int, collapsed: Boolean) = row().apply {
+            val item = options[index]
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            minimumHeight = dp(46)
+            addView(View(ctx).apply { background = ctx.shape(item.argb, 12, style.edge) }, dp(18), dp(18))
+            gap(7)
+            flex(ctx.label(getString(item.label), 15, style.ink, true))
+            if (collapsed) addView(ctx.label("▾", 14, style.ink))
+        }
+        return Spinner(ctx, Spinner.MODE_DROPDOWN).apply {
+            id = R.id.colour_control
+            contentDescription = getString(R.string.event_color)
+            background = ctx.ripple(style, style.paper, 16, style.edge)
+            setPopupBackgroundDrawable(ctx.shape(style.surface, 14, style.edge))
+            dropDownWidth = dp(160)
+            adapter = object : BaseAdapter() {
+                override fun getCount() = options.size
+                override fun getItem(position: Int) = options[position]
+                override fun getItemId(position: Int) = position.toLong()
+                override fun getView(position: Int, convert: View?, parent: ViewGroup) = item(position, true)
+                override fun getDropDownView(position: Int, convert: View?, parent: ViewGroup) = item(position, false)
+            }
+            setSelection(color.ordinal)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>) = Unit
+                override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
+                    color = options[position]
+                    refresh()
+                }
+            }
+        }
+    }
+
+    private fun scheduleRow(first: Boolean): LinearLayout {
+        val block = row().apply {
+            background = ctx.shape(if (first) style.tileOne else style.tileTwo, 18)
+            setPadding(dp(10), dp(7), dp(8), dp(7))
+        }
+        val dateText = ctx.label("", 15, style.ink, true)
+        dates += dateText
+        val captionId = if (first) R.string.starts else R.string.ends
+        block.flex(column().apply {
+            id = if (first) R.id.start_date else R.id.end_date
+            background = ctx.ripple(style, Color.TRANSPARENT, 12)
+            minimumHeight = dp(48)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ctx.label(getString(captionId).uppercase(resources.configuration.locales[0]), 11, style.muted, true).apply { letterSpacing = .08f })
+            addView(dateText)
+            isFocusable = true
+            setOnClickListener { pickDate(first) }
+        })
+        block.gap(6)
+        val time = ctx.label("", 22, style.ink, true).apply {
+            id = if (first) R.id.start_time_control else R.id.end_time_control
+            typeface = resources.getFont(R.font.dm_sans_display)
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+            minimumHeight = dp(48)
+            setPadding(dp(9), dp(4), dp(9), dp(4))
+            background = ctx.ripple(style, style.surface, 14)
+            isFocusable = true
+            useAgendaPress()
+            setOnClickListener {
+                if (childFragmentManager.findFragmentByTag("time") == null)
+                    EventTimePicker.new(if (first) start else end, first, style).show(childFragmentManager, "time")
+            }
+        }
+        times += time
+        block.addView(time)
+        return block
+    }
+
+    private fun refresh() {
+        if (!::error.isInitialized || dates.size != 2) return
+        error.visibility = View.GONE
+        listOf(date, endDate).forEachIndexed { i, day ->
+            val caption = getString(if (i == 0) R.string.starts else R.string.ends)
+            dates[i].text = ctx.calendarDate(day, year = day.year != LocalDate.now().year)
+            (dates[i].parent as View).contentDescription = caption + ", " + dates[i].text
+            times[i].text = ctx.timeLabel(if (i == 0) start else end)
+            times[i].contentDescription = caption + ", " + times[i].text
+            times[i].visibility = if (allDay.isChecked) View.GONE else View.VISIBLE
+        }
+        dial.bind(start, color.argb, Color.rgb(34, 28, 37), allDay.isChecked)
+    }
+
+    private fun moveStart(day: LocalDate, time: LocalTime) {
+        val duration = Duration.between(date.atTime(start), endDate.atTime(end))
+        date = day
+        start = time
+        val nextEnd = day.atTime(time).plus(if (duration.isNegative || duration.isZero) Duration.ofHours(1) else duration)
+            .coerceAtMost(LocalDateTime.of(9999, 12, 31, 23, 59))
+        endDate = nextEnd.toLocalDate()
+        end = nextEnd.toLocalTime()
+    }
+
+    internal fun pickedTime(first: Boolean, value: LocalTime) {
+        if (first) moveStart(date, value) else end = value
+        refresh()
+    }
+
+    private fun pickDate(first: Boolean) {
+        val day = if (first) date else endDate
+        if (childFragmentManager.findFragmentByTag("date") == null)
+            EventDatePicker.new(day, first, style).show(childFragmentManager, "date")
+    }
+
+    internal fun pickedDate(first: Boolean, day: LocalDate) {
+        if (first) moveStart(day, start) else endDate = day
+        refresh()
+    }
+
+    private fun save() {
+        val title = nameField.text.toString().trim()
+        if (title.isEmpty()) {
+            error.text = getString(R.string.title_required)
+            error.visibility = View.VISIBLE
+            nameField.requestFocus()
+            return
+        }
+        if (endDate < date || (!allDay.isChecked && endDate.atTime(end) <= date.atTime(start))) {
+            error.text = getString(R.string.time_order_full)
+            error.visibility = View.VISIBLE
+            return
+        }
+        val event = CalendarEvent(arguments.getString("eventId")!!, title, date, start.takeUnless { allDay.isChecked },
+            end.takeUnless { allDay.isChecked }, color, notesField.text.toString().trim(), endDate)
+        (activity as MainActivity).saveEvent(event)
+        dismiss()
+    }
+
+    private fun confirmDelete() {
+        val prompt = ctx.label(getString(R.string.delete_named_event, nameField.text.toString().trim()), 16, style.ink).apply {
+            setPadding(dp(8), dp(16), dp(8), dp(12))
+        }
+        calendarPopup(ctx, style, getString(R.string.delete_event), prompt, R.string.delete_event) {
+            (activity as MainActivity).deleteEvent(arguments.getString("eventId")!!)
+            dismiss()
+        }.show()
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("date", date.toString())
+        out.putString("endDate", endDate.toString())
+        out.putString("start", start.toString())
+        out.putString("end", end.toString())
+        out.putString("color", color.name)
+        out.putString("title", nameField.text.toString())
+        out.putString("notes", notesField.text.toString())
+        out.putBoolean("allDay", allDay.isChecked)
+    }
+
+    companion object {
+        internal fun new(date: LocalDate, event: CalendarEvent?, style: CalendarStyle) = EventEditorDialog().apply {
+            arguments = Bundle().apply {
+                putString("style", style.name)
+                putString("eventId", event?.id ?: UUID.randomUUID().toString())
+                putBoolean("editing", event != null)
+                putString("date", (event?.date ?: date).toString())
+                putString("endDate", (event?.endDate ?: date).toString())
+                putString("title", event?.title.orEmpty())
+                putString("notes", event?.notes.orEmpty())
+                putString("start", (event?.start ?: LocalTime.of(9, 0)).toString())
+                putString("end", (event?.end ?: LocalTime.of(10, 0)).toString())
+                putString("color", (event?.color ?: EventColor.VIOLET).name)
+                putBoolean("allDay", event != null && event.start == null)
+            }
+        }
+    }
+}

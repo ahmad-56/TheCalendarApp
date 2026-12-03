@@ -1,0 +1,95 @@
+package com.peakcalendar.app
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.*
+
+internal fun Context.trashAction(style: CalendarStyle, action: () -> Unit) = ImageButton(this).apply {
+    contentDescription = resources.getString(R.string.delete_event)
+    setImageResource(R.drawable.delete_event)
+    setColorFilter(style.ink)
+    background = ripple(style, style.tileTwo, 16, style.edge)
+    setPadding(dp(12), dp(12), dp(12), dp(12))
+    useAgendaPress()
+    setOnClickListener { action() }
+}
+
+internal fun calendarPopup(
+    ctx: Context, style: CalendarStyle, title: String, content: View,
+    confirm: Int? = null, onConfirm: () -> Unit = {}
+): Dialog {
+    lateinit var dialog: Dialog
+    val actions = PopupActions(ctx, style, if (confirm == null) android.R.string.cancel else confirm,
+        if (confirm == null) null else android.R.string.cancel,
+        { dialog.dismiss() }, { onConfirm(); dialog.dismiss() })
+    dialog = calendarPopup(ctx, style, title, content, actions)
+    return dialog
+}
+
+internal class PopupActions(ctx: Context, private val style: CalendarStyle, primary: Int, secondary: Int?,
+    onSecondary: () -> Unit, onPrimary: () -> Unit) : LinearLayout(ctx) {
+    private fun action(label: Int, fill: Int, ink: Int, click: () -> Unit) = Button(context).apply {
+        setText(label)
+        isAllCaps = false
+        typeface = resources.getFont(R.font.dm_sans_medium)
+        textSize = 15f
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = context.dp(48)
+        setTextColor(ink)
+        background = context.ripple(style, fill, 17, style.edge)
+        setPadding(context.dp(8), 0, context.dp(8), 0)
+        useAgendaPress()
+        setOnClickListener { click() }
+    }
+    val secondaryButton = action(secondary ?: android.R.string.cancel, style.paper, style.ink, onSecondary)
+    val primaryButton = action(primary, style.highlight, style.onHighlight, onPrimary)
+    init {
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        setPadding(0, ctx.dp(8), 0, 0)
+        if (secondary != null) addView(secondaryButton, LayoutParams(0, -2, 1f).apply { marginEnd = ctx.dp(8) })
+        if (primary == R.string.delete_event) addView(ctx.trashAction(style, onPrimary), LayoutParams(0, ctx.dp(48), 1f))
+        else addView(primaryButton, LayoutParams(0, -2, 1f))
+        if (primary == R.string.save) primaryButton.id = R.id.save_event
+    }
+}
+
+internal fun calendarPopup(ctx: Context, style: CalendarStyle, title: String, content: View, actions: PopupActions): Dialog {
+    val theme = if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight
+    val dialog = Dialog(ctx, theme)
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+    val panel = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.shape(style.surface, 24, style.edge)
+        setPadding(ctx.dp(12), ctx.dp(12), ctx.dp(12), ctx.dp(12))
+    }
+    panel.addView(ctx.label(title, 23, style.ink, true).apply {
+        background = ctx.shape(style.cover, 15)
+        typeface = resources.getFont(R.font.dm_sans_display)
+        setPadding(ctx.dp(13), ctx.dp(9), ctx.dp(13), ctx.dp(9))
+    })
+    panel.addView(ScrollView(ctx).apply { addView(content) }, LinearLayout.LayoutParams(-1, -2, 1f))
+    panel.addView(actions)
+    dialog.setContentView(panel)
+    dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    dialog.setOnShowListener {
+        dialog.window?.setLayout(minOf(ctx.resources.displayMetrics.widthPixels - ctx.dp(24), ctx.dp(460)),
+            ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+    return dialog
+}
+
+internal fun LinearLayout.wheelColumn(ctx: Context, palette: CalendarStyle, label: Int, wheel: PickerWheel, weight: Float = 1f) {
+    val column = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(ctx.label(ctx.getString(label), 12, palette.muted, true).apply { gravity = Gravity.CENTER })
+        addView(wheel)
+    }
+    addView(column, LinearLayout.LayoutParams(0, -2, weight))
+}

@@ -1,0 +1,40 @@
+# Android and Gradle build output
+.gradle/
+.kotlin/
+build/
+captures/
+.cxx/
+.externalNativeBuild/
+/*.apk
+/*.aab
+
+# Machine-local SDK, signing, and editor files
+local.properties
+/key.properties
+*.jks
+*.keystore
+.idea/
+*.iml
+/.vscode/*
+!/.vscode/tasks.json
+!/.vscode/launch.json
+!/.vscode/extensions.json
+
+# Local AI tooling and one-off assistant scripts
+/.codex/
+/.agents/
+/.claude/
+/.cursor/
+/.ai/
+/ai-scripts/
+/scripts/ai/
+
+# Generated calendar screenshots and comparison boards
+/design-previews/
+
+# OS metadata and temporary editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~

@@ -1,0 +1,37 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build and test Peak Calendar",
+            "type": "process",
+            "command": "./gradlew",
+            "args": [":app:assembleDebug", ":app:testDebugUnitTest"],
+            "windows": {
+                "command": "powershell.exe",
+                "args": [
+                    "-NoProfile",
+                    "-Command",
+                    "if (Test-Path '.gradle/config.properties') { $projectJdk = (Get-Content -Raw '.gradle/config.properties' | ConvertFrom-StringData)['java.home']; if ($projectJdk -and (Test-Path (Join-Path $projectJdk 'bin/java.exe'))) { $env:JAVA_HOME = $projectJdk } }; & .\\gradlew.bat :app:assembleDebug :app:testDebugUnitTest; exit $LASTEXITCODE"
+                ]
+            },
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "Run Peak Calendar on emulator",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "RemoteSigned",
+                "-File",
+                "${workspaceFolder}/scripts/run-emulator.ps1"
+            ],
+            "dependsOn": "Build and test Peak Calendar",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        }
+    ]
+}
