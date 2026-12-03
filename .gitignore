@@ -29,8 +29,17 @@ local.properties
 /ai-scripts/
 /scripts/ai/
 
-# Generated calendar screenshots and comparison boards
+# Local ChatGPT/Codex exports, drafts, and generated design previews
+/ai-output/
+/chatgpt-exports/
 /design-previews/
+
+# Local calendar exports, environment values, and test logs
+/calendar-exports/
+.env
+.env.*
+!.env.example
+*.log
 
 # OS metadata and temporary editor files
 .DS_Store

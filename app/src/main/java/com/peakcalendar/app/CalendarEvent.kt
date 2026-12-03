@@ -33,13 +33,35 @@ internal fun List<CalendarEvent>.nextEvent(now: LocalDateTime): CalendarEvent? =
 internal fun List<CalendarEvent>.onDate(date: LocalDate) =
     filter { it.occursOn(date) }.sortedWith(compareBy({ it.start }, { it.title }, { it.id }))
 
+internal fun List<CalendarEvent>.countsByDay(first: LocalDate, last: LocalDate): IntArray {
+    val firstDay = first.toEpochDay()
+    val lastDay = last.toEpochDay()
+    val changes = IntArray((lastDay - firstDay).toInt() + 2)
+    for (event in this) {
+        val start = maxOf(firstDay, event.date.toEpochDay())
+        val end = minOf(lastDay, event.endDate.toEpochDay())
+        if (start <= end) {
+            // Each inclusive span adds one event until the day after it ends.
+            changes[(start - firstDay).toInt()]++
+            changes[(end - firstDay).toInt() + 1]--
+        }
+    }
+    return IntArray(changes.size - 1).also { counts ->
+        var count = 0
+        for (day in counts.indices) {
+            count += changes[day]
+            counts[day] = count
+        }
+    }
+}
+
 /** Reapply outstanding edits after each acknowledgement so a failed early edit cannot undo a later one. */
 internal class EventChanges {
     data class Change(val id: String, val event: CalendarEvent?)
     private val stored = mutableMapOf<String, CalendarEvent>()
     private val pending = mutableListOf<Change>()
 
-    fun load(events: List<CalendarEvent>) { stored.putAll(events.associateBy { it.id }) }
+    fun load(events: List<CalendarEvent>) { events.forEach { stored[it.id] = it } }
 
     fun stage(change: Change) { pending.add(change) }
 

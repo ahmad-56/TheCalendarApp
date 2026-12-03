@@ -144,7 +144,7 @@ internal object CalendarImporter {
         val start = event.dateStart.value
         val end = event.dateEnd?.value
         val notes = listOfNotNull(event.location?.value, event.description?.value)
-            .filter(String::isNotBlank).joinToString("\n\n")
+            .filter(String::isNotBlank).joinToString("\n\n") { it.replace("\r\n", "\n") }
         val title = event.summary?.value?.takeIf(String::isNotBlank) ?: untitled
         val duration = event.duration?.value?.toMillis()?.let(Duration::ofMillis)
         if (!start.hasTime()) {

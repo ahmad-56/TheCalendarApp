@@ -85,11 +85,11 @@ internal fun calendarPopup(ctx: Context, style: CalendarStyle, title: String, co
     return dialog
 }
 
-internal fun LinearLayout.wheelColumn(ctx: Context, palette: CalendarStyle, label: Int, wheel: PickerWheel, weight: Float = 1f) {
+internal fun LinearLayout.wheelColumn(ctx: Context, palette: CalendarStyle, label: Int, wheel: PickerWheel) {
     val column = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         addView(ctx.label(ctx.getString(label), 12, palette.muted, true).apply { gravity = Gravity.CENTER })
         addView(wheel)
     }
-    addView(column, LinearLayout.LayoutParams(0, -2, weight))
+    addView(column, LinearLayout.LayoutParams(0, -2, 1f))
 }

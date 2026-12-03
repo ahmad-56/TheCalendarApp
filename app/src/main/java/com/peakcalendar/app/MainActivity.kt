@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Bundle
+import android.view.View
 import android.widget.ScrollView
 import java.time.LocalDate
 import java.time.DayOfWeek
@@ -22,11 +24,15 @@ class MainActivity : Activity() {
     private var firstDay: DayOfWeek? = null
     private lateinit var screen: CalendarScreen
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
-    private val store by lazy { EventStore.get(this) }
+    private val store by lazy { EventStore.get(application) }
     private val eventsChanged: () -> Unit = {
-        screen.updateEvents(page, today, store.events)
-        if (store.takeSavedEvent()) screen.showNotice(getString(R.string.event_saved))
-        store.takeError()?.let { screen.showNotice(getString(it)) }
+        if (screen.isLoading) {
+            if (!store.loading) render()
+        } else screen.updateEvents(page, today, store.events)
+        val saved = store.takeSavedEvent()
+        val error = store.takeError()
+        if (error != null) screen.showNotice(getString(error))
+        else if (saved) screen.showNotice(getString(R.string.event_saved), success = true)
     }
 
     private val dateChanges = object : BroadcastReceiver() {
@@ -53,13 +59,17 @@ class MainActivity : Activity() {
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         style = CalendarStyle.entries.firstOrNull { it.name == preferences.getString("palette", null) }
             ?: if (night) CalendarStyle.MIDNIGHT else CalendarStyle.SORBET
-        style.applyLauncherIcon(this)
-        firstDay = DayOfWeek.values().find { it.name == preferences.getString("firstDay", null) }
-        screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, { applySettings(it, firstDay) }, ::openSettings)
+        val savedFirstDay = preferences.getString("firstDay", null)
+        firstDay = DayOfWeek.entries.find { it.name == savedFirstDay }
+        screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings)
         render()
     }
 
     private fun render() {
+        if (store.loading) {
+            screen.showLoading(style, page.mode)
+            return
+        }
         val regional = WeekFields.of(resources.configuration.locales[0])
         val rules = firstDay?.let { WeekFields.of(it, regional.minimalDaysInFirstWeek) } ?: regional
         screen.display(page, today, style, store.events, rules)
@@ -71,11 +81,15 @@ class MainActivity : Activity() {
             CalendarSettingsDialog.new(style, firstDay).show(fragmentManager, "settings")
     }
 
-    internal fun applySettings(palette: CalendarStyle, start: DayOfWeek?) {
+    private fun applyPalette(palette: CalendarStyle) {
         style = palette
+        preferences.edit().putString("palette", palette.name).apply()
+        render()
+    }
+
+    internal fun applyFirstDay(start: DayOfWeek?) {
         firstDay = start
-        preferences.edit().putString("palette", palette.name).putString("firstDay", start?.name).apply()
-        style.applyLauncherIcon(this)
+        preferences.edit().putString("firstDay", start?.name).apply()
         render()
     }
 
@@ -89,7 +103,7 @@ class MainActivity : Activity() {
     }
 
     private fun goToday() {
-        today = LocalDate.now()
+        refreshToday()
         findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
         navigate(CalendarPage(today, if (page.mode == CalendarMode.WEEK) CalendarMode.WEEK else CalendarMode.MONTH))
     }
@@ -108,13 +122,28 @@ class MainActivity : Activity() {
 
     internal fun deleteEvent(id: String) = store.write(id, null)
 
-    internal fun viewImportedDate(date: LocalDate) = navigate(CalendarPage.today(today).pick(date, today))
+    internal fun viewImportedDate(date: LocalDate) {
+        navigate(CalendarPage.today(today).pick(date, today))
+        val scroll = findViewById<ScrollView>(R.id.calendar_scroll)
+        val agenda = findViewById<View>(R.id.agenda) ?: return
+        scroll.post {
+            if (agenda.isAttachedToWindow) {
+                val bounds = Rect()
+                agenda.getDrawingRect(bounds)
+                scroll.offsetDescendantRectToMyCoords(agenda, bounds)
+                scroll.smoothScrollTo(0, bounds.top)
+            }
+        }
+    }
 
     internal fun chooseCalendarFile() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             // Some document providers label .ics files as generic text or binary data.
             type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/calendar", "text/x-vcalendar",
+                "application/ics", "application/icalendar", "application/zip", "application/x-zip-compressed",
+                "application/octet-stream", "text/plain"))
         }
         try {
             startActivityForResult(picker, PICK_CALENDAR)
@@ -145,6 +174,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         store.observe(eventsChanged)
+        refreshToday()
         eventsChanged()
         registerReceiver(dateChanges, IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
@@ -152,11 +182,11 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         })
-        refreshToday()
     }
 
     override fun onStop() {
         store.remove(eventsChanged)
+        screen.clearNotice()
         unregisterReceiver(dateChanges)
         super.onStop()
     }

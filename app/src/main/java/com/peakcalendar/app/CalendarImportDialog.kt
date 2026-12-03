@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.UUID
 
@@ -13,7 +14,7 @@ internal sealed interface ImportState {
     data object Reading : ImportState
     data object Saving : ImportState
     data class Preview(val filename: String?, val events: List<CalendarEvent>, val existing: Int,
-        val skipped: Int, val limitedSeries: Boolean) : ImportState
+        val skipped: Int, val limitedSeries: Boolean, val existingDate: LocalDate?) : ImportState
     data class Complete(val added: Int, val date: LocalDate?) : ImportState
     data class Error(val message: Int) : ImportState
 }
@@ -30,7 +31,7 @@ class CalendarImportDialog : DialogFragment() {
 
     override fun onCreateDialog(saved: Bundle?): Dialog {
         val host = activity as MainActivity
-        store = EventStore.get(host)
+        store = EventStore.get(host.application)
         style = CalendarStyle.valueOf(arguments.getString("style")!!)
         body = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
@@ -39,8 +40,14 @@ class CalendarImportDialog : DialogFragment() {
         }
         actions = PopupActions(host, style, R.string.import_action, android.R.string.cancel, ::dismiss) {
             when (val current = state) {
-                is ImportState.Preview -> if (current.events.isNotEmpty()) store.commitImport(session)
-                    else if (current.existing > 0) dismiss() else host.chooseCalendarFile()
+                is ImportState.Preview -> when {
+                    current.events.isNotEmpty() -> store.commitImport(session)
+                    current.existingDate != null -> {
+                        dismiss()
+                        host.viewImportedDate(current.existingDate)
+                    }
+                    else -> host.chooseCalendarFile()
+                }
                 is ImportState.Error -> host.chooseCalendarFile()
                 is ImportState.Complete -> {
                     dismiss()
@@ -130,7 +137,10 @@ class CalendarImportDialog : DialogFragment() {
                         val date = ctx.calendarDate(event.date, weekday = false, year = true)
                         list.addView(ctx.label(date + " · " + (event.start?.let(ctx::timeLabel) ?: getString(R.string.all_day)), 13, style.ink))
                     }
-                    if (n > 3) list.addView(ctx.label(getString(R.string.more_events, n - 3), 13, style.ink, true))
+                    if (n > 3) {
+                        val more = NumberFormat.getIntegerInstance(resources.configuration.locales[0]).format(n - 3)
+                        list.addView(ctx.label(getString(R.string.more_events, more), 13, style.ink, true))
+                    }
                     body.addView(list)
                 }
                 if (value.existing > 0) line(count(R.plurals.import_existing, value.existing))
@@ -138,10 +148,10 @@ class CalendarImportDialog : DialogFragment() {
                 if (value.limitedSeries) line(getString(R.string.series_range))
                 actions.primaryButton.setText(when {
                     n > 0 -> R.string.import_action
-                    value.existing > 0 -> R.string.done
+                    value.existingDate != null -> R.string.show_events
                     else -> R.string.choose_file
                 })
-                if (n == 0 && value.existing > 0) actions.secondaryButton.visibility = View.GONE
+                if (n == 0 && value.existing > 0) actions.secondaryButton.setText(R.string.done)
             }
             is ImportState.Complete -> {
                 line("✓  " + count(R.plurals.imported_count, value.added), true)

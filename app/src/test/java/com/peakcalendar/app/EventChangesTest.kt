@@ -49,4 +49,13 @@ class EventChangesTest {
         assertEquals(listOf(overnight), listOf(overnight).onDate(next))
         assertEquals(emptyList<CalendarEvent>(), listOf(overnight).onDate(next.plusDays(1)))
     }
+
+    @Test fun dayCountsIncludeOverlappingSpansOnlyInTheVisibleRange() {
+        val next = day.plusDays(1)
+        val ongoing = event.copy(date = day.minusYears(1), endDate = next)
+        val future = event.copy(date = next.plusDays(1), endDate = next.plusYears(1))
+        val outside = event.copy(date = day.minusDays(1), endDate = day.minusDays(1))
+        val events = listOf(event, ongoing, future, outside)
+        assertEquals(listOf(2, 1, 1), events.countsByDay(day, next.plusDays(1)).toList())
+    }
 }

@@ -6,17 +6,11 @@
         <item name="android:statusBarColor">@color/paper</item>
         <item name="android:navigationBarColor">@color/paper</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
     </style>
     <style name="CalendarDialogLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:fontFamily">@font/dm_sans</item>
     </style>
     <style name="CalendarDialogDark" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:fontFamily">@font/dm_sans</item>
-    </style>
-    <style name="CalendarAction" parent="@android:style/Widget.Material.Button.Borderless">
-        <item name="android:textColor">@color/accent</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:minHeight">48dp</item>
     </style>
 </resources>

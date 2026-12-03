@@ -5,6 +5,8 @@
     <string name="device_weekday">Device default (%1$s)</string>
     <string name="import_calendar">Import calendar</string>
     <string name="import_hint">Choose an .ics file or a zipped calendar export.</string>
+    <string name="export_help">How do I get a calendar file?</string>
+    <string name="export_steps">Google Calendar on a computer\nOpen Settings → Import &amp; export → Export. Peak can open the downloaded ZIP directly.\n\nApple Calendar on Mac\nSelect a calendar, then choose File → Export → Export.\n\nClassic Outlook on Windows\nSelect a calendar, then choose File → Save Calendar. Use More Options to pick the date range.\n\nSave the file somewhere your phone can open, then tap Import calendar above.</string>
     <string name="import_action">Import</string>
     <string name="choose_file">Choose another file</string>
     <string name="show_events">View events</string>
@@ -12,7 +14,7 @@
     <string name="import_saving">Adding events to your calendar…</string>
     <string name="import_empty">No events to import</string>
     <string name="already_imported">Already in your calendar</string>
-    <string name="more_events">+ %1$d more</string>
+    <string name="more_events">+ %1$s more</string>
     <string name="series_range">Ongoing series include dates from one year ago through two years ahead. Each occurrence is saved as an individual event.</string>
     <string name="untitled_event">Untitled event</string>
     <string name="import_read_error">This file couldn’t be read as a calendar. Choose an .ics file or a .zip containing .ics files.</string>
@@ -39,15 +41,10 @@
     <string name="app_name">Peak Calendar</string>
     <string name="today">Today</string>
     <string name="today_date">Today · %1$s</string>
-    <string name="year_view">Year view</string>
-    <string name="month_view">Month view</string>
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
     <string name="previous_year">Previous year</string>
     <string name="next_year">Next year</string>
-    <string name="week_abbreviation">Wk</string>
-    <string name="week_number">Week %1$d</string>
-    <string name="week_of_year">Week of the year</string>
     <string name="open_month">Open %1$s</string>
     <string name="sorbet">Sorbet</string>
     <string name="citrus">Citrus</string>
@@ -57,9 +54,14 @@
     <string name="month_tab">Month</string>
     <string name="year_tab">Year</string>
     <string name="year_progress">%1$s progress</string>
-    <string name="day_fraction">%1$d of %2$d days</string>
-    <string name="date_week">%1$s · Week %2$d</string>
-    <string name="days_in_year">%1$d days</string>
+    <plurals name="day_fraction">
+        <item quantity="one">%1$d of %2$d day</item>
+        <item quantity="other">%1$d of %2$d days</item>
+    </plurals>
+    <plurals name="days_in_year">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="week_tab">Week</string>
     <string name="previous_week">Previous week</string>
     <string name="next_week">Next week</string>
@@ -68,10 +70,8 @@
     <string name="new_event">New event</string>
     <string name="edit_event">Edit event</string>
     <string name="event_title">Event title</string>
-    <string name="event_date">Date</string>
     <string name="all_day">All day</string>
-    <string name="start_time">Start · %1$s</string>
-    <string name="end_time">End · %1$s</string>
+    <string name="add_end_time">Add end time</string>
     <string name="event_color">Event colour</string>
     <string name="violet">Violet</string>
     <string name="ocean">Ocean</string>
@@ -81,16 +81,15 @@
     <string name="notes">Notes</string>
     <string name="save">Save</string>
     <string name="delete_event">Delete event</string>
-    <string name="delete_confirm">Delete this event from your calendar?</string>
     <string name="title_required">Enter an event title.</string>
-    <string name="time_order">Choose an end time after the start time.</string>
     <string name="no_events">No events for this day</string>
     <string name="event_details">%1$s, %2$s, %3$s</string>
     <string name="load_failed">Couldn’t load events from this device.</string>
     <string name="save_failed">Couldn’t save this change. Your previous events have been restored.</string>
     <string name="upcoming_event">Upcoming event</string>
     <string name="no_upcoming">Nothing scheduled</string>
-    <string name="event_saved">✓  Event saved</string>
+    <string name="event_saved">Event saved</string>
+    <string name="calendar_loading">Loading calendar</string>
     <string name="starts">Starts</string>
     <string name="ends">Ends</string>
     <string name="hour">Hour</string>

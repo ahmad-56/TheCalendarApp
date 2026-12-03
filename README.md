@@ -1,12 +1,7 @@
-This is a calendar app. Usually calendar apps are quite boring and have dull layouts, one doesn't really enjoy the dull layout and sometimes it isnt really useful to use it. Therefore I present you the Calendar App.
+# Peak Calendar
 
-The design inspiration and language is of neobrutalism.
+Peak Calendar is an Android calendar with a neobrutalist design, seasonal illustrations, and three color palettes. It offers month, week, and year views, a daily agenda, local event editing, and calendar import from ICS files and ZIP exports.
 
-Features to be added:
-- option to add events
-- weather widgets (limited to temp)
-- customisable themes
-- widgets
+See [DESIGN.md](DESIGN.md) for the design system, architecture, and development rules.
 
-Design:
-I want to make the app look asthetically pleasing to ensure that users find it helpful and are able to use it without feeling weird.
+Future ideas include a temperature widget and Android home-screen widgets.

@@ -43,7 +43,6 @@ internal class CalendarScreen(
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
-    private lateinit var details: LinearLayout
     private lateinit var gridCard: LinearLayout
     private lateinit var nextTitle: TextView
     private lateinit var nextDetail: TextView
@@ -64,6 +63,30 @@ internal class CalendarScreen(
     private fun LinearLayout.gap(n: Int) = addView(Space(host), dp(n), dp(n))
     private fun View.inset(x: Int, y: Int) = setPadding(dp(x), dp(y), dp(x), dp(y))
 
+    val isLoading: Boolean get() = body.getChildAt(0) is CalendarSkeleton
+
+    fun showLoading(style: CalendarStyle, mode: CalendarMode) {
+        if (isLoading && colors == style) return
+        applyStyle(style)
+        body.removeAllViews()
+        body.setPadding(dp(16), dp(4), dp(16), dp(24))
+        body.addView(CalendarSkeleton(host, style, mode), MATCH_PARENT, WRAP_CONTENT)
+    }
+
+    private fun applyStyle(style: CalendarStyle) {
+        if (::colors.isInitialized && colors == style) return
+        colors = style
+        root.background = paper()
+        if (Build.VERSION.SDK_INT >= 29) root.isForceDarkAllowed = false
+        systemBars()
+        val maxWidth = if (config.screenWidthDp > 780) dp(780) else MATCH_PARENT
+        head.layoutParams.width = maxWidth
+        host.findViewById<ScrollView>(R.id.calendar_scroll).layoutParams.width = maxWidth
+        head.removeAllViews()
+        head.inset(16, 8)
+        masthead()
+    }
+
     fun display(page: CalendarPage, today: LocalDate, style: CalendarStyle, events: List<CalendarEvent>, rules: WeekFields) {
         val weekChanged = weekFields != rules
         weekFields = rules
@@ -72,52 +95,40 @@ internal class CalendarScreen(
             (page.mode != CalendarMode.WEEK || shownPage.week(rules).dates.first() == page.week(rules).dates.first())
         shownPage = page
         if (!weekChanged && samePeriod && !page.yearView && colors == style && shownToday == today) {
-            styleToday(body.findViewById(R.id.go_today), page.date == today)
+            updateControls(page, today)
             updateEvents(page, today, events)
             return
         }
         shownToday = today
-        if (!::colors.isInitialized || colors != style) {
-            colors = style
-            root.background = paper()
-            if (Build.VERSION.SDK_INT >= 29) root.isForceDarkAllowed = false
-            systemBars()
-            val maxWidth = if (config.screenWidthDp > 780) dp(780) else MATCH_PARENT
-            head.layoutParams.width = maxWidth
-            host.findViewById<ScrollView>(R.id.calendar_scroll).layoutParams.width = maxWidth
-            head.removeAllViews()
-            head.inset(16, 8)
-            masthead()
-        }
+        applyStyle(style)
         body.removeAllViews()
         body.setPadding(dp(16), dp(4), dp(16), dp(24))
         body.addView(cover(page))
         body.gap(12)
-        body.addView(controls(page, today))
+        body.addView(controls(page))
+        updateControls(page, today)
         body.gap(12)
-        details = column()
-        body.addView(details)
         if (page.yearView) {
             val year = page.month.year
-            details.addView(progressCard(year, today))
-            details.gap(12)
+            body.addView(progressCard(year, today))
+            body.gap(12)
             val tiles = cachedYear?.takeIf { it.year == year && it.today == today && it.style == style }
                 ?: YearTiles(year, today, style, yearGrid(year, today)).also { cachedYear = it }
             (tiles.view.parent as? LinearLayout)?.removeView(tiles.view)
-            details.addView(tiles.view)
+            body.addView(tiles.view)
         } else {
             gridCard = column().apply {
                 background = host.panel(colors, colors.surface, colors.radius)
                 setPadding(dp(6), dp(5), dp(9), dp(9))
             }
-            details.addView(gridCard)
-            details.gap(14)
-            details.addView(todayCards(today))
-            details.gap(10)
-            details.addView(progressCard(page.date.year, today))
-            details.gap(14)
+            body.addView(gridCard)
+            body.gap(14)
+            body.addView(todayCards(today))
+            body.gap(10)
+            body.addView(progressCard(page.date.year, today))
+            body.gap(14)
             agenda = AgendaPanel(host, colors, edit)
-            details.addView(agenda)
+            body.addView(agenda)
             updateEvents(page, today, events)
         }
     }
@@ -216,7 +227,8 @@ internal class CalendarScreen(
         }
         shell.addView(face, MATCH_PARENT, height)
         val block = column().apply { setPadding(dp(15), dp(18), dp(10), dp(45)) }
-        val badge = string(R.string.days_in_year, page.month.lengthOfYear())
+        val days = page.month.lengthOfYear()
+        val badge = host.resources.getQuantityString(R.plurals.days_in_year, days, days)
         block.addView(host.label(badge, 13, colors.ink, true).apply {
             background = host.shape(colors.surface, 20, colors.edge)
             inset(10, 4)
@@ -255,7 +267,7 @@ internal class CalendarScreen(
         setOnClickListener { action() }
     }
 
-    private fun controls(page: CalendarPage, today: LocalDate): LinearLayout {
+    private fun controls(page: CalendarPage): LinearLayout {
         val tabs = row().apply {
             background = host.shape(colors.surface, 22, colors.edge)
             inset(3, 3)
@@ -272,10 +284,7 @@ internal class CalendarScreen(
             tabs.addView(tab, dp((50 * config.fontScale.coerceAtLeast(1f)).toInt()), WRAP_CONTENT)
         }
         val actions = row()
-        actions.addView(button(string(R.string.today), false, goToday).apply {
-            id = R.id.go_today
-            styleToday(this, page.date == today && !page.yearView)
-        })
+        actions.addView(button(string(R.string.today), false, goToday).apply { id = R.id.go_today })
         actions.gap(5)
         for (step in listOf(-1, 1)) {
             val backward = step == -1
@@ -289,8 +298,6 @@ internal class CalendarScreen(
                 } else if (page.mode == CalendarMode.WEEK) {
                     if (backward) R.string.previous_week else R.string.next_week
                 } else if (backward) R.string.previous_month else R.string.next_month)
-                isEnabled = page.step(step) != page
-                alpha = if (isEnabled) 1f else .35f
                 setOnClickListener { navigate(shownPage.step(step)) }
             }
             actions.addView(arrow, dp(44), dp(44))
@@ -307,10 +314,19 @@ internal class CalendarScreen(
         }
     }
 
-    private fun styleToday(button: Button, active: Boolean) {
-        button.isSelected = active
-        button.setTextColor(if (active) colors.onHighlight else colors.ink)
-        button.background = host.ripple(colors, if (active) colors.highlight else colors.tileTwo, 17, colors.edge)
+    private fun updateControls(page: CalendarPage, today: LocalDate) {
+        val active = page.date == today && !page.yearView
+        body.findViewById<Button>(R.id.go_today).apply {
+            isSelected = active
+            setTextColor(if (active) colors.onHighlight else colors.ink)
+            background = host.ripple(colors, if (active) colors.highlight else colors.tileTwo, 17, colors.edge)
+        }
+        for ((id, step) in listOf(R.id.previous to -1, R.id.next to 1)) {
+            body.findViewById<View>(id).apply {
+                isEnabled = page.step(step) != page
+                alpha = if (isEnabled) 1f else .35f
+            }
+        }
     }
 
     private fun cardTitle(text: String) = host.label(text.uppercase(locale), 11, colors.ink, true).apply {
@@ -384,29 +400,19 @@ internal class CalendarScreen(
             }
             addView(track, MATCH_PARENT, dp(6))
             contentDescription = string(R.string.year_progress, unitNumber.format(year)) + ", " + amount + ", " +
-                string(R.string.day_fraction, progress.elapsed, progress.total)
+                host.resources.getQuantityString(R.plurals.day_fraction, progress.total, progress.elapsed, progress.total)
         }
     }
 
-    private var savedNotice: TextView? = null
+    private var notice: CalendarNotice? = null
 
-    fun showNotice(text: String) {
-        val container = host.findViewById<FrameLayout>(android.R.id.content)
-        savedNotice?.let(container::removeView)
-        val message = host.label(text, 15, colors.onHighlight, true).apply {
-            gravity = Gravity.CENTER
-            background = host.shape(colors.highlight, 24, colors.edge)
-            inset(18, 11)
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        savedNotice = message
-        container.addView(message, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = root.paddingBottom + dp(16)
-        })
-        message.postDelayed({
-            container.removeView(message)
-            if (savedNotice === message) savedNotice = null
-        }, 2600)
+    fun showNotice(text: String, success: Boolean = false) {
+        val message = notice ?: CalendarNotice(host).also { notice = it }
+        message.show(host.findViewById(android.R.id.content), root.paddingBottom, colors, text, success)
+    }
+
+    fun clearNotice() {
+        notice?.clear()
     }
 
     private fun yearGrid(year: Int, today: LocalDate): LinearLayout {

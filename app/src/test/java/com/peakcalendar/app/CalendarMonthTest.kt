@@ -1,21 +1,33 @@
 package com.peakcalendar.app
 
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.WeekFields
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CalendarMonthTest {
     @Test fun compactMonthsKeepEveryDateInItsWeekdayAndFoldOnlyIntoRowOne() {
-        for (locale in listOf(Locale.US, Locale.UK)) for (year in 2024..2051) for (month in 1..12) {
+        for (firstDay in DayOfWeek.values()) for (year in 2024..2051) for (month in 1..12) {
             val ym = YearMonth.of(year, month)
-            val calendar = CalendarMonth(ym, locale)
+            val calendar = CalendarMonth(ym, WeekFields.of(firstDay, 4))
             val rows = calendar.compactRows
             assertEquals(5, rows.size)
-            assertEquals((1..ym.lengthOfMonth()).toList(), rows.flatten().filterNotNull().map { it.dayOfMonth }.sorted())
+            val dates = rows.flatten()
+            assertEquals(35, dates.distinct().size)
+            assertEquals((1..ym.lengthOfMonth()).toList(), dates.filter { YearMonth.from(it) == ym }.map { it.dayOfMonth }.sorted())
+            rows.forEachIndexed { row, days ->
+                days.forEachIndexed { column, date ->
+                    assertEquals(calendar.weekdays[column], date.dayOfWeek)
+                    if (YearMonth.from(date) != ym) {
+                        assertEquals(calendar.weeks.first().dates[column].plusWeeks(row.toLong()), date)
+                    }
+                }
+            }
             for ((week, original) in calendar.weeks.withIndex()) for ((column, date) in original.dates.withIndex()) {
                 if (YearMonth.from(date) == ym) {
                     assertEquals(date, rows[if (week == 5) 0 else week][column])

@@ -37,7 +37,7 @@ class EventEditorDialog : DialogFragment() {
     private lateinit var date: LocalDate
     private lateinit var endDate: LocalDate
     private lateinit var start: LocalTime
-    private lateinit var end: LocalTime
+    private var end: LocalTime? = null
     private lateinit var color: EventColor
     private lateinit var dial: EventDial
     private lateinit var error: TextView
@@ -59,7 +59,7 @@ class EventEditorDialog : DialogFragment() {
         date = LocalDate.parse(data.getString("date"))
         endDate = LocalDate.parse(data.getString("endDate") ?: date.toString())
         start = LocalTime.parse(data.getString("start"))
-        end = LocalTime.parse(data.getString("end"))
+        end = data.getString("end")?.let(LocalTime::parse)
         color = EventColor.valueOf(data.getString("color")!!)
         dates.clear()
         times.clear()
@@ -218,8 +218,10 @@ class EventEditorDialog : DialogFragment() {
             isFocusable = true
             useAgendaPress()
             setOnClickListener {
-                if (childFragmentManager.findFragmentByTag("time") == null)
-                    EventTimePicker.new(if (first) start else end, first, style).show(childFragmentManager, "time")
+                if (childFragmentManager.findFragmentByTag("time") == null) {
+                    val initial = if (first) start else end ?: start.plusHours(1)
+                    EventTimePicker.new(initial, first, style).show(childFragmentManager, "time")
+                }
             }
         }
         times += time
@@ -234,7 +236,8 @@ class EventEditorDialog : DialogFragment() {
             val caption = getString(if (i == 0) R.string.starts else R.string.ends)
             dates[i].text = ctx.calendarDate(day, year = day.year != LocalDate.now().year)
             (dates[i].parent as View).contentDescription = caption + ", " + dates[i].text
-            times[i].text = ctx.timeLabel(if (i == 0) start else end)
+            val time = if (i == 0) start else end
+            times[i].text = time?.let(ctx::timeLabel) ?: getString(R.string.add_end_time)
             times[i].contentDescription = caption + ", " + times[i].text
             times[i].visibility = if (allDay.isChecked) View.GONE else View.VISIBLE
         }
@@ -242,7 +245,15 @@ class EventEditorDialog : DialogFragment() {
     }
 
     private fun moveStart(day: LocalDate, time: LocalTime) {
-        val duration = Duration.between(date.atTime(start), endDate.atTime(end))
+        val endTime = end
+        if (allDay.isChecked || endTime == null) {
+            val days = (endDate.toEpochDay() - date.toEpochDay()).coerceAtLeast(0)
+            date = day
+            start = time
+            endDate = day.plusDays(days).coerceAtMost(LocalDate.of(9999, 12, 31))
+            return
+        }
+        val duration = Duration.between(date.atTime(start), endDate.atTime(endTime))
         date = day
         start = time
         val nextEnd = day.atTime(time).plus(if (duration.isNegative || duration.isZero) Duration.ofHours(1) else duration)
@@ -267,7 +278,10 @@ class EventEditorDialog : DialogFragment() {
         refresh()
     }
 
+    private var submitted = false
+
     private fun save() {
+        if (submitted) return
         val title = nameField.text.toString().trim()
         if (title.isEmpty()) {
             error.text = getString(R.string.title_required)
@@ -275,13 +289,16 @@ class EventEditorDialog : DialogFragment() {
             nameField.requestFocus()
             return
         }
-        if (endDate < date || (!allDay.isChecked && endDate.atTime(end) <= date.atTime(start))) {
+        val timed = !allDay.isChecked
+        val endTime = end.takeIf { timed }
+        if (endDate < date || (endTime != null && endDate.atTime(endTime) <= date.atTime(start))) {
             error.text = getString(R.string.time_order_full)
             error.visibility = View.VISIBLE
             return
         }
-        val event = CalendarEvent(arguments.getString("eventId")!!, title, date, start.takeUnless { allDay.isChecked },
-            end.takeUnless { allDay.isChecked }, color, notesField.text.toString().trim(), endDate)
+        val event = CalendarEvent(arguments.getString("eventId")!!, title, date, start.takeIf { timed },
+            endTime, color, notesField.text.toString().trim(), endDate)
+        submitted = true
         (activity as MainActivity).saveEvent(event)
         dismiss()
     }
@@ -301,7 +318,7 @@ class EventEditorDialog : DialogFragment() {
         out.putString("date", date.toString())
         out.putString("endDate", endDate.toString())
         out.putString("start", start.toString())
-        out.putString("end", end.toString())
+        out.putString("end", end?.toString())
         out.putString("color", color.name)
         out.putString("title", nameField.text.toString())
         out.putString("notes", notesField.text.toString())
@@ -310,6 +327,7 @@ class EventEditorDialog : DialogFragment() {
 
     companion object {
         internal fun new(date: LocalDate, event: CalendarEvent?, style: CalendarStyle) = EventEditorDialog().apply {
+            val end = if (event?.start == null) LocalTime.of(10, 0) else event.end
             arguments = Bundle().apply {
                 putString("style", style.name)
                 putString("eventId", event?.id ?: UUID.randomUUID().toString())
@@ -319,7 +337,7 @@ class EventEditorDialog : DialogFragment() {
                 putString("title", event?.title.orEmpty())
                 putString("notes", event?.notes.orEmpty())
                 putString("start", (event?.start ?: LocalTime.of(9, 0)).toString())
-                putString("end", (event?.end ?: LocalTime.of(10, 0)).toString())
+                putString("end", end?.toString())
                 putString("color", (event?.color ?: EventColor.VIOLET).name)
                 putBoolean("allDay", event != null && event.start == null)
             }

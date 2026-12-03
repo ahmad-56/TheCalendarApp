@@ -1,7 +1,7 @@
 package com.peakcalendar.app
 
+import android.app.Application
 import android.content.ContentValues
-import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.Handler
@@ -14,7 +14,7 @@ import java.time.ZoneId
 import java.util.concurrent.Executors
 
 /** UI state belongs to the main thread. A single worker orders disk reads and writes across activity recreation. */
-internal class EventStore private constructor(private val context: Context) {
+internal class EventStore private constructor(private val context: Application) {
     private val db = object : SQLiteOpenHelper(context, "events.db", null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE events (id TEXT PRIMARY KEY, title TEXT NOT NULL,
@@ -34,6 +34,8 @@ internal class EventStore private constructor(private val context: Context) {
     var importChanged: (() -> Unit)? = null
     private var error: Int? = null
     private var savedEvent = false
+    var loading = true
+        private set
     var events: List<CalendarEvent> = emptyList()
         private set
 
@@ -50,7 +52,8 @@ internal class EventStore private constructor(private val context: Context) {
             }
             main.post {
                 result.onSuccess(changes::load).onFailure { error = R.string.load_failed }
-                publish()
+                loading = false
+                publish(force = true)
             }
         }
     }
@@ -108,11 +111,14 @@ internal class EventStore private constructor(private val context: Context) {
                 val calendar = requireNotNull(resolver.openInputStream(uri)).use {
                     CalendarImporter.read(it, LocalDate.now(), ZoneId.systemDefault(), context.getString(R.string.untitled_event))
                 }
-                val ids = db.readableDatabase.rawQuery("SELECT id FROM events", null).use { cursor ->
-                    buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+                val storedDays = db.readableDatabase.rawQuery("SELECT id,day FROM events", null).use { cursor ->
+                    buildMap { while (cursor.moveToNext()) put(cursor.getString(0), LocalDate.parse(cursor.getString(1))) }
                 }
-                val new = calendar.events.filter { it.id !in ids }
-                ImportState.Preview(filename, new, calendar.events.size - new.size, calendar.skipped, calendar.limitedSeries)
+                val new = calendar.events.filter { it.id !in storedDays }
+                val existing = calendar.events.mapNotNull { storedDays[it.id] }
+                val today = LocalDate.now()
+                val existingDate = existing.filter { it >= today }.minOrNull() ?: existing.maxOrNull()
+                ImportState.Preview(filename, new, existing.size, calendar.skipped, calendar.limitedSeries, existingDate)
             } catch (_: ImportTooLarge) {
                 ImportState.Error(R.string.import_too_large)
             } catch (_: Exception) {
@@ -165,15 +171,15 @@ internal class EventStore private constructor(private val context: Context) {
         }
     }
 
-    private fun publish() {
+    private fun publish(force: Boolean = false) {
         val next = changes.snapshot()
-        if (next == events && error == null && !savedEvent) return
+        if (!force && next == events && error == null && !savedEvent) return
         events = next
         listeners.toList().forEach { it() }
     }
 
     companion object {
         private var instance: EventStore? = null
-        fun get(context: Context): EventStore = instance ?: EventStore(context.applicationContext).also { instance = it }
+        fun get(context: Application): EventStore = instance ?: EventStore(context).also { instance = it }
     }
 }
