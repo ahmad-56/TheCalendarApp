@@ -58,4 +58,16 @@ class EventChangesTest {
         val events = listOf(event, ongoing, future, outside)
         assertEquals(listOf(2, 1, 1), events.countsByDay(day, next.plusDays(1)).toList())
     }
+
+    @Test fun agendaGroupsKeepEachDayInOrderAndIncludeOverlappingEvents() {
+        val last = day.plusDays(6)
+        val spanning = event.copy(id = "spanning", date = day.minusDays(1), endDate = day.plusDays(1))
+        val allDay = event.copy(id = "all-day", start = null, end = null, date = day.plusDays(1), endDate = last.plusDays(1))
+        val outside = event.copy(date = day.minusDays(3), endDate = day.minusDays(2))
+        val events = listOf(event, allDay, outside, spanning)
+        val days = List(7) { day.plusDays(it.toLong()) }
+        val groups = events.byDay(day, last)
+        assertEquals(days, groups.keys.toList())
+        assertEquals(days.associateWith(events::onDate), groups)
+    }
 }

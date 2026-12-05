@@ -28,12 +28,32 @@ internal data class CalendarEvent(
     fun occursOn(day: LocalDate) = day >= date && day <= endDate
 }
 
-internal fun List<CalendarEvent>.nextEvent(now: LocalDateTime): CalendarEvent? =
-    asSequence().filter { it.date.atTime(it.start ?: LocalTime.MIDNIGHT) >= now.withSecond(0).withNano(0) }
-        .minWithOrNull(compareBy({ it.date }, { it.start }, { it.title }, { it.id }))
+private val upcomingOrder = compareBy<CalendarEvent>({ it.date }, { it.start }, { it.title }, { it.id })
+private val agendaOrder = compareBy<CalendarEvent>({ it.start != null }, { it.date }, { it.start }, { it.title }, { it.id })
+
+internal fun List<CalendarEvent>.nextEvent(now: LocalDateTime): CalendarEvent? {
+    val today = now.toLocalDate()
+    val minute = now.toLocalTime().withSecond(0).withNano(0)
+    return asSequence().filter {
+        it.date > today || (it.date == today && (it.start ?: LocalTime.MIDNIGHT) >= minute)
+    }.minWithOrNull(upcomingOrder)
+}
 
 internal fun List<CalendarEvent>.onDate(date: LocalDate) =
-    filter { it.occursOn(date) }.sortedWith(compareBy({ it.start != null }, { it.date }, { it.start }, { it.title }, { it.id }))
+    filter { it.occursOn(date) }.sortedWith(agendaOrder)
+
+internal fun List<CalendarEvent>.byDay(first: LocalDate, last: LocalDate): Map<LocalDate, List<CalendarEvent>> {
+    if (first == last) return mapOf(first to onDate(first))
+    val days = (0L..last.toEpochDay() - first.toEpochDay()).map(first::plusDays)
+    val groups = days.associateWith { mutableListOf<CalendarEvent>() }
+    val matching = filter { it.date <= last && it.endDate >= first }.sortedWith(agendaOrder)
+    for (event in matching) {
+        for (day in days) {
+            if (event.occursOn(day)) groups.getValue(day).add(event)
+        }
+    }
+    return groups
+}
 
 internal fun List<CalendarEvent>.countsByDay(first: LocalDate, last: LocalDate): IntArray {
     val firstDay = first.toEpochDay()

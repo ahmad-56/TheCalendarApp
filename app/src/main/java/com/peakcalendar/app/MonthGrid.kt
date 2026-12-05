@@ -28,12 +28,17 @@ internal class MonthGrid(
 ) : LinearLayout(context) {
     private val locale = resources.configuration.locales[0]
     private val calendar = CalendarMonth(page.month, weekFields)
-    private val rows = if (page.mode == CalendarMode.WEEK) listOf(page.week(weekFields).dates) else calendar.compactRows
+    private val rows = if (page.mode == CalendarMode.WEEK) {
+        val start = weekFields.startOfWeek(page.date)
+        listOf(List(7) { start.plusDays(it.toLong()) })
+    } else calendar.compactRows
     private val firstDay = rows.minOf { it.min() }
     private val lastDay = rows.maxOf { it.max() }
+    private val firstEpochDay = firstDay.toEpochDay()
     private val buttons = mutableMapOf<LocalDate, DateButton>()
     private var counts = IntArray(0)
     private var indexedEvents: List<CalendarEvent>? = null
+    private var describedToday: LocalDate? = null
     private val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
         .withDecimalStyle(DecimalStyle.of(locale))
 
@@ -70,10 +75,13 @@ internal class MonthGrid(
     }
 
     fun update(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
-        if (events !== indexedEvents) {
+        val eventsChanged = events !== indexedEvents
+        val refreshDescriptions = eventsChanged || today != describedToday
+        if (eventsChanged) {
             indexedEvents = events
             counts = events.countsByDay(firstDay, lastDay)
         }
+        describedToday = today
         for ((date, button) in buttons) {
             val selected = date == page.date
             val fill = when {
@@ -89,12 +97,14 @@ internal class MonthGrid(
                 date.month != page.month.month -> colors.muted
                 else -> colors.ink
             }
-            val i = (date.toEpochDay() - firstDay.toEpochDay()).toInt()
-            val count = counts[i]
-            val full = date.format(format)
-            val name = if (date == today) resources.getString(R.string.today_date, full) else full
-            val description = if (count == 0) name else name + ", " + resources.getQuantityString(R.plurals.event_count, count, count)
-            if (button.contentDescription != description) button.contentDescription = description
+            if (refreshDescriptions) {
+                val count = counts[(date.toEpochDay() - firstEpochDay).toInt()]
+                val full = date.format(format)
+                val name = if (date == today) resources.getString(R.string.today_date, full) else full
+                val description = if (count == 0) name else
+                    name + ", " + resources.getQuantityString(R.plurals.event_count, count, count)
+                if (button.contentDescription != description) button.contentDescription = description
+            }
             button.isSelected = selected
             button.bind(fill, ink, selected || date == today)
         }

@@ -42,7 +42,7 @@ Peak Calendar is a local-first Android calendar. Its neobrutalist design uses th
 - Keep date calculations in the model and drawing in the views. Reuse the calendar grid, palette, popup, and wheel helpers when changing related behavior.
 - Keep event IDs stable through edits and re-imports. Store event dates as an inclusive range. Convert iCalendar's exclusive all-day end to an inclusive last day on import.
 - Use a null start time for all-day events. A timed event can omit its end time. When an end time exists, its date and time must follow the start.
-- Keep disk reads, writes, and import parsing off the main thread. Publish UI state on the main thread, roll back only failed pending changes, and put bulk imports in a transaction. Keep existing rows readable across SQLite migrations.
+- Keep SQLite work on the database worker and parse calendar files on the import worker so event saves can continue during parsing. Check import duplicates against SQLite and put bulk inserts in a transaction. Publish UI state on the main thread, roll back only failed pending changes, and keep existing rows readable across SQLite migrations.
 - Imports are local copies. Timed imports are converted to device-local date and time. Ongoing recurrences are expanded from one year back through two years ahead and stored as individual events. The importer bounds input and expanded ZIP data to 8 MB, counts up to 256 ZIP entries, and caps imported events at 10,000.
 - Keep draw methods free of avoidable allocations. Keep date-grid event counting scoped to the displayed range.
 

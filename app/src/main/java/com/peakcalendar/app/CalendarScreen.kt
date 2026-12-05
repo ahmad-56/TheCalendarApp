@@ -52,6 +52,11 @@ internal class CalendarScreen(
     private lateinit var shownPage: CalendarPage
     private var shownToday: LocalDate? = null
     private var weekFields = WeekFields.of(locale)
+    private data class AgendaEntries(
+        val first: LocalDate, val last: LocalDate, val events: List<CalendarEvent>,
+        val days: Map<LocalDate, List<CalendarEvent>>
+    )
+    private var agendaEntries: AgendaEntries? = null
     private val config get() = host.resources.configuration
     private val narrow get() = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 340
     private fun dp(value: Int) = host.dp(value)
@@ -90,7 +95,7 @@ internal class CalendarScreen(
         val weekChanged = weekFields != rules
         weekFields = rules
         val samePeriod = ::shownPage.isInitialized && shownPage.mode == page.mode && shownPage.month == page.month &&
-            (page.mode != CalendarMode.WEEK || shownPage.week(rules).dates.first() == page.week(rules).dates.first())
+            (page.mode != CalendarMode.WEEK || rules.startOfWeek(shownPage.date) == rules.startOfWeek(page.date))
         shownPage = page
         if (!weekChanged && samePeriod && !page.yearView && colors == style && shownToday == today) {
             updateControls(page, today)
@@ -121,6 +126,7 @@ internal class CalendarScreen(
         calendar.gap(12)
         daySummary = null
         if (page.yearView) {
+            agendaEntries = null
             val year = page.month.year
             body.addView(progressCard(year, today))
             body.gap(12)
@@ -160,8 +166,10 @@ internal class CalendarScreen(
             })
         } else grid.update(page, today, events)
         val weekly = page.mode == CalendarMode.WEEK
-        val days = if (weekly) page.week(weekFields).dates else listOf(page.date)
-        val entries = days.associateWith(events::onDate)
+        val first = if (weekly) weekFields.startOfWeek(page.date) else page.date
+        val last = if (weekly) first.plusDays(6) else first
+        val entries = agendaEntries?.takeIf { it.first == first && it.last == last && it.events === events }?.days
+            ?: events.byDay(first, last).also { agendaEntries = AgendaEntries(first, last, events, it) }
         agenda.show(page.date, entries, weekly)
         daySummary?.bind(page.date, entries.getValue(page.date))
         updateUpcoming(events)
@@ -253,10 +261,10 @@ internal class CalendarScreen(
         if (!page.yearView) {
             val weekly = page.mode == CalendarMode.WEEK
             val period = if (weekly) {
-                val days = page.week(weekFields).dates
+                val first = weekFields.startOfWeek(page.date)
                 val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMM")
                 val format = DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(DecimalStyle.of(locale))
-                days.first().format(format) + " – " + days.last().format(format)
+                first.format(format) + " – " + first.plusDays(6).format(format)
             } else page.month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
             val face = MonthCover(host, colors, page.month.month, unitNumber.format(page.date.year),
                 period.uppercase(locale), weekly)

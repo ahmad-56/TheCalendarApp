@@ -4,14 +4,15 @@ import android.app.Application
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.net.Uri
 import android.provider.OpenableColumns
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 /** UI state belongs to the main thread. A single worker orders disk reads and writes across activity recreation. */
 internal class EventStore private constructor(private val context: Application) {
@@ -30,10 +31,12 @@ internal class EventStore private constructor(private val context: Application) 
         }
     }
     private val worker = Executors.newSingleThreadExecutor()
+    private val importer = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val changes = EventChanges()
     private val listeners = mutableSetOf<() -> Unit>()
     private var importSession: String? = null
+    private var importRead: Future<*>? = null
     var importState: ImportState = ImportState.Reading
         private set
     var importChanged: (() -> Unit)? = null
@@ -158,10 +161,11 @@ internal class EventStore private constructor(private val context: Application) 
 
     fun readImport(session: String, uri: Uri) {
         if (session == importSession) return
+        importRead?.cancel(false)
         importSession = session
         importState = ImportState.Reading
-        worker.execute {
-            val result = try {
+        importRead = importer.submit {
+            try {
                 val resolver = context.contentResolver
                 val filename = runCatching {
                     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -171,21 +175,40 @@ internal class EventStore private constructor(private val context: Application) 
                 val calendar = requireNotNull(resolver.openInputStream(uri)).use {
                     CalendarImporter.read(it, LocalDate.now(), ZoneId.systemDefault(), context.getString(R.string.untitled_event))
                 }
-                val storedDays = db.readableDatabase.rawQuery("SELECT id,day FROM events", null).use { cursor ->
-                    buildMap { while (cursor.moveToNext()) put(cursor.getString(0), LocalDate.parse(cursor.getString(1))) }
+                main.post {
+                    if (session == importSession) {
+                        worker.execute {
+                            val preview = try {
+                                previewImport(filename, calendar)
+                            } catch (_: Exception) {
+                                ImportState.Error(R.string.import_read_error)
+                            }
+                            main.post { updateImport(session, preview) }
+                        }
+                    }
                 }
-                val new = calendar.events.filter { it.id !in storedDays }
-                val existing = calendar.events.mapNotNull { storedDays[it.id] }
-                val today = LocalDate.now()
-                val existingDate = existing.filter { it >= today }.minOrNull() ?: existing.maxOrNull()
-                ImportState.Preview(filename, new, existing.size, calendar.skipped, calendar.limitedSeries, existingDate)
             } catch (_: ImportTooLarge) {
-                ImportState.Error(R.string.import_too_large)
+                main.post { updateImport(session, ImportState.Error(R.string.import_too_large)) }
             } catch (_: Exception) {
-                ImportState.Error(R.string.import_read_error)
+                main.post { updateImport(session, ImportState.Error(R.string.import_read_error)) }
             }
-            main.post { updateImport(session, result) }
         }
+    }
+
+    private fun previewImport(filename: String?, calendar: CalendarImport): ImportState.Preview {
+        val storedDays = buildMap {
+            for (batch in calendar.events.asSequence().chunked(500)) {
+                val arguments = batch.map { it.id }.toTypedArray()
+                val placeholders = arguments.joinToString(",") { "?" }
+                db.readableDatabase.rawQuery("SELECT id,day FROM events WHERE id IN ($placeholders)", arguments).use { cursor ->
+                    while (cursor.moveToNext()) put(cursor.getString(0), LocalDate.parse(cursor.getString(1)))
+                }
+            }
+        }
+        val today = LocalDate.now()
+        val existingDate = storedDays.values.filter { it >= today }.minOrNull() ?: storedDays.values.maxOrNull()
+        val new = calendar.events.filter { it.id !in storedDays }
+        return ImportState.Preview(filename, new, storedDays.size, calendar.skipped, calendar.limitedSeries, existingDate)
     }
 
     fun commitImport(session: String) {
@@ -219,13 +242,16 @@ internal class EventStore private constructor(private val context: Application) 
     }
 
     private fun updateImport(session: String, value: ImportState) {
-        if (session != importSession) return
-        importState = value
-        importChanged?.invoke()
+        if (session == importSession) {
+            importState = value
+            importChanged?.invoke()
+        }
     }
 
     fun releaseImport(session: String) {
         if (importSession == session) {
+            importRead?.cancel(false)
+            importRead = null
             importSession = null
             importState = ImportState.Reading
         }
@@ -233,8 +259,8 @@ internal class EventStore private constructor(private val context: Application) 
 
     private fun publish(force: Boolean = false) {
         val next = changes.snapshot()
-        if (!force && next == events && error == null && !savedEvent && deletedEvent == null) return
-        events = next
+        if (next != events) events = next
+        else if (!force && error == null && !savedEvent && deletedEvent == null) return
         listeners.toList().forEach { it() }
     }
 

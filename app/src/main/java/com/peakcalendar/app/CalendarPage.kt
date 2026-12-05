@@ -2,9 +2,6 @@ package com.peakcalendar.app
 
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
-import java.util.Locale
 
 internal enum class CalendarMode { WEEK, MONTH, YEAR }
 
@@ -45,13 +42,6 @@ internal data class CalendarPage(val date: LocalDate, val mode: CalendarMode = C
         if (date == previous || date == today) copy(date = today, dayPicked = false) else this
 
     fun pick(day: LocalDate, today: LocalDate) = copy(date = day, dayPicked = day != today)
-
-    fun week(locale: Locale): CalendarWeek = week(WeekFields.of(locale))
-
-    fun week(fields: WeekFields): CalendarWeek {
-        val start = date.with(TemporalAdjusters.previousOrSame(fields.firstDayOfWeek))
-        return CalendarWeek(date.get(fields.weekOfWeekBasedYear()), (0L..6L).map(start::plusDays))
-    }
 
     companion object {
         fun today(date: LocalDate) = CalendarPage(date)

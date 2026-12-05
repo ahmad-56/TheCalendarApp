@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -20,19 +21,19 @@ class CalendarMonthTest {
             val dates = rows.flatten()
             assertEquals(35, dates.distinct().size)
             assertEquals((1..ym.lengthOfMonth()).toList(), dates.filter { YearMonth.from(it) == ym }.map { it.dayOfMonth }.sorted())
+            val first = ym.atDay(1).with(TemporalAdjusters.previousOrSame(firstDay))
             rows.forEachIndexed { row, days ->
                 days.forEachIndexed { column, date ->
                     assertEquals(calendar.weekdays[column], date.dayOfWeek)
                     if (YearMonth.from(date) != ym) {
-                        assertEquals(calendar.weeks.first().dates[column].plusWeeks(row.toLong()), date)
+                        assertEquals(first.plusDays(column.toLong()).plusWeeks(row.toLong()), date)
                     }
                 }
             }
-            for ((week, original) in calendar.weeks.withIndex()) for ((column, date) in original.dates.withIndex()) {
-                if (YearMonth.from(date) == ym) {
-                    assertEquals(date, rows[if (week == 5) 0 else week][column])
-                    assertEquals(date.dayOfWeek, calendar.weekdays[column])
-                }
+            for (day in 1..ym.lengthOfMonth()) {
+                val date = ym.atDay(day)
+                val offset = (date.toEpochDay() - first.toEpochDay()).toInt()
+                assertEquals(date, rows[(offset / 7) % 5][offset % 7])
             }
         }
     }
@@ -63,30 +64,27 @@ class CalendarMonthTest {
         assertEquals(YearMonth.of(2026, 11), CalendarPage.today(utc).month)
     }
 
-    @Test fun weekNumbersFollowRegionalRulesAtNewYear() {
-        val month = YearMonth.of(2021, 1)
-        val uk = CalendarMonth(month, Locale.UK)
-        val us = CalendarMonth(month, Locale.US)
-        assertEquals(53, uk.weeks.first().number)
-        assertEquals(1, us.weeks.first().number)
-        assertEquals(LocalDate.of(2020, 12, 28), uk.weeks.first().dates.first())
-        assertEquals(LocalDate.of(2020, 12, 27), us.weeks.first().dates.first())
-        assertEquals(listOf(53, 1, 2, 3, 4), uk.weeks.map { it.number })
+    @Test fun monthsStartOnTheRegionalWeekdayAtNewYear() {
+        val month = YearMonth.of(2020, 1)
+        val uk = CalendarMonth(month, WeekFields.of(Locale.UK))
+        val us = CalendarMonth(month, WeekFields.of(Locale.US))
+        assertEquals(LocalDate.of(2019, 12, 30), uk.compactRows.first().first())
+        assertEquals(LocalDate.of(2019, 12, 29), us.compactRows.first().first())
     }
 
-    @Test fun leapMonthContainsEachDateOnceInCompleteWeeks() {
-        val calendar = CalendarMonth(YearMonth.of(2024, 2), Locale.UK)
-        val dates = calendar.weeks.flatMap { it.dates }.filter { YearMonth.from(it) == calendar.month }
+    @Test fun leapMonthContainsEachDateOnceInCompactRows() {
+        val calendar = CalendarMonth(YearMonth.of(2024, 2), WeekFields.ISO)
+        val dates = calendar.compactRows.flatten().filter { YearMonth.from(it) == calendar.month }.sorted()
         assertEquals((1..29).map { calendar.month.atDay(it) }, dates)
-        assertEquals(List(5) { 7 }, calendar.weeks.map { it.dates.size })
+        assertEquals(List(5) { 7 }, calendar.compactRows.map { it.size })
     }
 
     @Test fun everyDateInTheGregorianCycleAppearsOnceInItsMonth() {
         for (year in 1800 until 2200) {
             var expected = LocalDate.of(year, 1, 1)
             for (month in 1..12) {
-                val calendar = CalendarMonth(YearMonth.of(year, month), Locale.US)
-                for (date in calendar.weeks.flatMap { it.dates }.filter { YearMonth.from(it) == calendar.month }) {
+                val calendar = CalendarMonth(YearMonth.of(year, month), WeekFields.of(Locale.US))
+                for (date in calendar.compactRows.flatten().filter { YearMonth.from(it) == calendar.month }.sorted()) {
                     assertEquals(expected, date)
                     expected = expected.plusDays(1)
                 }
@@ -115,8 +113,8 @@ class CalendarMonthTest {
 
     @Test fun weeklySelectionCrossesYearsAndRespectsLocalWeekStarts() {
         val page = CalendarPage(LocalDate.of(2026, 12, 31), CalendarMode.WEEK)
-        assertEquals(LocalDate.of(2026, 12, 27), page.week(Locale.US).dates.first())
-        assertEquals(LocalDate.of(2027, 1, 3), page.week(Locale.UK).dates.last())
+        assertEquals(LocalDate.of(2026, 12, 27), WeekFields.of(Locale.US).startOfWeek(page.date))
+        assertEquals(LocalDate.of(2027, 1, 3), WeekFields.ISO.startOfWeek(page.date).plusDays(6))
         assertEquals(LocalDate.of(2027, 1, 7), page.step(1).date)
         assertEquals(page, page.step(1).step(-1))
         assertEquals(page.date, page.copy(mode = CalendarMode.MONTH).date)

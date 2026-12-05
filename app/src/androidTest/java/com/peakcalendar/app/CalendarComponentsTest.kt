@@ -1,7 +1,9 @@
 package com.peakcalendar.app
 
+import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -10,8 +12,13 @@ import android.widget.LinearLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.WeekFields
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -394,6 +401,63 @@ class CalendarComponentsTest {
                 assertEquals(35, body.descendants().filterIsInstance<MonthGrid>().single()
                     .descendants().count { it is Button })
             }
+        }
+    }
+
+    @Test fun importPreviewFindsPersistedDuplicatesInLaterBatches() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.applicationContext as Application
+        val token = UUID.randomUUID().toString()
+        val day = LocalDate.now().plusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE)
+        val file = File.createTempFile("calendar-import-", ".ics", app.cacheDir)
+        val duplicate = "BEGIN:VEVENT\nUID:$token\nDTSTART;VALUE=DATE:$day\nSUMMARY:Z test entry\nEND:VEVENT"
+        lateinit var store: EventStore
+        instrumentation.runOnMainSync { store = EventStore.get(app) }
+
+        fun writeCalendar(entries: String) = file.writeText("BEGIN:VCALENDAR\nVERSION:2.0\n$entries\nEND:VCALENDAR\n")
+        fun awaitResult(step: String, action: () -> Unit): ImportState {
+            val ready = CountDownLatch(1)
+            lateinit var result: ImportState
+            instrumentation.runOnMainSync {
+                store.importChanged = {
+                    val state = store.importState
+                    if (state != ImportState.Reading && state != ImportState.Saving) {
+                        result = state
+                        ready.countDown()
+                    }
+                }
+                action()
+            }
+            assertTrue("$step did not finish", ready.await(45, TimeUnit.SECONDS))
+            return result
+        }
+
+        var importedId: String? = null
+        try {
+            writeCalendar(duplicate)
+            val preview = awaitResult("Initial preview") { store.readImport(token, Uri.fromFile(file)) } as ImportState.Preview
+            importedId = preview.events.single().id
+            val saved = awaitResult("Import save") { store.commitImport(token) } as ImportState.Complete
+            assertEquals(1, saved.added)
+
+            val additional = (1..500).joinToString("\n") { number ->
+                "BEGIN:VEVENT\nUID:$token-$number\nDTSTART;VALUE=DATE:$day\nSUMMARY:New $number\nEND:VEVENT"
+            }
+            writeCalendar("$additional\n$duplicate")
+            val repeated = awaitResult("Multi-batch preview") {
+                store.readImport("$token-repeat", Uri.fromFile(file))
+            } as ImportState.Preview
+            assertEquals(1, repeated.existing)
+            assertEquals(500, repeated.events.size)
+            assertFalse(repeated.events.any { it.id == importedId })
+        } finally {
+            instrumentation.runOnMainSync {
+                store.importChanged = null
+                store.releaseImport(token)
+                store.releaseImport("$token-repeat")
+                importedId?.let { store.write(it, null) }
+            }
+            file.delete()
         }
     }
 }
