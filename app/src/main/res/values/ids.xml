@@ -25,4 +25,14 @@
     <item type="id" name="reminder_slider" />
     <item type="id" name="developer_mode" />
     <item type="id" name="test_notification" />
+    <item type="id" name="journal" />
+    <item type="id" name="journal_date" />
+    <item type="id" name="journal_new" />
+    <item type="id" name="journal_title" />
+    <item type="id" name="journal_notes" />
+    <item type="id" name="journal_time" />
+    <item type="id" name="journal_map" />
+    <item type="id" name="journal_map_view" />
+    <item type="id" name="journal_place" />
+    <item type="id" name="journal_save" />
 </resources>

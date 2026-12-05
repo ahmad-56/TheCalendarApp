@@ -82,11 +82,13 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
             alpha = 1f
             translationY = 0f
         }
-        val manager = context.getSystemService(AccessibilityManager::class.java)
         val duration = if (undo != null) 7000 else if (success) 2600 else 4500
-        val controls = if (undo == null) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS
-        val timeout = if (Build.VERSION.SDK_INT >= 29) manager.getRecommendedTimeoutMillis(duration,
-            AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_ICONS or controls) else duration
+        val timeout = if (Build.VERSION.SDK_INT >= 29) {
+            val manager = context.getSystemService(AccessibilityManager::class.java)
+            val controls = if (undo == null) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS
+            manager.getRecommendedTimeoutMillis(duration,
+                AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_ICONS or controls)
+        } else duration
         val now = android.os.SystemClock.elapsedRealtime()
         val expires = deadline ?: (now + timeout)
         postDelayed(hide, (expires - now).coerceAtLeast(0))

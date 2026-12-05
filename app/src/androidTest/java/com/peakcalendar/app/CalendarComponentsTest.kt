@@ -117,7 +117,7 @@ class CalendarComponentsTest {
         }
     }
 
-    @Test fun dateButtonsKeepAccessibleEventCountsWithoutVisibleMarkers() {
+    @Test fun monthDatesUnderlineEventsAndKeepAccessibleCounts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val today = LocalDate.of(2026, 12, 3)
@@ -130,6 +130,7 @@ class CalendarComponentsTest {
             val buttons = month.descendants().filterIsInstance<Button>()
             assertEquals(35, buttons.size)
             val first = buttons.first()
+            assertEquals(listOf(first), buttons.filter { it.paint.isUnderlineText })
             assertEquals(style.muted, first.currentTextColor)
             assertTrue(first.contentDescription.contains(instrumentation.targetContext.resources
                 .getQuantityString(R.plurals.event_count, 1, 1)))
@@ -150,9 +151,21 @@ class CalendarComponentsTest {
             val pixels = IntArray(size * size)
             bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
             assertFalse("The date face must be free of event dots", event.displayColor in pixels)
+            val trip = event.copy(endDate = today)
+            val meeting = event.copy(id = "meeting", date = today, endDate = today)
+            month.update(CalendarPage(today), today, listOf(trip, meeting))
+            assertEquals(buttons.take(4), buttons.filter { it.paint.isUnderlineText })
+            assertTrue(selected.contentDescription.contains(instrumentation.targetContext.resources
+                .getQuantityString(R.plurals.event_count, 2, 2)))
+            month.update(CalendarPage(today), today, listOf(meeting))
+            assertEquals(listOf(selected), buttons.filter { it.paint.isUnderlineText })
+            month.update(CalendarPage(today), today, emptyList())
+            assertFalse(buttons.any { it.paint.isUnderlineText })
             val week = MonthGrid(instrumentation.targetContext, CalendarPage(today, CalendarMode.WEEK), today,
-                style, emptyList(), WeekFields.ISO) { }
-            assertEquals(7, week.descendants().count { it is Button })
+                style, listOf(trip), WeekFields.ISO) { }
+            val weekButtons = week.descendants().filterIsInstance<Button>()
+            assertEquals(7, weekButtons.size)
+            assertFalse(weekButtons.any { it.paint.isUnderlineText })
         }
     }
 

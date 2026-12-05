@@ -97,8 +97,8 @@ internal class MonthGrid(
                 date.month != page.month.month -> colors.muted
                 else -> colors.ink
             }
+            val count = counts[(date.toEpochDay() - firstEpochDay).toInt()]
             if (refreshDescriptions) {
-                val count = counts[(date.toEpochDay() - firstEpochDay).toInt()]
                 val full = date.format(format)
                 val name = if (date == today) resources.getString(R.string.today_date, full) else full
                 val description = if (count == 0) name else
@@ -106,7 +106,7 @@ internal class MonthGrid(
                 if (button.contentDescription != description) button.contentDescription = description
             }
             button.isSelected = selected
-            button.bind(fill, ink, selected || date == today)
+            button.bind(fill, ink, selected || date == today, underline = page.mode == CalendarMode.MONTH && count > 0)
         }
     }
 
@@ -141,7 +141,7 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
         }
     }
 
-    fun bind(color: Int, ink: Int, strong: Boolean) {
+    fun bind(color: Int, ink: Int, strong: Boolean, underline: Boolean) {
         if (background !is StateListDrawable || fill != color || emphasized != strong) {
             fill = color
             emphasized = strong
@@ -153,6 +153,10 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
             }
         }
         if (currentTextColor != ink) setTextColor(ink)
+        if (paint.isUnderlineText != underline) {
+            paintFlags = if (underline) paintFlags or Paint.UNDERLINE_TEXT_FLAG
+                else paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+        }
     }
 
     init {

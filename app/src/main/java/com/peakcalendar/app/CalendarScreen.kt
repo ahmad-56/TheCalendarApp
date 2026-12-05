@@ -35,11 +35,16 @@ internal class CalendarScreen(
     private val goToday: () -> Unit,
     private val edit: (CalendarEvent?) -> Unit,
     private val choose: (CalendarStyle) -> Unit,
-    private val openSettings: () -> Unit
+    private val openSettings: () -> Unit,
+    private val toggleJournal: () -> Unit = {}
 ) {
     private val root = host.findViewById<LinearLayout>(R.id.outer)
     private val head = host.findViewById<LinearLayout>(R.id.masthead)
     private val body = host.findViewById<LinearLayout>(R.id.calendar_content)
+    private val calendarScroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
+    private val journalScroll = host.findViewById<ScrollView>(R.id.journal_scroll)
+    private lateinit var journalButton: ImageButton
+    private var journalOpen = false
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
@@ -85,10 +90,25 @@ internal class CalendarScreen(
         systemBars()
         val maxWidth = if (config.screenWidthDp > 780) dp(780) else MATCH_PARENT
         head.layoutParams.width = maxWidth
-        host.findViewById<ScrollView>(R.id.calendar_scroll).layoutParams.width = maxWidth
+        calendarScroll.layoutParams.width = maxWidth
+        journalScroll.layoutParams.width = maxWidth
         head.removeAllViews()
         head.inset(16, 8)
         masthead()
+    }
+
+    fun selectJournal(open: Boolean) {
+        journalOpen = open
+        calendarScroll.visibility = if (open) View.GONE else View.VISIBLE
+        journalScroll.visibility = if (open) View.VISIBLE else View.GONE
+        updateJournalButton()
+    }
+
+    private fun updateJournalButton() {
+        journalButton.isSelected = journalOpen
+        journalButton.setColorFilter(if (journalOpen) colors.onHighlight else colors.ink)
+        journalButton.background = host.ripple(colors, if (journalOpen) colors.highlight else colors.surface,
+            colors.controlRadius, colors.edge)
     }
 
     fun display(page: CalendarPage, today: LocalDate, style: CalendarStyle, events: List<CalendarEvent>, rules: WeekFields) {
@@ -240,6 +260,17 @@ internal class CalendarScreen(
         }
         selector.addView(PaletteMark(host, colors), dp(34), dp(34))
         head.addView(selector, dp(48), dp(48))
+        journalButton = ImageButton(host).apply {
+            id = R.id.journal
+            contentDescription = string(R.string.journal)
+            tooltipText = contentDescription
+            setImageResource(R.drawable.journal_book)
+            useAgendaPress()
+            onCalendarClick { toggleJournal() }
+        }
+        head.addView(journalButton, dp(48), dp(48))
+        head.gap(5)
+        updateJournalButton()
         head.addView(ImageButton(host).apply {
             id = R.id.settings
             contentDescription = string(R.string.settings)

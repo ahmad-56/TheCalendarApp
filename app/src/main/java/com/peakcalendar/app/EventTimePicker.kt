@@ -13,6 +13,8 @@ import java.time.LocalTime
 
 @Suppress("DEPRECATION")
 class EventTimePicker : DialogFragment() {
+    interface Listener { fun pickedTime(first: Boolean, value: LocalTime) }
+
     private lateinit var hours: PickerWheel
     private lateinit var minutes: PickerWheel
     private var period: PickerWheel? = null
@@ -47,8 +49,9 @@ class EventTimePicker : DialogFragment() {
         }
         val start = arguments.getBoolean("start")
         wheels.setPadding(ctx.dp(2), ctx.dp(14), ctx.dp(2), ctx.dp(4))
-        return calendarPopup(ctx, palette, getString(if (start) R.string.starts else R.string.ends), wheels, R.string.done) {
-            (parentFragment as EventEditorDialog).pickedTime(start, choice())
+        val title = arguments.getInt("title", if (start) R.string.starts else R.string.ends)
+        return calendarPopup(ctx, palette, getString(title), wheels, R.string.done) {
+            (parentFragment as Listener).pickedTime(start, choice())
         }
     }
 
@@ -58,11 +61,12 @@ class EventTimePicker : DialogFragment() {
     }
 
     companion object {
-        internal fun new(time: LocalTime, start: Boolean, palette: CalendarStyle) = EventTimePicker().apply {
+        internal fun new(time: LocalTime, start: Boolean, palette: CalendarStyle, title: Int? = null) = EventTimePicker().apply {
             arguments = Bundle().apply {
                 putString("time", time.toString())
                 putBoolean("start", start)
                 putString("style", palette.name)
+                title?.let { putInt("title", it) }
             }
         }
     }

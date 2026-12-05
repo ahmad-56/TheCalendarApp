@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The square paper sets the bounds. The three rows follow the face of the folded page. -->
     <RelativeLayout android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants">
         <ImageView android:id="@+id/widget_art"
@@ -8,7 +7,7 @@
             android:layout_centerInParent="true" android:contentDescription="@null"
             android:adjustViewBounds="true" android:src="@drawable/widget_paper" />
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_alignLeft="@id/widget_art" android:layout_alignRight="@id/widget_art"
+            android:layout_alignStart="@id/widget_art" android:layout_alignEnd="@id/widget_art"
             android:layout_alignTop="@id/widget_art" android:layout_alignBottom="@id/widget_art"
             android:layoutDirection="ltr" android:orientation="vertical" android:weightSum="200">
             <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="42" />
@@ -44,4 +43,4 @@
         android:format12Hour="EEEE, d MMMM yyyy" android:format24Hour="EEEE, d MMMM yyyy"
         android:gravity="center" android:textColor="@android:color/transparent"
         android:importantForAccessibility="yes" />
-</FrameLayout>
+</merge>

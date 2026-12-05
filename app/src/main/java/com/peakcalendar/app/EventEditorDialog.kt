@@ -28,7 +28,7 @@ internal fun Context.timeLabel(time: LocalTime): String {
 }
 
 @Suppress("DEPRECATION")
-class EventEditorDialog : DialogFragment() {
+class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimePicker.Listener {
     private lateinit var ctx: Context
     private lateinit var style: CalendarStyle
     private lateinit var nameField: EditText
@@ -291,7 +291,7 @@ class EventEditorDialog : DialogFragment() {
         end = nextEnd.toLocalTime()
     }
 
-    internal fun pickedTime(first: Boolean, value: LocalTime) {
+    override fun pickedTime(first: Boolean, value: LocalTime) {
         if (first) moveStart(date, value) else end = value
         refresh()
     }
@@ -302,7 +302,7 @@ class EventEditorDialog : DialogFragment() {
             EventDatePicker.new(day, first, style).show(childFragmentManager, "date")
     }
 
-    internal fun pickedDate(first: Boolean, day: LocalDate) {
+    override fun pickedDate(first: Boolean, day: LocalDate) {
         if (first) moveStart(day, start) else endDate = day
         refresh()
     }

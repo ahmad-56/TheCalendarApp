@@ -1,5 +1,6 @@
 package com.peakcalendar.app
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DialogFragment
 import android.content.ActivityNotFoundException
@@ -7,19 +8,26 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.ScrollView
 import java.time.LocalDate
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.temporal.WeekFields
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), EventDatePicker.Listener {
     private lateinit var today: LocalDate
     private lateinit var page: CalendarPage
     private lateinit var style: CalendarStyle
     private var firstDay: DayOfWeek? = null
     private lateinit var screen: CalendarScreen
+    private lateinit var journalScreen: JournalScreen
+    private var journalDay: LocalDate? = null
+    private var unregisterJournalBack: (() -> Unit)? = null
+    internal val journalStore by lazy { JournalStore.get(application) }
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val store by lazy { EventStore.get(application) }
     private data class UndoOffer(val deleted: EventStore.DeletedEvent, val expires: Long)
@@ -88,8 +96,10 @@ class MainActivity : Activity() {
         style = currentCalendarStyle()
         val savedFirstDay = preferences.getString("firstDay", null)
         firstDay = DayOfWeek.entries.find { it.name == savedFirstDay }
-        screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings)
+        screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings, ::toggleJournal)
+        journalScreen = JournalScreen(this, journalStore, ::chooseJournalDay, ::editJournalEntry)
         render()
+        savedInstanceState?.getString("journalDay")?.let { openJournal(LocalDate.parse(it)) }
     }
 
     private fun reminderPage(intent: Intent): CalendarPage? {
@@ -101,7 +111,70 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == DateWidget.OPEN_TODAY) goToday() else reminderPage(intent)?.let(::navigate)
+        if (intent.action == DateWidget.OPEN_TODAY) {
+            closeJournal()
+            goToday()
+        } else reminderPage(intent)?.let {
+            closeJournal()
+            navigate(it)
+        }
+    }
+
+    private fun toggleJournal() {
+        if (journalDay == null) openJournal(page.date) else closeJournal()
+    }
+
+    private fun openJournal(day: LocalDate) {
+        if (journalDay == null && Build.VERSION.SDK_INT >= 33) {
+            val dispatcher = onBackInvokedDispatcher
+            val callback = OnBackInvokedCallback { closeJournal() }
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+            unregisterJournalBack = { dispatcher.unregisterOnBackInvokedCallback(callback) }
+        }
+        journalDay = day
+        journalScreen.show(day, style)
+        screen.selectJournal(true)
+    }
+
+    private fun closeJournal() {
+        if (journalDay == null) return
+        unregisterJournalBack?.invoke()
+        unregisterJournalBack = null
+        journalDay = null
+        screen.selectJournal(false)
+    }
+
+    // The window callback handles Android 13 and later.
+    @SuppressLint("GestureBackNavigation")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (Build.VERSION.SDK_INT < 33 && journalDay != null) closeJournal() else super.onBackPressed()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun chooseJournalDay() {
+        val day = journalDay ?: return
+        if (fragmentManager.findFragmentByTag("journal-date") == null) {
+            EventDatePicker.new(day, true, style, R.string.journal_choose_date).show(fragmentManager, "journal-date")
+        }
+    }
+
+    override fun pickedDate(first: Boolean, day: LocalDate) {
+        if (journalDay != null && journalDay != day) openJournal(day)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun editJournalEntry(entry: JournalEntry?) {
+        val day = journalDay ?: return
+        if (fragmentManager.findFragmentByTag("journal-editor") == null) {
+            JournalEditorDialog.new(day, entry, style).show(fragmentManager, "journal-editor")
+        }
+    }
+
+    internal fun journalChanged(day: LocalDate, message: Int) {
+        if (journalDay != day) return
+        journalScreen.reload()
+        screen.showNotice(getString(message), success = true)
     }
 
     private fun render() {
@@ -125,6 +198,7 @@ class MainActivity : Activity() {
         preferences.edit().putString("palette", palette.name).apply()
         DateWidget.refresh(this)
         render()
+        journalDay?.let { journalScreen.show(it, style) }
     }
 
     internal fun applyFirstDay(start: DayOfWeek?) {
@@ -240,6 +314,7 @@ class MainActivity : Activity() {
         outState.putString("mode", page.mode.name)
         outState.putBoolean("yearView", page.yearView)
         outState.putLong("today", today.toEpochDay())
+        outState.putString("journalDay", journalDay?.toString())
     }
 
     private companion object { const val PICK_CALENDAR = 501 }

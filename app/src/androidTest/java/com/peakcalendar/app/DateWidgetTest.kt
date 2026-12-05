@@ -3,6 +3,7 @@ package com.peakcalendar.app
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.os.Build
 import android.os.SystemClock
 import android.text.format.DateFormat
@@ -35,13 +36,17 @@ class DateWidgetTest {
                     host.startListening()
                     widgets = LinearLayout(activity).apply {
                         orientation = LinearLayout.VERTICAL
-                        for ((size, provider) in listOf(1 to CompactDateWidget::class.java, 2 to LargeDateWidget::class.java)) {
+                        val providers = listOf(CompactDateWidget::class.java, LargeDateWidget::class.java)
+                        for ((index, provider) in providers.withIndex()) {
+                            val size = index + 1
                             val id = host.allocateAppWidgetId()
                             assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, provider)))
                             val info = manager.getAppWidgetInfo(id)
+                            assertNotNull("A static preview is available to launchers", info.loadPreviewImage(context, 0))
                             if (Build.VERSION.SDK_INT >= 31) {
                                 assertEquals(size, info.targetCellWidth)
                                 assertEquals(size, info.targetCellHeight)
+                                assertEquals(info.initialLayout, info.previewLayout)
                             }
                             addView(host.createView(context, id, info), context.dp(72 * size), context.dp(72 * size))
                         }
@@ -83,14 +88,20 @@ class DateWidgetTest {
                             else DateWidget.views(context, layout).apply(context, parent)
                         parent.addView(widget)
                         val width = context.dp(if (compact) 64 else 138)
-                        widget.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(width + context.dp(24), View.MeasureSpec.EXACTLY))
-                        widget.layout(0, 0, widget.measuredWidth, widget.measuredHeight)
                         val art = widget.findViewById<ImageView>(R.id.widget_art)
-                        assertEquals(art.width, art.height)
                         val face = widget.findViewById<TextClock>(R.id.widget_number).parent.parent as View
-                        assertEquals("Date lettering must span the square paper", art.width, face.width)
-                        assertEquals(art.height, face.height)
+                        for (direction in listOf(View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL)) {
+                            widget.layoutDirection = direction
+                            widget.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(width + context.dp(24), View.MeasureSpec.EXACTLY))
+                            widget.layout(0, 0, widget.measuredWidth, widget.measuredHeight)
+                            assertEquals(direction, art.layoutDirection)
+                            assertEquals(art.width, art.height)
+                            assertEquals("Date lettering must follow the square paper", art.left, face.left)
+                            assertEquals(art.right, face.right)
+                            assertEquals(art.top, face.top)
+                            assertEquals(art.bottom, face.bottom)
+                        }
                         val clockFields = listOf(
                             R.id.widget_weekday to if (compact) "EEE" else "EEEE",
                             R.id.widget_number to "dd",
@@ -117,5 +128,12 @@ class DateWidgetTest {
                 }
             }
         }
+    }
+
+    @Test fun launcherIconProvidesArtworkForBothIconModes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val icon = context.getDrawable(R.mipmap.ic_launcher) as AdaptiveIconDrawable
+        assertNotNull(icon.foreground)
+        if (Build.VERSION.SDK_INT >= 33) assertNotNull(icon.monochrome)
     }
 }

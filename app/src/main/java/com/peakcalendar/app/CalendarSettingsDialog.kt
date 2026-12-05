@@ -161,7 +161,7 @@ class WeekStartDialog : DialogFragment() {
         val selected = (saved ?: arguments).getString("firstDay")?.let(DayOfWeek::valueOf)
         val labels = choices.map { day -> weekdayLabel(day, locale) { getString(R.string.device_weekday, it) } }
         val title = getString(R.string.first_weekday)
-        wheel = PickerWheel(ctx, labels, choices.indexOf(selected), title, style, loop = false)
+        wheel = PickerWheel(ctx, labels, choices.indexOf(selected), title, style, loop = false, haptics = true)
         val content = LinearLayout(ctx).apply {
             setPadding(ctx.dp(4), ctx.dp(12), ctx.dp(4), ctx.dp(4))
             addView(wheel, LinearLayout.LayoutParams(-1, -2))

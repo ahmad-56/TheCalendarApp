@@ -1,0 +1,26 @@
+html, body, #map {
+  height: 100%;
+  margin: 0;
+}
+
+#map {
+  background: #e8e3e9;
+}
+
+#map.dark {
+  background: #26242f;
+}
+
+.dark .leaflet-tile-pane {
+  filter: brightness(.76) saturate(.8);
+}
+
+.leaflet-touch .leaflet-bar a {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+}
+
+.leaflet-container .leaflet-control-attribution {
+  font-size: 12px;
+}

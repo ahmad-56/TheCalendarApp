@@ -13,6 +13,8 @@ import java.time.format.TextStyle
 
 @Suppress("DEPRECATION")
 class EventDatePicker : DialogFragment() {
+    interface Listener { fun pickedDate(first: Boolean, day: LocalDate) }
+
     private lateinit var days: PickerWheel
     private lateinit var months: PickerWheel
     private lateinit var years: PickerWheel
@@ -56,8 +58,10 @@ class EventDatePicker : DialogFragment() {
             })
         }
         val first = arguments.getBoolean("start")
-        return calendarPopup(ctx, palette, getString(if (first) R.string.start_date_label else R.string.end_date_label),
-            content, R.string.done) { (parentFragment as EventEditorDialog).pickedDate(first, choice()) }
+        val title = arguments.getInt("title", if (first) R.string.start_date_label else R.string.end_date_label)
+        return calendarPopup(ctx, palette, getString(title), content, R.string.done) {
+            ((parentFragment ?: activity) as Listener).pickedDate(first, choice())
+        }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -66,11 +70,12 @@ class EventDatePicker : DialogFragment() {
     }
 
     companion object {
-        internal fun new(day: LocalDate, start: Boolean, palette: CalendarStyle) = EventDatePicker().apply {
+        internal fun new(day: LocalDate, start: Boolean, palette: CalendarStyle, title: Int? = null) = EventDatePicker().apply {
             arguments = Bundle().apply {
                 putString("date", day.toString())
                 putBoolean("start", start)
                 putString("style", palette.name)
+                title?.let { putInt("title", it) }
             }
         }
     }
