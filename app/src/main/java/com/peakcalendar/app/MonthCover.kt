@@ -48,7 +48,7 @@ internal class MonthCover(
         isFocusable = true
         contentDescription = "$period, $year"
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        setOnClickListener { motion.accent() }
+        onCalendarClick { motion.accent() }
         val landscape = object : View(context) {
             init {
                 // Rasterize the static curves once with coverage antialiasing. The moving

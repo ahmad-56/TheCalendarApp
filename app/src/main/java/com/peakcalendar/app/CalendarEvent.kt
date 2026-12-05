@@ -15,13 +15,15 @@ internal enum class EventColor(val label: Int, val argb: Int) {
 internal data class CalendarEvent(
     val id: String, val title: String, val date: LocalDate,
     val start: LocalTime?, val end: LocalTime?, val color: EventColor, val notes: String,
-    val endDate: LocalDate = date
+    val endDate: LocalDate = date, val importedColor: Int? = null, val reminderMinutes: Int? = null
 ) {
     init {
         require(title.isNotBlank())
         require(endDate >= date)
         require(end == null || (start != null && (endDate > date || end > start)))
     }
+
+    val displayColor get() = importedColor ?: color.argb
 
     fun occursOn(day: LocalDate) = day >= date && day <= endDate
 }
@@ -31,7 +33,7 @@ internal fun List<CalendarEvent>.nextEvent(now: LocalDateTime): CalendarEvent? =
         .minWithOrNull(compareBy({ it.date }, { it.start }, { it.title }, { it.id }))
 
 internal fun List<CalendarEvent>.onDate(date: LocalDate) =
-    filter { it.occursOn(date) }.sortedWith(compareBy({ it.start }, { it.title }, { it.id }))
+    filter { it.occursOn(date) }.sortedWith(compareBy({ it.start != null }, { it.date }, { it.start }, { it.title }, { it.id }))
 
 internal fun List<CalendarEvent>.countsByDay(first: LocalDate, last: LocalDate): IntArray {
     val firstDay = first.toEpochDay()

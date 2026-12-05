@@ -29,14 +29,14 @@ class EventDatePicker : DialogFragment() {
         val locale = resources.configuration.locales[0]
         val numbers = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
         fun dayLabels(length: Int) = (1..length).map { numbers.format(it) }
-        days = PickerWheel(ctx, dayLabels(day.lengthOfMonth()), day.dayOfMonth - 1, getString(R.string.day), palette)
+        days = PickerWheel(ctx, dayLabels(day.lengthOfMonth()), day.dayOfMonth - 1, getString(R.string.day), palette, haptics = true)
         months = PickerWheel(ctx, Month.values().map { it.getDisplayName(TextStyle.SHORT_STANDALONE, locale) },
-            day.monthValue - 1, getString(R.string.month_tab), palette)
+            day.monthValue - 1, getString(R.string.month_tab), palette, haptics = true)
         val yearLabels = object : AbstractList<String>() {
             override val size = 9999
             override fun get(index: Int) = numbers.format(index + 1)
         }
-        years = PickerWheel(ctx, yearLabels, day.year - 1, getString(R.string.year_tab), palette, loop = false)
+        years = PickerWheel(ctx, yearLabels, day.year - 1, getString(R.string.year_tab), palette, loop = false, haptics = true)
         val preview = ctx.label(ctx.calendarDate(day, year = true), 16, palette.ink, true)
         fun update() {
             val chosen = choice()

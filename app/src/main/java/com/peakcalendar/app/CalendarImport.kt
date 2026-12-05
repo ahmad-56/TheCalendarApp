@@ -35,6 +35,8 @@ internal object CalendarImporter {
             require(calendars.isNotEmpty())
             for (calendar in calendars) {
                 if (calendar.method?.value.equals("CANCEL", ignoreCase = true)) continue
+                val calendarColor = parseColor(calendar.color?.value)
+                    ?: parseColor(calendar.getExperimentalProperty("X-APPLE-CALENDAR-COLOR")?.value)
                 val series = calendar.events.groupBy { event ->
                     event.uid?.value?.takeIf(String::isNotBlank)
                         ?: listOf(event.summary?.value, event.dateStart?.value?.rawComponents, event.location?.value)
@@ -47,9 +49,11 @@ internal object CalendarImporter {
                         .groupBy { identity(it.recurrenceId.value) }
                         .mapValues { (_, versions) -> versions.maxBy { it.sequence?.value ?: 0 } }
 
+                    val inheritedColor = parseColor(master?.color?.value) ?: calendarColor
                     fun add(event: VEvent, occurrence: Date, token: String) {
                         val id = "ical-" + UUID.nameUUIDFromBytes(("${uid.length}:$uid$token").toByteArray())
-                        events[id] = toEvent(event, occurrence, id, zone, untitled)
+                        events[id] = toEvent(event, occurrence, id, zone, untitled).copy(
+                            importedColor = parseColor(event.color?.value) ?: inheritedColor)
                         if (events.size > MAX_EVENTS) throw ImportTooLarge()
                     }
 
@@ -117,6 +121,24 @@ internal object CalendarImporter {
             require(files > 0)
         } else parse(bytes)
         return CalendarImport(events.values.sortedWith(compareBy({ it.date }, { it.start }, { it.title })), skipped, limited)
+    }
+
+    private val namedColors by lazy {
+        requireNotNull(CalendarImporter::class.java.getResourceAsStream("/css-colors.txt")).bufferedReader().useLines { lines ->
+            lines.associate { it.substringBefore(' ') to it.substringAfter(' ') }
+        }
+    }
+
+    private fun parseColor(raw: String?): Int? {
+        val value = raw?.trim()?.lowercase() ?: return null
+        val hex = if (value.startsWith("#")) value.drop(1) else namedColors[value.replace("grey", "gray")] ?: return null
+        val rgb = when (hex.length) {
+            3 -> hex.map { "$it$it" }.joinToString("")
+            6 -> hex
+            8 -> hex.take(6) // Apple's calendar color can include a trailing alpha channel.
+            else -> return null
+        }
+        return rgb.toIntOrNull(16)?.or(0xff000000.toInt())
     }
 
     private fun readBytes(input: InputStream, limit: Int): ByteArray {

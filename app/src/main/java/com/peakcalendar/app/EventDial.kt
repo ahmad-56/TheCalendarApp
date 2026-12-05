@@ -74,7 +74,7 @@ internal class EventDial(context: Context) : View(context) {
     fun bind(start: LocalTime?, face: Int, hands: Int, allDay: Boolean) {
         time = start
         fill = face
-        ink = hands
+        ink = if (android.graphics.Color.luminance(face) < .18f) android.graphics.Color.WHITE else hands
         this.allDay = allDay
         invalidate()
     }

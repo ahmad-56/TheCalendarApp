@@ -2,13 +2,9 @@ package com.peakcalendar.app
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import android.text.TextUtils
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 import java.time.LocalDate
 
@@ -20,15 +16,10 @@ internal class AgendaPanel(
     private val content = FrameLayout(context)
     private val rowHeight = context.dp((64 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt())
     private var dateShown: LocalDate? = null
-    private var items = emptyList<CalendarEvent>()
-    private val eventRows = object : BaseAdapter() {
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items[position]
-        override fun getItemId(position: Int) = position.toLong()
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-            ((convertView as? EventRow) ?: EventRow()).apply { bind(getItem(position)) }
-    }
-    private val list = ListView(context)
+    private var groups = emptyMap<LocalDate, List<CalendarEvent>>()
+    private val title = context.label("", 20, colors.ink, true)
+    private val emptyLabel = context.label("", 15, colors.ink)
+    private val list = LinearLayout(context).apply { orientation = VERTICAL }
     private val empty = LinearLayout(context)
 
     init {
@@ -37,8 +28,8 @@ internal class AgendaPanel(
         background = context.panel(colors, colors.surface, colors.radius)
         setPadding(context.dp(14), context.dp(12), context.dp(17), context.dp(17))
         val heading = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        val title = context.label(resources.getString(R.string.events), 20, colors.ink, true)
         if (Build.VERSION.SDK_INT >= 28) title.isAccessibilityHeading = true
+        title.isFocusable = true
         dayLabel.id = R.id.agenda_date
         heading.addView(LinearLayout(context).apply {
             orientation = VERTICAL
@@ -56,99 +47,121 @@ internal class AgendaPanel(
             setTextColor(colors.onHighlight)
             background = context.ripple(colors, colors.highlight, 24)
             useAgendaPress()
-            setOnClickListener { edit(null) }
+            onCalendarClick { edit(null) }
         }, context.dp(48), context.dp(48))
         addView(heading)
-        list.apply {
-            divider = ColorDrawable(android.graphics.Color.TRANSPARENT)
-            dividerHeight = context.dp(4)
-            selector = ColorDrawable(android.graphics.Color.TRANSPARENT)
-            isNestedScrollingEnabled = true
-            adapter = eventRows
-            setOnItemClickListener { _, _, index, _ -> edit(items[index]) }
-            setOnTouchListener { view, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                    (view.canScrollVertically(1) || view.canScrollVertically(-1))) {
-                    view.parent.requestDisallowInterceptTouchEvent(true)
-                }
-                false
-            }
-        }
         empty.apply {
             gravity = Gravity.CENTER
             orientation = VERTICAL
-            background = context.shape(colors.tileOne, 24)
+            background = context.shape(colors.tileOne, colors.controlRadius)
             addView(EventDial(context).apply { bind(null, colors.surface, colors.ink, false) },
                 context.dp(48), context.dp(48))
-            addView(context.label(resources.getString(R.string.no_events), 15, colors.ink).apply {
+            addView(emptyLabel.apply {
                 gravity = Gravity.CENTER
                 setPadding(context.dp(10), context.dp(5), context.dp(10), 0)
             })
         }
-        content.addView(empty, -1, -1)
-        content.addView(list, -1, -1)
-        addView(content, LayoutParams(-1, rowHeight * 2 + list.dividerHeight).apply { topMargin = context.dp(10) })
+        content.addView(empty, -1, rowHeight * 2)
+        content.addView(list, -1, -2)
+        addView(content, LayoutParams(-1, -2).apply { topMargin = context.dp(10) })
     }
 
-    fun show(date: LocalDate, events: List<CalendarEvent>) {
-        val next = events.onDate(date)
-        if (date == dateShown && next == items) return
-        val changedDay = date != dateShown
-        val animateChange = dateShown != null && ValueAnimator.areAnimatorsEnabled()
+    fun focusHeading() {
+        title.isFocusableInTouchMode = true
+        title.requestFocus()
+    }
+
+    fun show(date: LocalDate, next: Map<LocalDate, List<CalendarEvent>>, weekly: Boolean) {
+        val days = next.keys
+        if (date == dateShown && next == groups) return
+        if (weekly && next == groups) {
+            dateShown = date
+            for (index in 0 until list.childCount) {
+                val row = list.getChildAt(index) as? AgendaEventRow ?: continue
+                row.highlight(row.day == date)
+            }
+            return
+        }
+        val animateChange = !weekly && dateShown != null && ValueAnimator.areAnimatorsEnabled()
         dateShown = date
-        dayLabel.text = context.calendarDate(date)
-        items = next
-        eventRows.notifyDataSetChanged()
-        if (changedDay) list.setSelection(0)
-        empty.visibility = if (items.isEmpty()) VISIBLE else GONE
-        list.visibility = if (items.isEmpty()) GONE else VISIBLE
+        groups = next
+        title.setText(if (!weekly) R.string.events else R.string.weekly_agenda)
+        dayLabel.text = if (!weekly) context.calendarDate(date) else
+            context.calendarDate(days.first(), weekday = false) + " – " + context.calendarDate(days.last(), weekday = false)
+        emptyLabel.setText(if (!weekly) R.string.no_events else R.string.no_week_events)
+        list.removeAllViews()
+        for ((day, entries) in groups) {
+            if (entries.isEmpty()) continue
+            if (weekly) {
+                val heading = context.label(context.calendarDate(day), 15, colors.ink, true).apply {
+                    if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+                    setPadding(0, context.dp(if (list.childCount == 0) 2 else 12), 0, context.dp(5))
+                }
+                list.addView(heading)
+            }
+            entries.forEachIndexed { index, event ->
+                val row = AgendaEventRow(context, colors, event, day).apply {
+                    highlight(weekly && day == date)
+                    onCalendarClick { edit(event) }
+                }
+                list.addView(row, LayoutParams(-1, -2).apply { if (index > 0) topMargin = context.dp(4) })
+            }
+        }
+        empty.visibility = if (list.childCount == 0) VISIBLE else GONE
+        list.visibility = if (list.childCount == 0) GONE else VISIBLE
         if (animateChange) content.revealAgenda()
     }
+}
 
-    private inner class EventRow : LinearLayout(context) {
-        private val dial = EventDial(context)
-        private val title = context.label("", 16, colors.ink, true)
-        private val clock = context.label("", 13, colors.muted)
+internal class AgendaEventRow(
+    context: Context, private val colors: CalendarStyle, event: CalendarEvent, val day: LocalDate,
+    showNotes: Boolean = false
+) : LinearLayout(context) {
+    private val fill: Int
 
-        init {
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = AbsListView.LayoutParams(-1, rowHeight)
-            setPadding(context.dp(10), 0, context.dp(12), 0)
-            useAgendaPress()
-            addView(dial, context.dp(42), context.dp(42))
-            addView(LinearLayout(context).apply {
-                orientation = VERTICAL
-                title.setSingleLine()
-                title.ellipsize = TextUtils.TruncateAt.END
-                clock.setSingleLine()
-                clock.ellipsize = TextUtils.TruncateAt.END
-                clock.fontFeatureSettings = "tnum"
-                addView(title)
-                addView(clock)
-            }, LayoutParams(0, -2, 1f).apply { marginStart = context.dp(10) })
-        }
+    init {
+        val tint = android.graphics.Color.valueOf(event.displayColor)
+        val paper = android.graphics.Color.valueOf(colors.surface)
+        val strength = if (colors.dark) .24f else .14f
+        fill = android.graphics.Color.rgb(
+            paper.red() + (tint.red() - paper.red()) * strength,
+            paper.green() + (tint.green() - paper.green()) * strength,
+            paper.blue() + (tint.blue() - paper.blue()) * strength
+        )
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = context.dp((64 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt())
+        setPadding(context.dp(10), context.dp(7), context.dp(12), context.dp(7))
+        useAgendaPress()
+        addView(EventDial(context).apply {
+            bind(event.start, event.displayColor, android.graphics.Color.rgb(30, 27, 36), event.start == null)
+        }, context.dp(42), context.dp(42))
 
-        fun bind(event: CalendarEvent) {
-            val tint = android.graphics.Color.valueOf(event.color.argb)
-            val paper = android.graphics.Color.valueOf(colors.surface)
-            val strength = if (colors.dark) .24f else .14f
-            val fill = android.graphics.Color.rgb(
-                paper.red() + (tint.red() - paper.red()) * strength,
-                paper.green() + (tint.green() - paper.green()) * strength,
-                paper.blue() + (tint.blue() - paper.blue()) * strength
-            )
-            background = context.ripple(colors, fill, 24)
-            dial.bind(event.start, event.color.argb, android.graphics.Color.rgb(30, 27, 36), event.start == null)
-            title.text = event.title
-            val time = event.start?.let { from ->
-                val start = context.timeLabel(from)
-                event.end?.let {
-                    val until = if (event.endDate == event.date) "" else context.calendarDate(event.endDate, weekday = false) + " "
-                    start + " – " + until + context.timeLabel(it)
-                } ?: start
-            } ?: resources.getString(R.string.all_day)
-            clock.text = time
-            contentDescription = resources.getString(R.string.event_details, event.title, time, resources.getString(event.color.label))
-        }
+        val time = event.start?.let { from ->
+            val start = if (event.date == day) context.timeLabel(from) else
+                context.calendarDate(event.date, weekday = false) + " " + context.timeLabel(from)
+            event.end?.let {
+                val until = if (event.endDate == event.date) "" else context.calendarDate(event.endDate, weekday = false) + " "
+                start + " – " + until + context.timeLabel(it)
+            } ?: start
+        } ?: resources.getString(R.string.all_day)
+        addView(LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(context.label(event.title, 16, colors.ink, true))
+            addView(context.label(time, 13, colors.ink).apply { fontFeatureSettings = "tnum" })
+            if (showNotes && event.notes.isNotBlank()) {
+                addView(context.label(event.notes, 14, colors.ink), LayoutParams(-1, -2).apply { topMargin = context.dp(4) })
+            }
+        }, LayoutParams(0, -2, 1f).apply { marginStart = context.dp(10) })
+        val colorLabel = if (event.importedColor == null) event.color.label else R.string.imported_color
+        val details = resources.getString(R.string.event_details, event.title, time, resources.getString(colorLabel))
+        contentDescription = if (showNotes && event.notes.isNotBlank()) "$details, ${event.notes}" else details
+        highlight(false)
+    }
+
+    fun highlight(selected: Boolean) {
+        if (background != null && isSelected == selected) return
+        isSelected = selected
+        background = context.ripple(colors, if (selected) colors.cover else fill,
+            colors.controlRadius, if (selected) colors.edge else null)
     }
 }

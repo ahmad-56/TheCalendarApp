@@ -11,8 +11,10 @@ import kotlin.math.abs
 
 /** Three visible values with a stationary selection window, as in Expressive Clock's alarm editor. */
 internal class PickerWheel(
-    context: Context, values: List<String>, initial: Int, name: String, private val palette: CalendarStyle, private val loop: Boolean = true
+    context: Context, values: List<String>, initial: Int, name: String, private val palette: CalendarStyle, private val loop: Boolean = true, private val haptics: Boolean = false
 ) : FrameLayout(context) {
+    private var scrolling = false
+    private var lastTick = initial
     private var names = values
     var onSettled: (() -> Unit)? = null
     private val line = context.dp((44 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt())
@@ -22,7 +24,7 @@ internal class PickerWheel(
     private fun valid(position: Int) = loop || position in 1..names.size
 
     init {
-        addView(View(context).apply { background = context.shape(palette.tileOne, 14) },
+        addView(View(context).apply { background = context.shape(palette.tileOne, palette.controlRadius) },
             LayoutParams(-1, line, Gravity.CENTER))
         list.apply {
             contentDescription = name
@@ -46,11 +48,13 @@ internal class PickerWheel(
                     }
             }
             setOnItemClickListener { _, _, position, _ ->
+                tick(if (loop) position % names.size else position - 1)
                 setSelectionFromTop(position, line)
                 post { onSettled?.invoke() }
             }
             setOnScrollListener(object : AbsListView.OnScrollListener {
                 override fun onScroll(view: AbsListView, firstVisible: Int, visible: Int, total: Int) {
+                    if (scrolling && visible > 0) tick(value())
                     for (i in 0 until childCount) {
                         val child = getChildAt(i) as TextView
                         val distance = abs(child.top + child.height / 2 - height / 2).toFloat() / line
@@ -58,6 +62,7 @@ internal class PickerWheel(
                     }
                 }
                 override fun onScrollStateChanged(view: AbsListView, state: Int) {
+                    scrolling = state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE
                     if (state == AbsListView.OnScrollListener.SCROLL_STATE_IDLE) {
                         val middle = middlePosition()
                         val child = getChildAt(middle - firstVisiblePosition)
@@ -71,13 +76,19 @@ internal class PickerWheel(
         addView(list, -1, line * 3)
     }
 
+    private fun tick(index: Int) {
+        if (haptics && index != lastTick) calendarHaptic(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        lastTick = index
+    }
+
     private fun middlePosition() = list.pointToPosition(list.width / 2, list.height / 2).takeIf { it >= 0 } ?: first
     fun value() = if (loop) middlePosition() % names.size else (middlePosition() - 1).coerceIn(names.indices)
 
     fun replaceValues(values: List<String>, index: Int) {
         if (values == names) return
         names = values
-        first = positionFor(index.coerceIn(names.indices))
+        lastTick = index.coerceIn(names.indices)
+        first = positionFor(lastTick)
         (list.adapter as BaseAdapter).notifyDataSetChanged()
         list.setSelectionFromTop(first, line)
     }

@@ -19,9 +19,9 @@ Peak Calendar is a local-first Android calendar. Its neobrutalist design uses th
 
 | Palette | Paper | Surface | Ink | Highlight | Card radius |
 | --- | --- | --- | --- | --- | --- |
-| Sorbet | `#F8F5EF` | `#FFFEFB` | `#211F26` | `#392949` | 17 dp |
-| Citrus | `#FFF5DC` | `#FFFCF2` | `#272318` | `#263D2B` | 8 dp |
-| Midnight | `#191821` | `#26242F` | `#F6F0E7` | `#F7DA93` | 14 dp |
+| Sorbet | `#F8F5EF` | `#FFFEFB` | `#211F26` | `#392949` | 16 dp |
+| Citrus | `#FFF5DC` | `#FFFCF2` | `#272318` | `#263D2B` | 16 dp |
+| Midnight | `#191821` | `#26242F` | `#F6F0E7` | `#F7DA93` | 16 dp |
 
 - Use `CalendarStyle.kt` as the source of palette colors, outlines, shadows, radii, and reusable view styling. Midnight follows device dark mode until the user chooses a palette.
 - Use DM Sans for interface text and Rubik for the month and week cover lettering. The bundled font and motion-reference licenses live under `app/src/main/assets/licenses/`.

@@ -25,12 +25,14 @@ class CalendarImportDialog : DialogFragment() {
     private lateinit var style: CalendarStyle
     private lateinit var body: LinearLayout
     private lateinit var actions: PopupActions
+    private var announcedError: Int? = null
     private val session get() = arguments.getString("session")!!
     private var state: ImportState = ImportState.Reading
     private val changed: () -> Unit = { showState(store.importState) }
 
     override fun onCreateDialog(saved: Bundle?): Dialog {
         val host = activity as MainActivity
+        announcedError = saved?.getInt("announcedError")?.takeIf { it != 0 }
         store = EventStore.get(host.application)
         style = CalendarStyle.valueOf(arguments.getString("style")!!)
         body = LinearLayout(host).apply {
@@ -80,6 +82,7 @@ class CalendarImportDialog : DialogFragment() {
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
+        announcedError?.let { out.putInt("announcedError", it) }
         (state as? ImportState.Complete)?.let {
             out.putInt("added", it.added)
             out.putString("date", it.date?.toString())
@@ -112,6 +115,12 @@ class CalendarImportDialog : DialogFragment() {
             ImportState.Saving -> line(getString(R.string.import_saving))
             is ImportState.Error -> {
                 line(getString(value.message))
+                body.post {
+                    if (dialog?.isShowing == true && state == value && announcedError != value.message) {
+                        announcedError = value.message
+                        (activity as MainActivity).showError(value.message)
+                    }
+                }
                 actions.primaryButton.setText(R.string.choose_file)
             }
             is ImportState.Preview -> {
@@ -125,7 +134,7 @@ class CalendarImportDialog : DialogFragment() {
                 if (n > 0) {
                     val list = LinearLayout(ctx).apply {
                         orientation = LinearLayout.VERTICAL
-                        background = ctx.shape(style.tileOne, 15)
+                        background = ctx.shape(style.tileOne, style.controlRadius)
                         setPadding(ctx.dp(12), ctx.dp(4), ctx.dp(12), ctx.dp(8))
                     }
                     value.events.take(3).forEach { event ->

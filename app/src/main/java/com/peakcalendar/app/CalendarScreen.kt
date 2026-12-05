@@ -43,6 +43,7 @@ internal class CalendarScreen(
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
+    private var daySummary: DayEventSummary? = null
     private lateinit var gridCard: LinearLayout
     private lateinit var nextTitle: TextView
     private lateinit var nextDetail: TextView
@@ -51,8 +52,6 @@ internal class CalendarScreen(
     private lateinit var shownPage: CalendarPage
     private var shownToday: LocalDate? = null
     private var weekFields = WeekFields.of(locale)
-    private data class YearTiles(val year: Int, val today: LocalDate, val style: CalendarStyle, val view: LinearLayout)
-    private var cachedYear: YearTiles? = null
     private val config get() = host.resources.configuration
     private val narrow get() = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 340
     private fun dp(value: Int) = host.dp(value)
@@ -90,7 +89,6 @@ internal class CalendarScreen(
     fun display(page: CalendarPage, today: LocalDate, style: CalendarStyle, events: List<CalendarEvent>, rules: WeekFields) {
         val weekChanged = weekFields != rules
         weekFields = rules
-        if (weekChanged) cachedYear = null
         val samePeriod = ::shownPage.isInitialized && shownPage.mode == page.mode && shownPage.month == page.month &&
             (page.mode != CalendarMode.WEEK || shownPage.week(rules).dates.first() == page.week(rules).dates.first())
         shownPage = page
@@ -103,42 +101,85 @@ internal class CalendarScreen(
         applyStyle(style)
         body.removeAllViews()
         body.setPadding(dp(16), dp(4), dp(16), dp(24))
-        body.addView(cover(page))
-        body.gap(12)
-        body.addView(controls(page))
+        val available = config.screenWidthDp.coerceAtMost(780) - 32
+        val split = !page.yearView && config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val calendarWidth = if (split) minOf(config.smallestScreenWidthDp - 32, ((available - 14) * .53f).toInt()) else available
+        val calendar = if (split) column() else body
+        val details = if (split) column() else body
+        if (split) {
+            body.addView(row().apply {
+                gravity = Gravity.TOP
+                addView(calendar, dp(calendarWidth), WRAP_CONTENT)
+                gap(14)
+                flex(details)
+            })
+        }
+        calendar.addView(cover(page, compact = split))
+        calendar.gap(12)
+        calendar.addView(controls(page, calendarWidth))
         updateControls(page, today)
-        body.gap(12)
+        calendar.gap(12)
+        daySummary = null
         if (page.yearView) {
             val year = page.month.year
             body.addView(progressCard(year, today))
             body.gap(12)
-            val tiles = cachedYear?.takeIf { it.year == year && it.today == today && it.style == style }
-                ?: YearTiles(year, today, style, yearGrid(year, today)).also { cachedYear = it }
-            (tiles.view.parent as? LinearLayout)?.removeView(tiles.view)
-            body.addView(tiles.view)
+            body.addView(yearGrid(year, today))
         } else {
             gridCard = column().apply {
                 background = host.panel(colors, colors.surface, colors.radius)
                 setPadding(dp(6), dp(5), dp(9), dp(9))
             }
-            body.addView(gridCard)
-            body.gap(14)
-            body.addView(todayCards(today))
-            body.gap(10)
-            body.addView(progressCard(page.date.year, today))
-            body.gap(14)
+            if (page.mode == CalendarMode.MONTH) {
+                daySummary = DayEventSummary(host, colors) { day -> DayAgendaDialog.open(host, day, colors) }.also {
+                    calendar.addView(it, MATCH_PARENT, WRAP_CONTENT)
+                    calendar.gap(6)
+                }
+            }
+            calendar.addView(gridCard)
+            if (!split) details.gap(10)
             agenda = AgendaPanel(host, colors, edit)
-            body.addView(agenda)
-            updateEvents(page, today, events)
+            if (page.mode == CalendarMode.MONTH) {
+                val width = if (split) available - calendarWidth - 14 else available
+                details.addView(todayCards(today, width))
+                details.gap(8)
+            }
+            details.addView(agenda)
         }
+        updateEvents(page, today, events)
     }
 
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
         if (page.yearView) return
-        gridCard.removeAllViews()
-        gridCard.addView(MonthGrid(host, page, today, colors, events, weekFields) { navigate(shownPage.pick(it, today)) })
-        agenda.show(page.date, events)
+        val grid = gridCard.getChildAt(0) as? MonthGrid
+        if (grid == null) {
+            gridCard.addView(MonthGrid(host, page, today, colors, events, weekFields) { date ->
+                val repeated = date == shownPage.date
+                navigate(shownPage.pick(date, today))
+                if (repeated) daySummary?.preview()
+            })
+        } else grid.update(page, today, events)
+        val weekly = page.mode == CalendarMode.WEEK
+        val days = if (weekly) page.week(weekFields).dates else listOf(page.date)
+        val entries = days.associateWith(events::onDate)
+        agenda.show(page.date, entries, weekly)
+        daySummary?.bind(page.date, entries.getValue(page.date))
         updateUpcoming(events)
+    }
+
+    fun openAgenda() {
+        if (!::agenda.isInitialized) return
+        val panel = agenda
+        val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
+        scroll.post {
+            if (!panel.isAttachedToWindow) return@post
+            val bounds = android.graphics.Rect()
+            panel.getDrawingRect(bounds)
+            scroll.offsetDescendantRectToMyCoords(panel, bounds)
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) scroll.smoothScrollTo(0, bounds.top)
+            else scroll.scrollTo(0, bounds.top)
+            panel.focusHeading()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -187,7 +228,7 @@ internal class CalendarScreen(
             background = host.ripple(colors, android.graphics.Color.TRANSPARENT, 24)
             contentDescription = string(R.string.palette_control, string(colors.label))
             isFocusable = true
-            setOnClickListener { paletteDialog() }
+            onCalendarClick { paletteDialog() }
         }
         selector.addView(PaletteMark(host, colors), dp(34), dp(34))
         head.addView(selector, dp(48), dp(48))
@@ -197,17 +238,18 @@ internal class CalendarScreen(
             tooltipText = contentDescription
             setImageResource(R.drawable.settings)
             setColorFilter(colors.ink)
-            background = host.ripple(colors, colors.surface, 18, colors.edge)
+            background = host.ripple(colors, colors.surface, colors.controlRadius, colors.edge)
             useAgendaPress()
-            setOnClickListener { openSettings() }
+            onCalendarClick { openSettings() }
         }, dp(48), dp(48))
     }
 
-    private fun cover(page: CalendarPage): FrameLayout {
+    private fun cover(page: CalendarPage, compact: Boolean): FrameLayout {
         val shell = FrameLayout(host)
         shell.background = host.panel(colors, colors.cover, colors.radius, 4)
         shell.setPadding(dp(2), dp(2), dp(6), dp(6))
-        val height = dp((148 * config.fontScale.coerceAtLeast(1f)).toInt())
+        val coverHeight = if (compact) (config.screenHeightDp / 4).coerceIn(76, 112) else 148
+        val height = dp((coverHeight * config.fontScale.coerceAtLeast(1f)).toInt())
         if (!page.yearView) {
             val weekly = page.mode == CalendarMode.WEEK
             val period = if (weekly) {
@@ -263,23 +305,24 @@ internal class CalendarScreen(
         minimumHeight = dp(44)
         inset(11, 5)
         setTextColor(if (active) colors.onHighlight else colors.ink)
-        background = host.ripple(colors, if (active) colors.highlight else colors.surface, 18)
-        setOnClickListener { action() }
+        background = host.ripple(colors, if (active) colors.highlight else colors.surface, colors.controlRadius)
+        onCalendarClick { action() }
     }
 
-    private fun controls(page: CalendarPage): LinearLayout {
+    private fun controls(page: CalendarPage, width: Int): LinearLayout {
         val tabs = row().apply {
-            background = host.shape(colors.surface, 22, colors.edge)
-            inset(3, 3)
+            background = host.shape(colors.surface, 19, colors.edge)
+            inset(2, 2)
         }
         for ((mode, label, viewId) in listOf(Triple(CalendarMode.MONTH, R.string.month_tab, R.id.month_mode),
             Triple(CalendarMode.WEEK, R.string.week_tab, R.id.week_mode), Triple(CalendarMode.YEAR, R.string.year_tab, R.id.year_mode))) {
             val tab = button(string(label), page.mode == mode) { navigate(shownPage.copy(mode = mode)) }
             tab.id = viewId
             tab.isSelected = page.mode == mode
-            tab.background = android.graphics.drawable.InsetDrawable(
-                host.ripple(colors, if (tab.isSelected) colors.highlight else colors.surface, 11),
-                dp(1), dp(3), dp(1), dp(3))
+            val face = host.shape(if (tab.isSelected) colors.highlight else colors.surface, 17)
+            tab.backgroundTintList = null
+            tab.background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(colors.rule), face, null)
             tab.inset(4, 5)
             tabs.addView(tab, dp((50 * config.fontScale.coerceAtLeast(1f)).toInt()), WRAP_CONTENT)
         }
@@ -292,18 +335,18 @@ internal class CalendarScreen(
                 id = if (backward) R.id.previous else R.id.next
                 setImageResource(if (backward) R.drawable.month_previous else R.drawable.month_next)
                 setColorFilter(colors.ink)
-                background = host.ripple(colors, colors.surface, 16, colors.edge)
+                background = host.ripple(colors, colors.surface, colors.controlRadius, colors.edge)
                 contentDescription = string(if (page.yearView) {
                     if (backward) R.string.previous_year else R.string.next_year
                 } else if (page.mode == CalendarMode.WEEK) {
                     if (backward) R.string.previous_week else R.string.next_week
                 } else if (backward) R.string.previous_month else R.string.next_month)
-                setOnClickListener { navigate(shownPage.step(step)) }
+                onCalendarClick { navigate(shownPage.step(step)) }
             }
             actions.addView(arrow, dp(44), dp(44))
             if (backward) actions.gap(4)
         }
-        return if (narrow || config.screenWidthDp / config.fontScale < 372) column().apply {
+        return if (width / config.fontScale < 340) column().apply {
             addView(tabs, WRAP_CONTENT, WRAP_CONTENT)
             gap(6)
             addView(actions, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
@@ -319,7 +362,7 @@ internal class CalendarScreen(
         body.findViewById<Button>(R.id.go_today).apply {
             isSelected = active
             setTextColor(if (active) colors.onHighlight else colors.ink)
-            background = host.ripple(colors, if (active) colors.highlight else colors.tileTwo, 17, colors.edge)
+            background = host.ripple(colors, if (active) colors.highlight else colors.tileTwo, colors.controlRadius, colors.edge)
         }
         for ((id, step) in listOf(R.id.previous to -1, R.id.next to 1)) {
             body.findViewById<View>(id).apply {
@@ -333,50 +376,58 @@ internal class CalendarScreen(
         letterSpacing = .08f
     }
 
-    private fun todayCards(today: LocalDate): LinearLayout {
+    private fun todayCards(today: LocalDate, width: Int): LinearLayout {
         val first = column().apply {
             background = host.panel(colors, colors.tileOne, colors.radius)
-            setPadding(dp(12), dp(12), dp(15), dp(12))
+            setPadding(dp(10), dp(7), dp(13), dp(9))
             addView(cardTitle(string(R.string.today)))
-            gap(6)
-            addView(host.label(today.dayOfWeek.getDisplayName(TextStyle.FULL, locale), 21, colors.ink, true))
-            addView(host.label(host.calendarDate(today, weekday = false), 14, colors.ink))
+            gap(2)
+            addView(host.label(today.dayOfWeek.getDisplayName(TextStyle.FULL, locale), 17, colors.ink, true))
+            addView(host.label(host.calendarDate(today, weekday = false), 13, colors.ink))
         }
-        nextTitle = host.label("", 17, colors.ink, true).apply {
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        nextDetail = host.label("", 13, colors.ink).apply {
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
+        nextTitle = host.label("", 15, colors.ink, true)
+        nextDetail = host.label("", 13, colors.ink)
         nextCard = column().apply {
             background = host.panel(colors, colors.cover, colors.radius)
-            setPadding(dp(12), dp(12), dp(15), dp(12))
+            setPadding(dp(10), dp(7), dp(13), dp(9))
             addView(cardTitle(string(R.string.upcoming_event)))
-            gap(6)
+            gap(2)
             addView(nextTitle)
             addView(nextDetail)
         }
-        val height = dp((116 * config.fontScale.coerceAtLeast(1f)).toInt())
-        return if (narrow) column().apply {
-            addView(first, MATCH_PARENT, height); gap(8); addView(nextCard, MATCH_PARENT, height)
-        } else row().apply {
-            addView(first, LinearLayout.LayoutParams(0, height, 1f))
+        val height = dp((72 * config.fontScale.coerceAtLeast(1f)).toInt())
+        first.minimumHeight = height
+        nextCard.minimumHeight = height
+        return if (narrow || width / config.fontScale < 288) column().apply {
+            addView(first, MATCH_PARENT, WRAP_CONTENT); gap(8); addView(nextCard, MATCH_PARENT, WRAP_CONTENT)
+        } else object : LinearLayout(host) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                // Measure wrapped text at its final column width before equalizing the pair.
+                val exactHeight = MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)
+                for (card in listOf(first, nextCard)) {
+                    if (card.measuredHeight < measuredHeight) {
+                        card.measure(MeasureSpec.makeMeasureSpec(card.measuredWidth, MeasureSpec.EXACTLY), exactHeight)
+                    }
+                }
+            }
+        }.apply {
+            addView(first, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             gap(10)
-            addView(nextCard, LinearLayout.LayoutParams(0, height, 1f))
+            addView(nextCard, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
     }
 
     fun updateUpcoming(events: List<CalendarEvent>) {
-        if (!::nextCard.isInitialized || shownPage.yearView) return
+        if (!::nextCard.isInitialized || shownPage.mode != CalendarMode.MONTH) return
         val event = events.nextEvent(LocalDateTime.now())
         nextTitle.text = event?.title ?: string(R.string.no_upcoming)
         nextDetail.text = event?.let {
             val whenDay = if (it.date == shownToday) string(R.string.today) else host.calendarDate(it.date, weekday = false)
             whenDay + " · " + (it.start?.let(host::timeLabel) ?: string(R.string.all_day))
         }
-        nextCard.setOnClickListener(event?.let { View.OnClickListener { edit(event) } })
+        nextDetail.visibility = if (event == null) View.GONE else View.VISIBLE
+        if (event == null) nextCard.setOnClickListener(null) else nextCard.onCalendarClick { edit(event) }
         nextCard.isClickable = event != null
         nextCard.isFocusable = event != null
     }
@@ -406,9 +457,9 @@ internal class CalendarScreen(
 
     private var notice: CalendarNotice? = null
 
-    fun showNotice(text: String, success: Boolean = false) {
+    fun showNotice(text: String, success: Boolean = false, container: FrameLayout? = null, undo: (() -> Unit)? = null, deadline: Long? = null): Long {
         val message = notice ?: CalendarNotice(host).also { notice = it }
-        message.show(host.findViewById(android.R.id.content), root.paddingBottom, colors, text, success)
+        return message.show(container ?: host.findViewById(android.R.id.content), if (container == null) root.paddingBottom else 0, colors, text, success, undo, deadline)
     }
 
     fun clearNotice() {
@@ -431,7 +482,7 @@ internal class CalendarScreen(
                     setPadding(dp(7), dp(10), dp(10), dp(12))
                     contentDescription = string(R.string.open_month, name)
                     isFocusable = true
-                    setOnClickListener { navigate(shownPage.openMonth(month, today)) }
+                    onCalendarClick { navigate(shownPage.openMonth(month, today)) }
                     foreground = host.ripple(colors, android.graphics.Color.TRANSPARENT, colors.radius)
                 }
                 tile.addView(host.label(name, 17, colors.ink, true).apply {
@@ -463,7 +514,7 @@ internal class CalendarScreen(
                 isFocusable = true
                 isSelected = option == colors
                 contentDescription = string(option.label)
-                setOnClickListener { dialog.dismiss(); choose(option) }
+                onCalendarClick { dialog.dismiss(); choose(option) }
             }
             item.addView(PaletteMark(host, option), dp(28), dp(28))
             item.gap(10)

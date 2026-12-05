@@ -1,0 +1,67 @@
+package com.peakcalendar.app
+
+import android.app.Dialog
+import android.app.DialogFragment
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Button
+import android.widget.LinearLayout
+
+@Suppress("DEPRECATION")
+class DeveloperModeDialog : DialogFragment() {
+    override fun onCreateDialog(saved: Bundle?): Dialog {
+        val ctx = activity
+        val style = CalendarStyle.valueOf(arguments.getString("style")!!)
+        val body = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, ctx.dp(12), 0, 0)
+            addView(ctx.label(getString(R.string.preview_body), 15, style.ink).apply {
+                background = ctx.shape(style.tileOne, style.controlRadius)
+                setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
+            })
+        }
+        fun button(label: Int, primary: Boolean, click: () -> Unit) = Button(ctx).apply {
+            setText(label)
+            isAllCaps = false
+            typeface = resources.getFont(R.font.dm_sans_medium)
+            setTextColor(if (primary) style.onHighlight else style.ink)
+            background = ctx.ripple(style, if (primary) style.highlight else style.paper, style.controlRadius, style.edge)
+            minimumHeight = ctx.dp(48)
+            onCalendarClick { click() }
+            body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(8) })
+        }
+        button(R.string.send_test_notification, true) {
+            if (!askNotificationPermission(PREVIEW_PERMISSION)) sendPreview()
+        }.id = R.id.test_notification
+        button(R.string.notification_settings, false) {
+            try {
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+            } catch (_: android.content.ActivityNotFoundException) {
+                (ctx as MainActivity).showError(R.string.notification_settings_unavailable)
+            }
+        }
+        return calendarPopup(ctx, style, getString(R.string.developer_mode), body,
+            PopupActions(ctx, style, R.string.done, null, {}, ::dismiss))
+    }
+
+    private fun sendPreview() {
+        val host = activity as MainActivity
+        try {
+            if (EventReminders.enabled(host)) EventReminders.preview(host)
+            else host.showError(R.string.preview_blocked)
+        } catch (_: SecurityException) {
+            host.showError(R.string.preview_blocked)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PREVIEW_PERMISSION) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) sendPreview()
+            else (activity as MainActivity).showError(R.string.preview_blocked)
+        }
+    }
+
+    companion object { private const val PREVIEW_PERMISSION = 42 }
+}

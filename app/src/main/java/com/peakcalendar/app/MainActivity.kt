@@ -7,10 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
-import android.graphics.Rect
 import android.os.Bundle
-import android.view.View
 import android.widget.ScrollView
 import java.time.LocalDate
 import java.time.DayOfWeek
@@ -25,14 +22,45 @@ class MainActivity : Activity() {
     private lateinit var screen: CalendarScreen
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val store by lazy { EventStore.get(application) }
+    private data class UndoOffer(val deleted: EventStore.DeletedEvent, val expires: Long)
+    private var undoOffer: UndoOffer? = null
+
+    private fun offerUndo(deleted: EventStore.DeletedEvent, deadline: Long? = null) {
+        val expires = screen.showNotice(getString(R.string.event_deleted), deadline = deadline, undo = {
+            undoOffer = null
+            store.restore(deleted)
+        })
+        undoOffer = UndoOffer(deleted, expires)
+    }
+
     private val eventsChanged: () -> Unit = {
         if (screen.isLoading) {
             if (!store.loading) render()
         } else screen.updateEvents(page, today, store.events)
+        val deleted = store.takeDeletedEvent()
         val saved = store.takeSavedEvent()
         val error = store.takeError()
-        if (error != null) screen.showNotice(getString(error))
-        else if (saved) screen.showNotice(getString(R.string.event_saved), success = true)
+        if (error != null) showError(error)
+        else if (deleted != null) offerUndo(deleted)
+        else if (saved) {
+            undoOffer = null
+            screen.showNotice(getString(R.string.event_saved), success = true)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun showError(message: Int) {
+        undoOffer = null
+        fun foreground(manager: android.app.FragmentManager): DialogFragment? {
+            for (dialog in manager.fragments.filterIsInstance<DialogFragment>().asReversed()) {
+                if (dialog.isAdded && dialog.dialog?.isShowing == true) {
+                    return foreground(dialog.childFragmentManager) ?: dialog
+                }
+            }
+            return null
+        }
+        val container = foreground(fragmentManager)?.dialog?.findViewById<android.widget.FrameLayout>(android.R.id.content)
+        screen.showNotice(getString(message), container = container)
     }
 
     private val dateChanges = object : BroadcastReceiver() {
@@ -44,6 +72,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        undoOffer = lastNonConfigurationInstance as? UndoOffer
         setContentView(R.layout.calendar)
         today = LocalDate.now()
         val savedMonth = savedInstanceState?.getString("month")
@@ -55,14 +84,24 @@ class MainActivity : Activity() {
                 ?: if (month == YearMonth.from(today)) today else month.atDay(1)
             CalendarPage(date, mode, savedInstanceState.getBoolean("dayPicked"))
                 .refreshToday(LocalDate.ofEpochDay(savedInstanceState.getLong("today")), today)
-        } else CalendarPage.today(today)
-        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        style = CalendarStyle.entries.firstOrNull { it.name == preferences.getString("palette", null) }
-            ?: if (night) CalendarStyle.MIDNIGHT else CalendarStyle.SORBET
+        } else reminderPage(intent) ?: CalendarPage.today(today)
+        style = currentCalendarStyle()
         val savedFirstDay = preferences.getString("firstDay", null)
         firstDay = DayOfWeek.entries.find { it.name == savedFirstDay }
         screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings)
         render()
+    }
+
+    private fun reminderPage(intent: Intent): CalendarPage? {
+        if (intent.action != EventReminders.OPEN_DAY || !intent.hasExtra("day")) return null
+        val day = runCatching { LocalDate.ofEpochDay(intent.getLongExtra("day", 0)) }.getOrNull() ?: return null
+        return if (day.year in 1..9999) CalendarPage.today(today).pick(day, today) else null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == DateWidget.OPEN_TODAY) goToday() else reminderPage(intent)?.let(::navigate)
     }
 
     private fun render() {
@@ -84,6 +123,7 @@ class MainActivity : Activity() {
     private fun applyPalette(palette: CalendarStyle) {
         style = palette
         preferences.edit().putString("palette", palette.name).apply()
+        DateWidget.refresh(this)
         render()
     }
 
@@ -109,9 +149,12 @@ class MainActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun editEvent(event: CalendarEvent?) {
+    private fun editEvent(event: CalendarEvent?) = editEventOn(page.date, event)
+
+    @Suppress("DEPRECATION")
+    internal fun editEventOn(day: LocalDate, event: CalendarEvent?) {
         if (fragmentManager.findFragmentByTag("event-editor") == null) {
-            EventEditorDialog.new(page.date, event, style).show(fragmentManager, "event-editor")
+            EventEditorDialog.new(day, event, style).show(fragmentManager, "event-editor")
         }
     }
 
@@ -124,16 +167,7 @@ class MainActivity : Activity() {
 
     internal fun viewImportedDate(date: LocalDate) {
         navigate(CalendarPage.today(today).pick(date, today))
-        val scroll = findViewById<ScrollView>(R.id.calendar_scroll)
-        val agenda = findViewById<View>(R.id.agenda) ?: return
-        scroll.post {
-            if (agenda.isAttachedToWindow) {
-                val bounds = Rect()
-                agenda.getDrawingRect(bounds)
-                scroll.offsetDescendantRectToMyCoords(agenda, bounds)
-                scroll.smoothScrollTo(0, bounds.top)
-            }
-        }
+        screen.openAgenda()
     }
 
     internal fun chooseCalendarFile() {
@@ -148,7 +182,7 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(picker, PICK_CALENDAR)
         } catch (_: ActivityNotFoundException) {
-            screen.showNotice(getString(R.string.no_file_picker))
+            showError(R.string.no_file_picker)
         }
     }
 
@@ -173,6 +207,11 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        val pending = undoOffer
+        undoOffer = null
+        if (pending != null && pending.expires > android.os.SystemClock.elapsedRealtime()) {
+            offerUndo(pending.deleted, pending.expires)
+        }
         store.observe(eventsChanged)
         refreshToday()
         eventsChanged()
@@ -190,6 +229,8 @@ class MainActivity : Activity() {
         unregisterReceiver(dateChanges)
         super.onStop()
     }
+
+    override fun onRetainNonConfigurationInstance(): Any? = undoOffer
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

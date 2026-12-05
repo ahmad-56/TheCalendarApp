@@ -14,17 +14,20 @@ internal enum class CalendarStyle(
     val label: Int, val paper: Int, val surface: Int, val ink: Int, val muted: Int,
     val edge: Int, val shadow: Int, val cover: Int, val tileOne: Int, val tileTwo: Int,
     val mountain: Int, val ridge: Int, val sun: Int, val highlight: Int, val onHighlight: Int,
-    val rule: Int, val radius: Int
+    val rule: Int
 ) {
     SORBET(R.string.sorbet, rgb("#F8F5EF"), rgb("#FFFEFB"), rgb("#211F26"), rgb("#5E5965"),
         rgb("#28242C"), rgb("#28242C"), rgb("#DCCBFA"), rgb("#CBEAD9"), rgb("#FFF0B6"),
-        rgb("#AC93DF"), rgb("#97D1C2"), rgb("#FFDD78"), rgb("#392949"), Color.WHITE, rgb("#E0DCE1"), 17),
+        rgb("#AC93DF"), rgb("#97D1C2"), rgb("#FFDD78"), rgb("#392949"), Color.WHITE, rgb("#E0DCE1")),
     CITRUS(R.string.citrus, rgb("#FFF5DC"), rgb("#FFFCF2"), rgb("#272318"), rgb("#635A42"),
         rgb("#282317"), rgb("#282317"), rgb("#FFDA54"), rgb("#DCED92"), rgb("#FFB591"),
-        rgb("#FF925F"), rgb("#A7C96E"), rgb("#FFF9D5"), rgb("#263D2B"), Color.WHITE, rgb("#E5DDC6"), 8),
+        rgb("#FF925F"), rgb("#A7C96E"), rgb("#FFF9D5"), rgb("#263D2B"), Color.WHITE, rgb("#E5DDC6")),
     MIDNIGHT(R.string.midnight, rgb("#191821"), rgb("#26242F"), rgb("#F6F0E7"), rgb("#CBC3D5"),
         rgb("#A9A1B6"), rgb("#08070D"), rgb("#413958"), rgb("#254342"), rgb("#40354C"),
-        rgb("#7667A1"), rgb("#4D8480"), rgb("#F8D98F"), rgb("#F7DA93"), rgb("#24202B"), rgb("#484350"), 14);
+        rgb("#7667A1"), rgb("#4D8480"), rgb("#F8D98F"), rgb("#F7DA93"), rgb("#24202B"), rgb("#484350"));
+
+    val radius get() = 16
+    val controlRadius get() = 10
 
     val artwork get() = when (this) {
         SORBET -> R.drawable.calendar_sorbet
@@ -36,6 +39,13 @@ internal enum class CalendarStyle(
 }
 
 private fun rgb(hex: String): Int = Color.parseColor(hex)
+internal fun Context.currentCalendarStyle(): CalendarStyle {
+    val saved = getSharedPreferences("appearance", Context.MODE_PRIVATE).getString("palette", null)
+    val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+    return CalendarStyle.entries.firstOrNull { it.name == saved } ?: if (night) CalendarStyle.MIDNIGHT else CalendarStyle.SORBET
+}
+
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
 internal fun Context.shape(fill: Int, radius: Int, outline: Int? = null) = GradientDrawable().apply {

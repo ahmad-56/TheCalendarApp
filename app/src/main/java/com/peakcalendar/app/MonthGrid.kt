@@ -12,7 +12,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Space
-import android.widget.TextView
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -24,19 +23,23 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 internal class MonthGrid(
-    context: Context, page: CalendarPage, today: LocalDate, colors: CalendarStyle,
+    context: Context, page: CalendarPage, today: LocalDate, private val colors: CalendarStyle,
     events: List<CalendarEvent>, weekFields: WeekFields, select: (LocalDate) -> Unit
 ) : LinearLayout(context) {
+    private val locale = resources.configuration.locales[0]
+    private val calendar = CalendarMonth(page.month, weekFields)
+    private val rows = if (page.mode == CalendarMode.WEEK) listOf(page.week(weekFields).dates) else calendar.compactRows
+    private val firstDay = rows.minOf { it.min() }
+    private val lastDay = rows.maxOf { it.max() }
+    private val buttons = mutableMapOf<LocalDate, DateButton>()
+    private var counts = IntArray(0)
+    private var indexedEvents: List<CalendarEvent>? = null
+    private val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+        .withDecimalStyle(DecimalStyle.of(locale))
+
     init {
         orientation = VERTICAL
-        val locale = resources.configuration.locales[0]
-        val calendar = CalendarMonth(page.month, weekFields)
-        val week = if (page.mode == CalendarMode.WEEK) page.week(weekFields).dates else null
-        val rows = week?.let(::listOf) ?: calendar.compactRows
-        val first = rows.minOf { it.min() }
-        val counts = events.countsByDay(first, rows.maxOf { it.max() })
         val rowHeight = max(context.dp(48), ceil(cell("", 18, colors.ink).paint.fontSpacing * 1.5).toInt())
-        val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))
         val numbers = NumberFormat.getIntegerInstance(locale)
         val header = LinearLayout(context)
         val dayStyle = if (resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 350)
@@ -54,36 +57,46 @@ internal class MonthGrid(
                     row.column(Space(context))
                     continue
                 }
-                val selected = date == page.date
-                val todaySelected = selected && date == today
-                val fill = when {
-                    todaySelected -> colors.highlight
-                    selected && page.dayPicked -> colors.tileOne
-                    date == today -> colors.cover
-                    else -> colors.paper
-                }
-                val count = counts[(date.toEpochDay() - first.toEpochDay()).toInt()]
-                val ink = when {
-                    todaySelected -> colors.onHighlight
-                    date.month != page.month.month -> colors.muted
-                    else -> colors.ink
-                }
-                val label = DateButton(context, colors, fill, date.month != page.month.month, selected || date == today).apply {
+                val button = DateButton(context, colors, date.month != page.month.month).apply {
                     text = numbers.format(date.dayOfMonth)
-                    setTextColor(ink)
-                    val fullDate = date.format(format)
-                    contentDescription = buildString {
-                        append(if (date == today) resources.getString(R.string.today_date, fullDate) else fullDate)
-                        if (count > 0) append(", ").append(resources.getQuantityString(R.plurals.event_count, count, count))
-                    }
-                    isSelected = selected
-                    if (selected || date == today) setTypeface(typeface, Typeface.BOLD)
-                    if (count > 0) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
-                    setOnClickListener { select(date) }
+                    onCalendarClick { select(date) }
                 }
-                row.column(label)
+                buttons[date] = button
+                row.column(button)
             }
             addView(row, -1, rowHeight)
+        }
+        update(page, today, events)
+    }
+
+    fun update(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
+        if (events !== indexedEvents) {
+            indexedEvents = events
+            counts = events.countsByDay(firstDay, lastDay)
+        }
+        for ((date, button) in buttons) {
+            val selected = date == page.date
+            val fill = when {
+                selected && page.mode == CalendarMode.WEEK -> colors.cover
+                selected && date == today -> colors.highlight
+                selected && page.dayPicked -> colors.tileOne
+                date == today && page.mode != CalendarMode.WEEK -> colors.cover
+                else -> colors.paper
+            }
+            val ink = when {
+                selected && page.mode == CalendarMode.WEEK -> colors.ink
+                selected && date == today -> colors.onHighlight
+                date.month != page.month.month -> colors.muted
+                else -> colors.ink
+            }
+            val i = (date.toEpochDay() - firstDay.toEpochDay()).toInt()
+            val count = counts[i]
+            val full = date.format(format)
+            val name = if (date == today) resources.getString(R.string.today_date, full) else full
+            val description = if (count == 0) name else name + ", " + resources.getQuantityString(R.plurals.event_count, count, count)
+            if (button.contentDescription != description) button.contentDescription = description
+            button.isSelected = selected
+            button.bind(fill, ink, selected || date == today)
         }
     }
 
@@ -97,15 +110,16 @@ internal class MonthGrid(
 }
 
 /** Draw the face inside the hit target, leaving a gutter without shrinking the button. */
-private class DateButton(context: Context, private val palette: CalendarStyle, private val fill: Int,
-    private val adjacent: Boolean, private val emphasized: Boolean) : Button(context) {
+private class DateButton(context: Context, private val palette: CalendarStyle, private val adjacent: Boolean) : Button(context) {
     private val depth = context.dp(2)
+    private var fill = palette.paper
+    private var emphasized = false
 
     private fun face(pressed: Boolean = false, focused: Boolean = false): LayerDrawable {
         val offset = if (pressed) depth else 0
         val x = context.dp(2)
         val y = context.dp(3)
-        val radius = minOf(8, palette.radius)
+        val radius = palette.controlRadius
         val outline = when { focused || emphasized -> palette.edge; adjacent -> palette.rule; else -> palette.muted }
         val thickness = when { focused -> 3; emphasized -> 2; else -> 1 }
         val front = context.shape(fill, radius).apply { setStroke(context.dp(thickness), outline) }
@@ -117,13 +131,23 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
         }
     }
 
+    fun bind(color: Int, ink: Int, strong: Boolean) {
+        if (background !is StateListDrawable || fill != color || emphasized != strong) {
+            fill = color
+            emphasized = strong
+            typeface = Typeface.create(resources.getFont(R.font.dm_sans_medium), if (strong) Typeface.BOLD else Typeface.NORMAL)
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), face(pressed = true))
+                addState(intArrayOf(android.R.attr.state_focused), face(focused = true))
+                addState(intArrayOf(), face())
+            }
+        }
+        if (currentTextColor != ink) setTextColor(ink)
+    }
+
     init {
         backgroundTintList = null
-        background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), face(pressed = true))
-            addState(intArrayOf(android.R.attr.state_focused), face(focused = true))
-            addState(intArrayOf(), face())
-        }
+        background = null
         stateListAnimator = null
         isAllCaps = false
         gravity = Gravity.CENTER

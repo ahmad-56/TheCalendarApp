@@ -14,10 +14,10 @@ internal fun Context.trashAction(style: CalendarStyle, action: () -> Unit) = Ima
     contentDescription = resources.getString(R.string.delete_event)
     setImageResource(R.drawable.delete_event)
     setColorFilter(style.ink)
-    background = ripple(style, style.tileTwo, 16, style.edge)
+    background = ripple(style, style.tileTwo, style.controlRadius, style.edge)
     setPadding(dp(12), dp(12), dp(12), dp(12))
     useAgendaPress()
-    setOnClickListener { action() }
+    onCalendarClick { action() }
 }
 
 internal fun calendarPopup(
@@ -43,10 +43,10 @@ internal class PopupActions(ctx: Context, private val style: CalendarStyle, prim
         minimumWidth = 0
         minHeight = context.dp(48)
         setTextColor(ink)
-        background = context.ripple(style, fill, 17, style.edge)
+        background = context.ripple(style, fill, style.controlRadius, style.edge)
         setPadding(context.dp(8), 0, context.dp(8), 0)
         useAgendaPress()
-        setOnClickListener { click() }
+        onCalendarClick { click() }
     }
     val secondaryButton = action(secondary ?: android.R.string.cancel, style.paper, style.ink, onSecondary)
     val primaryButton = action(primary, style.highlight, style.onHighlight, onPrimary)
@@ -66,11 +66,11 @@ internal fun calendarPopup(ctx: Context, style: CalendarStyle, title: String, co
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val panel = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
-        background = ctx.shape(style.surface, 24, style.edge)
+        background = ctx.shape(style.surface, style.radius, style.edge)
         setPadding(ctx.dp(12), ctx.dp(12), ctx.dp(12), ctx.dp(12))
     }
     panel.addView(ctx.label(title, 23, style.ink, true).apply {
-        background = ctx.shape(style.cover, 15)
+        background = ctx.shape(style.cover, style.controlRadius)
         typeface = resources.getFont(R.font.dm_sans_display)
         setPadding(ctx.dp(13), ctx.dp(9), ctx.dp(13), ctx.dp(9))
     })

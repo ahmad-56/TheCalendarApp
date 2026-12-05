@@ -68,8 +68,14 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
             }
         }
         val cards = gridTop + gridHeight + 12f
-        block(0f, cards, (w - 8f) / 2, cards + 96f, palette.rule)
-        block((w + 8f) / 2, cards, w, cards + 96f, palette.rule)
+        if (mode == CalendarMode.WEEK) {
+            block(0f, cards, w, cards + 96f, palette.surface, palette.radius.toFloat())
+            block(14f, cards + 14f, w * .38f, cards + 26f, palette.rule)
+            block(14f, cards + 42f, w - 14f, cards + 78f, palette.rule)
+        } else {
+            block(0f, cards, (w - 8f) / 2, cards + 96f, palette.rule)
+            block((w + 8f) / 2, cards, w, cards + 96f, palette.rule)
+        }
         canvas.restoreToCount(save)
     }
 

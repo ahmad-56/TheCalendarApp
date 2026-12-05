@@ -16,6 +16,23 @@ class CalendarImportTest {
         events.map { "BEGIN:VEVENT\n" + it.trimIndent() + "\nEND:VEVENT" } + "END:VCALENDAR").joinToString("\r\n")
     private fun read(text: String) = CalendarImporter.read(text.byteInputStream(), today, zone, "Untitled event")
 
+    @Test fun eventColorsOverrideCalendarColorsAndUnknownValuesFallBack() {
+        val input = file("""
+            UID:red
+            DTSTART;VALUE=DATE:20261203
+            COLOR:firebrick
+        """, """
+            UID:inherited
+            DTSTART;VALUE=DATE:20261204
+            COLOR:unknown
+        """).replace("VERSION:2.0", "VERSION:2.0\r\nX-APPLE-CALENDAR-COLOR:#55CC99FF")
+        val events = read(input).events
+        assertEquals(0xffb22222.toInt(), events.first().displayColor)
+        assertEquals(0xff55cc99.toInt(), events.last().displayColor)
+        assertEquals(0xff55cc99.toInt(), read(input.replace("X-APPLE-CALENDAR-COLOR:#55CC99FF",
+            "COLOR:#55CC99")).events.last().displayColor)
+    }
+
     @Test fun convertsTimesKeepsFoldedTextAndExclusiveAllDayEnd() {
         val events = read(file("""
             UID:trip
