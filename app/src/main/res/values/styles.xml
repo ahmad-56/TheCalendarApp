@@ -13,4 +13,8 @@
     <style name="CalendarDialogDark" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:fontFamily">@font/dm_sans</item>
     </style>
+    <style name="AgendaSheetMotion" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/agenda_slide_in</item>
+        <item name="android:windowExitAnimation">@anim/agenda_slide_out</item>
+    </style>
 </resources>

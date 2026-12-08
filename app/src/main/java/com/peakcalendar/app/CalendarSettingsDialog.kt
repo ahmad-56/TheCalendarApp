@@ -18,7 +18,31 @@ private fun weekdayLabel(day: DayOfWeek?, locale: Locale, defaultLabel: (String)
         ?: defaultLabel(WeekFields.of(locale).firstDayOfWeek.getDisplayName(TextStyle.FULL, locale))
 
 @Suppress("DEPRECATION")
-class CalendarSettingsDialog : DialogFragment() {
+class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
+    private lateinit var evening: android.widget.Switch
+    private lateinit var timeLabel: TextView
+    private fun setEvening(enabled: Boolean) {
+        DailyAgenda.prefs(activity).edit().putBoolean("enabled", enabled).apply()
+        evening.isChecked = enabled
+        DailyAgenda.schedule(activity)
+        if (!enabled) activity.getSystemService(android.app.NotificationManager::class.java).cancel("evening_agenda", 1)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants)
+        if (requestCode == 71) {
+            setEvening(DailyAgenda.allowed(activity))
+            if (!evening.isChecked) android.widget.Toast.makeText(activity, R.string.enable_agenda_notifications,
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun pickedTime(first: Boolean, value: java.time.LocalTime) {
+        DailyAgenda.prefs(activity).edit().putInt("minute", value.hour * 60 + value.minute).apply()
+        timeLabel.text = activity.timeLabel(value)
+        DailyAgenda.schedule(activity)
+    }
+
     private var start: DayOfWeek? = null
     private var helpExpanded = false
     private lateinit var weekdayValue: TextView
@@ -111,6 +135,37 @@ class CalendarSettingsDialog : DialogFragment() {
                 calendarHaptic()
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(8) })
+        evening = android.widget.Switch(host).apply {
+            setText(R.string.evening_agenda)
+            setTextColor(style.ink)
+            typeface = resources.getFont(R.font.dm_sans_medium)
+            minimumHeight = host.dp(64)
+            background = host.ripple(style, style.paper, style.controlRadius, style.edge)
+            setPadding(host.dp(14), host.dp(8), host.dp(12), host.dp(8))
+            isChecked = DailyAgenda.enabled(host) && DailyAgenda.allowed(host)
+            setOnClickListener {
+                when {
+                    !isChecked -> setEvening(false)
+                    android.os.Build.VERSION.SDK_INT >= 33 && host.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED -> {
+                        isChecked = false
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 71)
+                    }
+                    DailyAgenda.allowed(host) -> setEvening(true)
+                    else -> {
+                        isChecked = false
+                        startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, host.packageName))
+                    }
+                }
+            }
+        }
+        content.addView(evening, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(8) })
+        timeLabel = host.label(host.timeLabel(DailyAgenda.time(host)), 14, style.ink)
+        row(R.string.agenda_time, timeLabel, ImageView(host)) {
+            if (childFragmentManager.findFragmentByTag("evening-time") == null)
+                EventTimePicker.new(DailyAgenda.time(host), true, style, R.string.agenda_time)
+                    .show(childFragmentManager, "evening-time")
+        }
         row(R.string.developer_mode, host.label(getString(R.string.preview_settings_detail), 14, style.ink),
             ImageView(host)) {
             if (childFragmentManager.findFragmentByTag("developer") == null) {

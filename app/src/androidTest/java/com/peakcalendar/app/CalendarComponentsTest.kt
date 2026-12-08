@@ -106,13 +106,11 @@ class CalendarComponentsTest {
                 val rows = agenda.descendants().filter { it.contentDescription?.startsWith(title) == true }
                 assertEquals(8, rows.size)
                 assertTrue(agenda.height >= rows.sumOf { it.height })
-                val upcoming = body.descendants().filterIsInstance<android.widget.TextView>()
-                    .single { it.text == events.first().title && it !in agenda.descendants() }
-                val card = upcoming.parent as LinearLayout
-                val detail = card.getChildAt(card.childCount - 1)
-                assertTrue(upcoming.lineCount > 2)
-                assertTrue("Detail ends at ${detail.bottom}, card content ends at ${card.height - card.paddingBottom}",
-                    detail.height > 0 && detail.bottom <= card.height - card.paddingBottom)
+                val firstTitle = agenda.descendants().filterIsInstance<android.widget.TextView>()
+                    .single { it.text == events.first().title }
+                assertTrue(firstTitle.lineCount > 1)
+                assertEquals(0, firstTitle.layout.getEllipsisCount(firstTitle.lineCount - 1))
+                assertEquals(View.GONE, host.findViewById<View>(R.id.now_bar).visibility)
             }
         }
     }
@@ -169,74 +167,76 @@ class CalendarComponentsTest {
         }
     }
 
-    @Test fun monthSelectionPreviewsTheSameEventsAsTheAgenda() {
+    @Test fun upcomingOpensSwitchableAgendaAndNowBarFollowsLiveEvents() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->
                 host.setContentView(R.layout.calendar)
-                val today = LocalDate.of(2026, 12, 10)
-                val selected = today.plusDays(8)
-                val trip = CalendarEvent("import-trip", "Field trip", selected.minusDays(1), java.time.LocalTime.of(15, 0),
-                    java.time.LocalTime.of(10, 0), EventColor.LEAF, "", selected, 0xFF4177C4.toInt())
-                val session = CalendarEvent("import-session", "Reading group", selected, java.time.LocalTime.NOON,
-                    null, EventColor.CORAL, "")
-                var events = listOf(session, trip)
-                var page = CalendarPage(today)
-                var addedOn: LocalDate? = null
-                lateinit var screen: CalendarScreen
-                fun draw(next: CalendarPage) {
-                    page = next
-                    screen.display(page, today, CalendarStyle.MIDNIGHT, events, WeekFields.ISO)
+                val screen = CalendarScreen(host, {}, {}, {}, {}, {})
+                val now = java.time.LocalDateTime.now()
+                val day = now.toLocalDate()
+                val start = now.plusMinutes(12)
+                val event = CalendarEvent("soon", "Library pickup", start.toLocalDate(),
+                    start.toLocalTime(), null, EventColor.LEAF, "")
+                val page = CalendarPage(day)
+                screen.display(page, day, CalendarStyle.MIDNIGHT, emptyList(), WeekFields.ISO)
+                assertEquals(View.GONE, host.findViewById<View>(R.id.agenda).visibility)
+                val bar = host.findViewById<View>(R.id.now_bar)
+                assertEquals(View.GONE, bar.visibility)
+                host.findViewById<View>(R.id.upcoming_events_button).performClick()
+                fun sheet() = host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                val dialog = sheet()
+                fun label(value: String) = dialog.dialog.window!!.decorView.descendants()
+                    .filterIsInstance<android.widget.TextView>().single { it.text == value }
+                label(host.getString(R.string.tomorrow)).performClick()
+                assertTrue(label(host.calendarDate(day.plusDays(1))).isShown)
+                label(host.getString(R.string.today)).performClick()
+                assertTrue(label(host.calendarDate(day)).isShown)
+                dialog.dismiss()
+                host.fragmentManager.executePendingTransactions()
+                for (mode in CalendarMode.entries) {
+                    screen.display(page.copy(mode = mode), day, CalendarStyle.MIDNIGHT, listOf(event), WeekFields.ISO)
+                    assertEquals(View.VISIBLE, bar.visibility)
+                    assertTrue(bar.contentDescription.contains(event.title))
                 }
-                screen = CalendarScreen(host, ::draw, {}, { addedOn = page.date }, {}, {})
-                draw(page)
-                val body = host.findViewById<LinearLayout>(R.id.calendar_content)
-                fun summary() = body.descendants().filterIsInstance<DayEventSummary>().single()
-                fun dateButton(n: Int) = body.descendants().filterIsInstance<MonthGrid>().single().descendants()
-                    .filterIsInstance<Button>().single { it.text == n.toString() }
-                fun assertCount(count: Int) {
-                    val label = host.resources.getQuantityString(R.plurals.event_count, count, count)
-                    assertTrue(summary().contentDescription.contains(label))
-                    val visible = summary().descendants().filterIsInstance<android.widget.TextView>()
-                        .filter { it.isShown && it.text.contains(label) }
-                    assertEquals("Only one layer may show the current count", 1, visible.size)
-                }
-                fun closeSummary(expected: LocalDate) {
-                    summary().performClick()
-                    val dialog = host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
-                    val labels = dialog.dialog.window!!.decorView.descendants().filterIsInstance<android.widget.TextView>()
-                    assertTrue(labels.any { it.text == host.calendarDate(expected) })
-                    assertNull(addedOn)
-                    dialog.dismiss()
-                    host.fragmentManager.executePendingTransactions()
-                }
-                assertCount(0)
-                closeSummary(today)
-                val button = dateButton(18)
-                button.performClick()
-                assertSame(button, dateButton(18))
-                assertCount(2)
-                assertTrue(summary().contentDescription.contains(trip.title))
-                val agenda = body.findViewById<View>(R.id.agenda)
-                assertEquals(listOf(trip.title, session.title), agenda.descendants().filterIsInstance<android.widget.TextView>()
-                    .map { it.text.toString() }.filter { it == trip.title || it == session.title })
-                repeat(20) {
-                    dateButton(17).performClick()
-                    assertCount(1)
-                    button.performClick()
-                    assertCount(2)
-                }
-                closeSummary(selected)
-                events = listOf(session)
-                screen.updateEvents(page, today, events)
-                assertCount(1)
-                assertTrue(summary().contentDescription.contains(session.title))
-                events = emptyList()
-                screen.updateEvents(page, today, events)
-                assertCount(0)
-                assertFalse(summary().contentDescription.contains(session.title))
-                draw(page.copy(mode = CalendarMode.WEEK))
-                assertFalse(body.descendants().any { it is DayEventSummary })
+                bar.performClick()
+                assertTrue(sheet().dialog.isShowing)
+                sheet().dismiss()
+                screen.updateEvents(page.copy(mode = CalendarMode.YEAR), day, emptyList())
+                assertEquals(View.GONE, bar.visibility)
             }
+        }
+    }
+
+    @Test fun pinnedBarEntersAndExpiresWithoutAnotherTapOrClockBroadcast() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var bar: NowBar
+            scenario.onActivity { host ->
+                bar = NowBar(host)
+                host.findViewById<LinearLayout>(R.id.outer).addView(bar)
+            }
+            val event = CalendarEvent("soon", "Biology exam", LocalDate.now(), null, null, EventColor.GOLD, "")
+            fun place(secondsAhead: Long) {
+                scenario.onActivity {
+                    val start = java.time.LocalDateTime.now().plusSeconds(secondsAhead)
+                    bar.bind(listOf(event.copy(date = start.toLocalDate(), endDate = start.toLocalDate(),
+                        start = start.toLocalTime())), CalendarStyle.MIDNIGHT)
+                }
+            }
+            fun awaitVisibility(expected: Int) {
+                val end = android.os.SystemClock.elapsedRealtime() + 6500
+                var found = false
+                do {
+                    scenario.onActivity { found = bar.visibility == expected }
+                    if (!found) android.os.SystemClock.sleep(30)
+                } while (!found && android.os.SystemClock.elapsedRealtime() < end)
+                assertTrue(found)
+            }
+            place(1202)
+            awaitVisibility(View.GONE)
+            awaitVisibility(View.VISIBLE)
+            place(2)
+            awaitVisibility(View.VISIBLE)
+            awaitVisibility(View.GONE)
         }
     }
 
@@ -323,28 +323,21 @@ class CalendarComponentsTest {
                     body.offsetDescendantRectToMyCoords(view, it)
                 }
                 for (mode in listOf(CalendarMode.MONTH, CalendarMode.WEEK)) {
-                    screen.display(CalendarPage(day, mode), day, CalendarStyle.SORBET, emptyList(), WeekFields.ISO)
+                    screen.display(CalendarPage(day.plusDays(1), mode), day, CalendarStyle.SORBET, emptyList(), WeekFields.ISO)
                     body.measure(View.MeasureSpec.makeMeasureSpec(host.dp(minOf(780, config.screenWidthDp)), View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                     body.layout(0, 0, body.measuredWidth, body.measuredHeight)
                     val grid = bounds(body.descendants().filterIsInstance<MonthGrid>().single())
                     val agenda = bounds(body.findViewById(R.id.agenda))
-                    val upcoming = body.descendants().filterIsInstance<android.widget.TextView>().firstOrNull {
-                        it.text == host.getString(R.string.upcoming_event).uppercase()
-                    }
-                    assertEquals(mode == CalendarMode.MONTH, upcoming != null)
-                    if (upcoming != null) {
-                        val card = bounds(upcoming.parent as View)
-                        assertTrue(card.bottom <= agenda.top)
-                        if (config.fontScale <= 1f) assertTrue(card.height() <= host.dp(90))
-                    }
+                    val upcoming = body.findViewById<View>(R.id.upcoming_events_button)
+                    assertTrue(bounds(upcoming).bottom <= agenda.top)
                     if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                         assertTrue(agenda.left >= grid.right)
                         assertTrue(grid.width() <= host.dp(config.smallestScreenWidthDp))
-                        if (upcoming != null) assertTrue(agenda.top > bounds(upcoming).bottom)
+                        assertTrue(agenda.top > bounds(upcoming).bottom)
                     } else {
                         assertTrue(agenda.top >= grid.bottom)
-                        if (upcoming != null) assertTrue(bounds(upcoming).top >= grid.bottom)
+                        assertTrue(bounds(upcoming).top >= grid.bottom)
                     }
                 }
             }

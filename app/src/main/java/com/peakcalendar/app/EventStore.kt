@@ -16,12 +16,16 @@ import java.util.concurrent.Future
 
 /** UI state belongs to the main thread. A single worker orders disk reads and writes across activity recreation. */
 internal class EventStore private constructor(private val context: Application) {
-    private val db = object : SQLiteOpenHelper(context, "events.db", null, 3) {
+    private val db = object : SQLiteOpenHelper(context, "events.db", null, 4) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("""CREATE TABLE events (id TEXT PRIMARY KEY, title TEXT NOT NULL,
-                day TEXT NOT NULL, start TEXT, end TEXT, color TEXT NOT NULL, notes TEXT NOT NULL, end_day TEXT, imported_color INTEGER, reminder INTEGER, notified INTEGER NOT NULL DEFAULT 0)""")
+                day TEXT NOT NULL, start TEXT, end TEXT, color TEXT NOT NULL, notes TEXT NOT NULL, end_day TEXT, imported_color INTEGER, reminder INTEGER, notified INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, prep TEXT NOT NULL DEFAULT '')""")
         }
         override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
+            if (old < 4) {
+                db.execSQL("ALTER TABLE events ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE events ADD COLUMN prep TEXT NOT NULL DEFAULT ''")
+            }
             if (old < 3) {
                 db.execSQL("ALTER TABLE events ADD COLUMN imported_color INTEGER")
                 db.execSQL("ALTER TABLE events ADD COLUMN reminder INTEGER")
@@ -44,12 +48,13 @@ internal class EventStore private constructor(private val context: Application) 
     data class DeletedEvent(val event: CalendarEvent, val notified: Int)
     private var deletedEvent: DeletedEvent? = null
     private var savedEvent = false
-    private val eventColumns = "id,title,day,start,end,color,notes,COALESCE(end_day,day),imported_color,reminder"
+    private val eventColumns = "id,title,day,start,end,color,notes,COALESCE(end_day,day),imported_color,reminder,starred,prep"
 
     private fun android.database.Cursor.event() = CalendarEvent(
         getString(0), getString(1), LocalDate.parse(getString(2)), getString(3)?.let(LocalTime::parse),
         getString(4)?.let(LocalTime::parse), EventColor.valueOf(getString(5)), getString(6),
-        LocalDate.parse(getString(7)), if (isNull(8)) null else getInt(8), if (isNull(9)) null else getInt(9)
+        LocalDate.parse(getString(7)), if (isNull(8)) null else getInt(8), if (isNull(9)) null else getInt(9),
+        getInt(10) != 0, getString(11)
     )
     var loading = true
         private set
@@ -88,6 +93,22 @@ internal class EventStore private constructor(private val context: Application) 
         }
     }
 
+    fun readDay(day: LocalDate, consume: (List<CalendarEvent>) -> Unit, done: () -> Unit = {}) {
+        worker.execute {
+            try {
+                val key = day.toString()
+                val entries = db.readableDatabase.rawQuery(
+                    "SELECT $eventColumns FROM events WHERE day <= ? AND COALESCE(end_day,day) >= ?", arrayOf(key, key)
+                ).use { rows -> buildList { while (rows.moveToNext()) add(rows.event()) } }
+                consume(entries.onDate(day))
+            } catch (failure: RuntimeException) {
+                android.util.Log.e("PeakCalendar", "Could not refresh daily agenda", failure)
+            } finally {
+                done()
+            }
+        }
+    }
+
     fun observe(listener: () -> Unit) { listeners.add(listener) }
     fun remove(listener: () -> Unit) { listeners.remove(listener) }
     fun takeError(): Int? = error.also { error = null }
@@ -113,7 +134,7 @@ internal class EventStore private constructor(private val context: Application) 
                     database.beginTransaction()
                     try {
                         deleted = database.rawQuery("SELECT $eventColumns,notified FROM events WHERE id=?", arrayOf(id)).use {
-                            if (it.moveToFirst()) DeletedEvent(it.event(), it.getInt(10)) else null
+                            if (it.moveToFirst()) DeletedEvent(it.event(), it.getInt(12)) else null
                         }
                         database.delete("events", "id=?", arrayOf(id))
                         database.setTransactionSuccessful()
@@ -134,6 +155,7 @@ internal class EventStore private constructor(private val context: Application) 
             }.isSuccess
             if (success) {
                 if (!keptReminder) EventReminders.dismiss(context, id)
+                DailyAgendaWidget.refresh(context)
                 refreshReminders()
             }
             main.post {
@@ -155,6 +177,8 @@ internal class EventStore private constructor(private val context: Application) 
         put("end", end?.toString())
         put("color", color.name)
         put("notes", notes)
+        put("starred", starred)
+        put("prep", prepNote)
         put("imported_color", importedColor)
         put("reminder", reminderMinutes)
     }
@@ -232,6 +256,7 @@ internal class EventStore private constructor(private val context: Application) 
             }.isSuccess
             main.post {
                 if (success) {
+                    DailyAgendaWidget.refresh(context)
                     changes.load(inserted)
                     publish()
                     val closest = inserted.firstOrNull { it.endDate >= LocalDate.now() } ?: inserted.lastOrNull()

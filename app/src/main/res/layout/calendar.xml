@@ -5,11 +5,11 @@
     <LinearLayout android:id="@+id/masthead" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" />
     <ScrollView android:id="@+id/calendar_scroll" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:fillViewport="true" android:scrollbars="none">
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:scrollbars="none">
         <LinearLayout android:id="@+id/calendar_content" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical" />
     </ScrollView>
     <ScrollView android:id="@+id/journal_scroll" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:fillViewport="true" android:scrollbars="none"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:scrollbars="none"
         android:visibility="gone" />
 </LinearLayout>

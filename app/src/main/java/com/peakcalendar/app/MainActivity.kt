@@ -21,6 +21,7 @@ import java.time.temporal.WeekFields
 class MainActivity : Activity(), EventDatePicker.Listener {
     private lateinit var today: LocalDate
     private lateinit var page: CalendarPage
+    private var agendaToOpen: LocalDate? = null
     private lateinit var style: CalendarStyle
     private var firstDay: DayOfWeek? = null
     private lateinit var screen: CalendarScreen
@@ -75,6 +76,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         override fun onReceive(context: Context, intent: Intent) {
             refreshToday()
             screen.updateUpcoming(store.events)
+            (fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as? DayAgendaDialog)?.refreshDate()
         }
     }
 
@@ -99,11 +101,14 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings, ::toggleJournal)
         journalScreen = JournalScreen(this, journalStore, ::chooseJournalDay, ::editJournalEntry)
         render()
+        if (savedInstanceState == null && intent.action == DailyAgenda.OPEN) agendaToOpen = page.date
         savedInstanceState?.getString("journalDay")?.let { openJournal(LocalDate.parse(it)) }
     }
 
     private fun reminderPage(intent: Intent): CalendarPage? {
-        if (intent.action != EventReminders.OPEN_DAY || !intent.hasExtra("day")) return null
+        if (intent.action == DailyAgenda.OPEN && intent.getBooleanExtra("tomorrow", false))
+            return CalendarPage(today.plusDays(1), dayPicked = true)
+        if (intent.action !in listOf(EventReminders.OPEN_DAY, DailyAgenda.OPEN) || !intent.hasExtra("day")) return null
         val day = runCatching { LocalDate.ofEpochDay(intent.getLongExtra("day", 0)) }.getOrNull() ?: return null
         return if (day.year in 1..9999) CalendarPage.today(today).pick(day, today) else null
     }
@@ -117,7 +122,17 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         } else reminderPage(intent)?.let {
             closeJournal()
             navigate(it)
+            if (intent.action == DailyAgenda.OPEN) agendaToOpen = it.date
         }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        val day = agendaToOpen ?: return
+        agendaToOpen = null
+        (fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as? DialogFragment)?.dismiss()
+        fragmentManager.executePendingTransactions()
+        DayAgendaDialog.open(this, day, style)
     }
 
     private fun toggleJournal() {
@@ -299,6 +314,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
 
     override fun onStop() {
         store.remove(eventsChanged)
+        screen.pauseUpcoming()
         screen.clearNotice()
         unregisterReceiver(dateChanges)
         super.onStop()

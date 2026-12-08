@@ -32,6 +32,8 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private lateinit var ctx: Context
     private lateinit var style: CalendarStyle
     private lateinit var nameField: EditText
+    private lateinit var starField: Switch
+    private lateinit var prepField: EditText
     private lateinit var notesField: EditText
     private lateinit var allDay: Switch
     private lateinit var date: LocalDate
@@ -150,6 +152,18 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         }
         fields.addView(reminderButton)
         fields.gap(12)
+        starField = Switch(ctx).apply {
+            setText(R.string.star_event)
+            setTextColor(style.ink)
+            typeface = resources.getFont(R.font.dm_sans_medium)
+            minimumHeight = dp(48)
+            isChecked = data.getBoolean("starred")
+        }
+        fields.addView(starField)
+        fields.addView(caption(R.string.prep_note))
+        prepField = input(data.getString("prep"), true).apply { setHint(R.string.prep_hint) }
+        fields.addView(prepField)
+        fields.gap(10)
         fields.addView(caption(R.string.notes))
         fields.gap(4)
         notesField = input(data.getString("notes"), true)
@@ -324,7 +338,8 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             return
         }
         val event = CalendarEvent(arguments.getString("eventId")!!, title, date, start.takeIf { timed },
-            endTime, color, notesField.text.toString().trim(), endDate, importedColor, reminderMinutes)
+            endTime, color, notesField.text.toString().trim(), endDate, importedColor, reminderMinutes,
+            starField.isChecked, prepField.text.toString().trim())
         val lead = event.reminderMinutes
         val originalStart = arguments.getString("start").takeUnless { arguments.getBoolean("allDay") }
         val sameReminder = arguments.containsKey("reminder") && arguments.getInt("reminder") == lead &&
@@ -384,6 +399,8 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         reminderMinutes?.let { out.putInt("reminder", it) }
         out.putString("color", color.name)
         out.putString("title", nameField.text.toString())
+        out.putBoolean("starred", starField.isChecked)
+        out.putString("prep", prepField.text.toString())
         out.putString("notes", notesField.text.toString())
         out.putBoolean("allDay", allDay.isChecked)
     }
@@ -403,6 +420,8 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
                 putString("date", (event?.date ?: date).toString())
                 putString("endDate", (event?.endDate ?: date).toString())
                 putString("title", event?.title.orEmpty())
+                putBoolean("starred", event?.starred == true)
+                putString("prep", event?.prepNote.orEmpty())
                 putString("notes", event?.notes.orEmpty())
                 putString("start", (event?.start ?: LocalTime.of(9, 0)).toString())
                 putString("end", end?.toString())

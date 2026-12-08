@@ -15,7 +15,8 @@ internal enum class EventColor(val label: Int, val argb: Int) {
 internal data class CalendarEvent(
     val id: String, val title: String, val date: LocalDate,
     val start: LocalTime?, val end: LocalTime?, val color: EventColor, val notes: String,
-    val endDate: LocalDate = date, val importedColor: Int? = null, val reminderMinutes: Int? = null
+    val endDate: LocalDate = date, val importedColor: Int? = null, val reminderMinutes: Int? = null,
+    val starred: Boolean = false, val prepNote: String = ""
 ) {
     init {
         require(title.isNotBlank())

@@ -1,0 +1,15 @@
+<resources>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="prep_note">Prep note</string>
+    <string name="prep_hint">What do you need to bring or do?</string>
+    <string name="star_event">Star event</string>
+    <string name="evening_agenda">Evening agenda notification</string>
+    <string name="agenda_time">Notify me at</string>
+    <string name="agenda_widget_name">Tomorrow’s agenda</string>
+    <string name="enable_agenda_notifications">Allow evening agenda notifications in Android Settings.</string>
+    <string name="upcoming_events">Upcoming events</string>
+    <string name="your_agenda">Your agenda</string>
+    <string name="starts_in_minutes">In %1$d min · %2$s</string>
+    <item type="id" name="upcoming_events_button"/>
+    <item type="id" name="now_bar"/>
+</resources>

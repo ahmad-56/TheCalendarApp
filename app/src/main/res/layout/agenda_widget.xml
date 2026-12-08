@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_agenda" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/agenda_widget_paper" android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/widget_heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/agenda_widget_name" android:textColor="#332945" android:textSize="16sp" android:fontFamily="@font/dm_sans_medium"/>
+    <TextView android:id="@+id/widget_events" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layout_marginTop="4dp" android:ellipsize="end" android:textColor="#28242C" android:textSize="14sp" android:fontFamily="@font/dm_sans"/>
+</LinearLayout>

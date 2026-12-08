@@ -19,10 +19,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
-import android.widget.TextView
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
@@ -48,11 +46,8 @@ internal class CalendarScreen(
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
-    private var daySummary: DayEventSummary? = null
+    private val nowBar = NowBar(host).also { root.addView(it) }
     private lateinit var gridCard: LinearLayout
-    private lateinit var nextTitle: TextView
-    private lateinit var nextDetail: TextView
-    private lateinit var nextCard: LinearLayout
     private lateinit var agenda: AgendaPanel
     private lateinit var shownPage: CalendarPage
     private var shownToday: LocalDate? = null
@@ -144,60 +139,58 @@ internal class CalendarScreen(
         calendar.addView(controls(page, calendarWidth))
         updateControls(page, today)
         calendar.gap(12)
-        daySummary = null
         if (page.yearView) {
             agendaEntries = null
             val year = page.month.year
             body.addView(progressCard(year, today))
             body.gap(12)
+            body.addView(upcomingButton())
+            body.gap(10)
             body.addView(yearGrid(year, today))
         } else {
             gridCard = column().apply {
                 background = host.panel(colors, colors.surface, colors.radius)
                 setPadding(dp(6), dp(5), dp(9), dp(9))
             }
-            if (page.mode == CalendarMode.MONTH) {
-                daySummary = DayEventSummary(host, colors) { day -> DayAgendaDialog.open(host, day, colors) }.also {
-                    calendar.addView(it, MATCH_PARENT, WRAP_CONTENT)
-                    calendar.gap(6)
-                }
-            }
             calendar.addView(gridCard)
             if (!split) details.gap(10)
             agenda = AgendaPanel(host, colors, edit)
-            if (page.mode == CalendarMode.MONTH) {
-                val width = if (split) available - calendarWidth - 14 else available
-                details.addView(todayCards(today, width))
-                details.gap(8)
-            }
+            details.addView(upcomingButton())
+            details.gap(8)
             details.addView(agenda)
         }
         updateEvents(page, today, events)
     }
 
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
+        updateUpcoming(events)
         if (page.yearView) return
         val grid = gridCard.getChildAt(0) as? MonthGrid
         if (grid == null) {
             gridCard.addView(MonthGrid(host, page, today, colors, events, weekFields) { date ->
-                val repeated = date == shownPage.date
                 navigate(shownPage.pick(date, today))
-                if (repeated) daySummary?.preview()
+                if (shownPage.mode == CalendarMode.MONTH && date == today)
+                    DayAgendaDialog.open(host, date, colors)
             })
         } else grid.update(page, today, events)
         val weekly = page.mode == CalendarMode.WEEK
+        val inlineAgenda = weekly || page.date != today
+        agenda.visibility = if (inlineAgenda) View.VISIBLE else View.GONE
+        if (!inlineAgenda) return
         val first = if (weekly) weekFields.startOfWeek(page.date) else page.date
         val last = if (weekly) first.plusDays(6) else first
         val entries = agendaEntries?.takeIf { it.first == first && it.last == last && it.events === events }?.days
             ?: events.byDay(first, last).also { agendaEntries = AgendaEntries(first, last, events, it) }
         agenda.show(page.date, entries, weekly)
-        daySummary?.bind(page.date, entries.getValue(page.date))
-        updateUpcoming(events)
     }
 
     fun openAgenda() {
         if (!::agenda.isInitialized) return
         val panel = agenda
+        if (panel.visibility == View.GONE) {
+            DayAgendaDialog.open(host, shownPage.date, colors)
+            return
+        }
         val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
         scroll.post {
             if (!panel.isAttachedToWindow) return@post
@@ -411,65 +404,20 @@ internal class CalendarScreen(
         }
     }
 
-    private fun cardTitle(text: String) = host.label(text.uppercase(locale), 11, colors.ink, true).apply {
-        letterSpacing = .08f
-    }
-
-    private fun todayCards(today: LocalDate, width: Int): LinearLayout {
-        val first = column().apply {
-            background = host.panel(colors, colors.tileOne, colors.radius)
-            setPadding(dp(10), dp(7), dp(13), dp(9))
-            addView(cardTitle(string(R.string.today)))
-            gap(2)
-            addView(host.label(today.dayOfWeek.getDisplayName(TextStyle.FULL, locale), 17, colors.ink, true))
-            addView(host.label(host.calendarDate(today, weekday = false), 13, colors.ink))
-        }
-        nextTitle = host.label("", 15, colors.ink, true)
-        nextDetail = host.label("", 13, colors.ink)
-        nextCard = column().apply {
-            background = host.panel(colors, colors.cover, colors.radius)
-            setPadding(dp(10), dp(7), dp(13), dp(9))
-            addView(cardTitle(string(R.string.upcoming_event)))
-            gap(2)
-            addView(nextTitle)
-            addView(nextDetail)
-        }
-        val height = dp((72 * config.fontScale.coerceAtLeast(1f)).toInt())
-        first.minimumHeight = height
-        nextCard.minimumHeight = height
-        return if (narrow || width / config.fontScale < 288) column().apply {
-            addView(first, MATCH_PARENT, WRAP_CONTENT); gap(8); addView(nextCard, MATCH_PARENT, WRAP_CONTENT)
-        } else object : LinearLayout(host) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-                // Measure wrapped text at its final column width before equalizing the pair.
-                val exactHeight = MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)
-                for (card in listOf(first, nextCard)) {
-                    if (card.measuredHeight < measuredHeight) {
-                        card.measure(MeasureSpec.makeMeasureSpec(card.measuredWidth, MeasureSpec.EXACTLY), exactHeight)
-                    }
-                }
-            }
-        }.apply {
-            addView(first, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            gap(10)
-            addView(nextCard, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        }
+    private fun upcomingButton() = host.label(string(R.string.upcoming_events) + "  ↑", 15, colors.ink, true).apply {
+        id = R.id.upcoming_events_button
+        minimumHeight = dp(48)
+        gravity = Gravity.CENTER
+        background = host.ripple(colors, colors.surface, colors.controlRadius, colors.rule)
+        isFocusable = true
+        onCalendarClick { DayAgendaDialog.open(host, LocalDate.now(), colors) }
     }
 
     fun updateUpcoming(events: List<CalendarEvent>) {
-        if (!::nextCard.isInitialized || shownPage.mode != CalendarMode.MONTH) return
-        val event = events.nextEvent(LocalDateTime.now())
-        nextTitle.text = event?.title ?: string(R.string.no_upcoming)
-        nextDetail.text = event?.let {
-            val whenDay = if (it.date == shownToday) string(R.string.today) else host.calendarDate(it.date, weekday = false)
-            whenDay + " · " + (it.start?.let(host::timeLabel) ?: string(R.string.all_day))
-        }
-        nextDetail.visibility = if (event == null) View.GONE else View.VISIBLE
-        if (event == null) nextCard.setOnClickListener(null) else nextCard.onCalendarClick { edit(event) }
-        nextCard.isClickable = event != null
-        nextCard.isFocusable = event != null
+        if (::colors.isInitialized) nowBar.bind(events, colors)
     }
+
+    fun pauseUpcoming() = nowBar.pause()
 
     private fun progressCard(year: Int, today: LocalDate): LinearLayout {
         val progress = YearProgress(year, today)

@@ -33,6 +33,32 @@ class EventChangesTest {
         assertEquals(listOf(allDay, event), listOf(other, event, allDay).onDate(day))
     }
 
+    @Test fun compactAgendaReservesRoomForALaterStarInTimeOrder() {
+        val first = event.copy(start = LocalTime.of(8, 0))
+        val second = event.copy(id = "two", start = LocalTime.of(9, 0))
+        val star = event.copy(id = "three", starred = true, prepNote = "Bring calculator")
+        assertEquals(listOf(first, star), listOf(star, second, first).onDate(day).compactAgenda())
+        assertEquals(listOf(first, second), listOf(first, second).compactAgenda())
+        assertEquals(listOf(star), listOf(star).compactAgenda())
+        assertEquals(emptyList<CalendarEvent>(), emptyList<CalendarEvent>().compactAgenda())
+    }
+
+    @Test fun nowBarIncludesTwentyMinuteBoundaryAcrossMidnightAndSkipsAllDay() {
+        val now = java.time.Instant.parse("2026-12-04T23:50:00Z")
+        val utc = java.time.ZoneOffset.UTC
+        val nextDay = day.plusDays(1)
+        val timed = event.copy(date = nextDay, endDate = nextDay, start = LocalTime.of(0, 10), end = null)
+        val allDay = timed.copy(id = "all", start = null)
+        val entries = listOf(allDay, timed)
+        val next = requireNotNull(entries.nextTimedStart(now, utc))
+        assertEquals(timed, next.event)
+        assertEquals(false, next.inWindow(now.minusMillis(1)))
+        assertEquals(true, next.inWindow(now))
+        assertEquals(true, next.inWindow(next.instant.minusMillis(1)))
+        assertEquals(null, entries.nextTimedStart(next.instant, utc))
+        assertEquals(null, listOf(allDay).nextTimedStart(now, utc))
+    }
+
     @Test fun upcomingSkipsPastStartsAndAcceptsFutureAllDayEvents() {
         val tomorrow = day.plusDays(1)
         val allDay = event.copy(id = "future", date = tomorrow, endDate = tomorrow, start = null, end = null)

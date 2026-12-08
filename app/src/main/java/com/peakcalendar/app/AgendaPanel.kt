@@ -123,7 +123,7 @@ internal class AgendaEventRow(
         val tint = android.graphics.Color.valueOf(event.displayColor)
         val paper = android.graphics.Color.valueOf(colors.surface)
         val strength = if (colors.dark) .24f else .14f
-        fill = android.graphics.Color.rgb(
+        fill = if (event.starred) colors.cover else android.graphics.Color.rgb(
             paper.red() + (tint.red() - paper.red()) * strength,
             paper.green() + (tint.green() - paper.green()) * strength,
             paper.blue() + (tint.blue() - paper.blue()) * strength
@@ -146,15 +146,17 @@ internal class AgendaEventRow(
         } ?: resources.getString(R.string.all_day)
         addView(LinearLayout(context).apply {
             orientation = VERTICAL
-            addView(context.label(event.title, 16, colors.ink, true))
+            addView(context.label(event.agendaTitle, 16, colors.ink, true))
             addView(context.label(time, 13, colors.ink).apply { fontFeatureSettings = "tnum" })
+            if (event.prepNote.isNotBlank()) addView(context.label(event.prepNote, 14, colors.ink))
             if (showNotes && event.notes.isNotBlank()) {
                 addView(context.label(event.notes, 14, colors.ink), LayoutParams(-1, -2).apply { topMargin = context.dp(4) })
             }
         }, LayoutParams(0, -2, 1f).apply { marginStart = context.dp(10) })
         val colorLabel = if (event.importedColor == null) event.color.label else R.string.imported_color
         val details = resources.getString(R.string.event_details, event.title, time, resources.getString(colorLabel))
-        contentDescription = if (showNotes && event.notes.isNotBlank()) "$details, ${event.notes}" else details
+        contentDescription = listOf(details, if (event.starred) resources.getString(R.string.star_event) else "",
+            event.prepNote, if (showNotes) event.notes else "").filter { it.isNotBlank() }.joinToString(", ")
         highlight(false)
     }
 
