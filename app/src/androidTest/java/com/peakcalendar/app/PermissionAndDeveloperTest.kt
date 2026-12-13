@@ -37,6 +37,41 @@ class PermissionAndDeveloperTest {
         }
     }
 
+    @Test fun shortcutCreatesOneRealEventAndReturnsToCalendar() {
+        val store = EventStore.get(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.applicationContext as android.app.Application)
+        val ready = java.util.concurrent.CountDownLatch(1)
+        store.readDay(LocalDate.now(), {}, ready::countDown)
+        assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var created: CalendarEvent? = null
+            try {
+                scenario.onActivity { host ->
+                    host.openJournal(LocalDate.now())
+                    host.findViewById<View>(R.id.settings).performClick()
+                    host.fragmentManager.executePendingTransactions()
+                    val settings = host.fragmentManager.findFragmentByTag("settings") as CalendarSettingsDialog
+                    settings.dialog.findViewById<View>(R.id.developer_mode).performClick()
+                    settings.childFragmentManager.executePendingTransactions()
+                    val developer = settings.childFragmentManager.findFragmentByTag("developer") as DeveloperModeDialog
+                    val before = store.events.map { it.id }.toSet()
+                    developer.dialog.findViewById<View>(R.id.test_event).performClick()
+                    created = store.events.single { it.id !in before }
+                    host.fragmentManager.executePendingTransactions()
+                    assertNull(host.fragmentManager.findFragmentByTag("settings"))
+                    assertTrue(host.findViewById<View>(R.id.calendar_scroll).isShown)
+                    assertTrue(host.findViewById<View>(R.id.now_bar).isShown)
+                }
+                val event = requireNotNull(created)
+                val saved = java.util.concurrent.CountDownLatch(1)
+                store.readDay(event.date, { if (event in it) saved.countDown() })
+                assertTrue(saved.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            } finally {
+                scenario.onActivity { host -> created?.let { host.deleteEvent(it.id) } }
+            }
+        }
+    }
+
     @Test fun developerEventCrossesMidnightAndStartsAtTheNowBarBoundary() {
         val now = ZonedDateTime.parse("2026-12-31T23:55:37+05:00[Asia/Karachi]")
         val calendar = PeakCalendar(name = "Local", color = EventColor.GOLD, defaults = setOf(10))
