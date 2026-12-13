@@ -125,6 +125,7 @@ internal class CalendarScreen(
             updateEvents(page, today, events)
             return
         }
+        val reveal = isLoading && body.isLaidOut
         shownToday = today
         applyStyle(style)
         body.removeAllViews()
@@ -185,6 +186,7 @@ internal class CalendarScreen(
             details.addView(agenda)
         }
         updateEvents(page, today, events)
+        if (reveal) body.fadeIn()
     }
 
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
@@ -466,9 +468,9 @@ internal class CalendarScreen(
 
     private var notice: CalendarNotice? = null
 
-    fun showNotice(text: String, success: Boolean = false, container: FrameLayout? = null, undo: (() -> Unit)? = null, deadline: Long? = null): Long {
+    fun showNotice(text: String, success: Boolean = false, container: FrameLayout? = null, undo: (() -> Unit)? = null, deadline: Long? = null, busy: Boolean = false): Long {
         val message = notice ?: CalendarNotice(host).also { notice = it }
-        return message.show(container ?: host.findViewById(android.R.id.content), if (container == null) root.paddingBottom else 0, colors, text, success, undo, deadline)
+        return message.show(container ?: host.findViewById(android.R.id.content), if (container == null) root.paddingBottom else 0, colors, text, success, undo, deadline, busy)
     }
 
     fun clearNotice() {

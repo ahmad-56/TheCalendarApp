@@ -12,7 +12,7 @@ import android.widget.LinearLayout
 
 /** One transient message per screen. A later message updates this same view. */
 internal class CalendarNotice(context: Context) : LinearLayout(context) {
-    private val badge = context.label("", 17, 0, true)
+    private val badge = StatusBadge(context)
     private val message = context.label("", 15, 0, true)
     private val undoButton = android.widget.Button(context).apply {
         setText(R.string.undo_delete)
@@ -36,8 +36,6 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
         setPadding(context.dp(12), context.dp(9), context.dp(17), context.dp(12))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        badge.gravity = Gravity.CENTER
-        badge.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         message.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         val badgeSize = context.dp((30 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt())
         addView(badge, badgeSize, badgeSize)
@@ -45,7 +43,7 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
         addView(undoButton, LayoutParams(-2, -2).apply { marginStart = context.dp(10) })
     }
 
-    fun show(container: FrameLayout, bottomInset: Int, palette: CalendarStyle, text: String, success: Boolean, undo: (() -> Unit)? = null, deadline: Long? = null): Long {
+    fun show(container: FrameLayout, bottomInset: Int, palette: CalendarStyle, text: String, success: Boolean, undo: (() -> Unit)? = null, deadline: Long? = null, busy: Boolean = false): Long {
         removeCallbacks(hide)
         animate().withEndAction(null).cancel()
         val fill = if (undo == null) palette.surface else if (palette.dark) 0xFF732C38.toInt() else 0xFFFFDAD6.toInt()
@@ -57,10 +55,11 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
             undoButton.background = context.ripple(palette, fill, palette.controlRadius, ink)
             undoButton.onCalendarClick { clear(); undo() }
         }
-        badge.text = if (success) "✓" else if (undo != null) "−" else "!"
-        badge.setTextColor(palette.ink)
-        badge.background = context.shape(if (success) palette.tileOne else palette.tileTwo, 9, palette.edge)
-        message.text = text
+        val replacing = parent === container
+        val changed = !replacing || !message.text.contentEquals(text)
+        badge.bind(palette, success, undo != null, changed && deadline == null, busy)
+        badge.background = context.shape(if (success || busy) palette.tileOne else palette.tileTwo, 9, palette.edge)
+        if (replacing) message.swapText(text) else message.text = text
         message.setTextColor(ink)
         contentDescription = text
         if (parent != null && parent !== container) (parent as ViewGroup).removeView(this)
@@ -71,7 +70,7 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
                 setMargins(margin, 0, margin, bottomInset + margin)
             })
         }
-        if (parentWasEmpty || undo != null) {
+        if (parentWasEmpty) {
             alpha = 0f
             translationY = context.dp(20).toFloat()
         }
@@ -95,6 +94,10 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
     }
 
     fun clear() {
+        badge.finish()
+        message.animate().cancel()
+        message.alpha = 1f
+        message.translationY = 0f
         undoButton.setOnClickListener(null)
         removeCallbacks(hide)
         animate().withEndAction(null).cancel()

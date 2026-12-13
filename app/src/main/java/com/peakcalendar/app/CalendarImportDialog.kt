@@ -163,7 +163,10 @@ class CalendarImportDialog : DialogFragment() {
                 if (n == 0 && value.existing > 0) actions.secondaryButton.setText(R.string.done)
             }
             is ImportState.Complete -> {
-                line("✓  " + count(R.plurals.imported_count, value.added), true)
+                body.addView(ctx.line().apply {
+                    addView(StatusBadge(ctx).apply { bind(style, true) }, ctx.dp(30), ctx.dp(30))
+                    grow(ctx.label(count(R.plurals.imported_count, value.added), 18, style.ink, true), 8)
+                })
                 actions.primaryButton.setText(if (value.date != null) R.string.show_events else R.string.done)
                 if (value.date == null) actions.secondaryButton.visibility = View.GONE
             }

@@ -455,7 +455,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         }
         if (request == EXPORT_PHOTOS || request == RESTORE_PHOTOS) {
             (fragmentManager.findFragmentByTag("settings") as? DialogFragment)?.dismiss()
-            screen.showNotice(getString(R.string.archive_busy), true)
+            screen.showNotice(getString(R.string.archive_busy), busy = true)
             if (request == EXPORT_PHOTOS) journalStore.export(uri) { ok ->
                 if (!isDestroyed) {
                     if (ok) screen.showNotice(getString(R.string.archive_ok), true)
