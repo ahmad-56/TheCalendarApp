@@ -7,19 +7,25 @@ Peak is an Android calendar for planning the next few days and remembering past 
 This is a development build for Android 8.0 and newer. Phones are the first release target. Other compatible devices can install it. Google Play publication is pending.
 
 1. Install the evaluation APK on a test phone or emulator using `adb install -r app/build/outputs/apk/debug/app-debug.apk`. An update requires the same signing certificate as the installed app. Keep a backup before changing installation or signing keys.
-2. Tap **Upcoming events** for Today and Tomorrow. Swipe across the agenda or use its tabs. Use **+** to add an event. A pinned countdown appears during the 20 minutes before the next timed event.
+2. Tap **Today** or **Tomorrow** below the grid to open that day's agenda. The badges count all events for each day on visible calendars. Swipe across the agenda or use its tabs. Use **+** to add an event. A pinned countdown appears during the 20 minutes before the next timed event.
 3. Open **Settings → My calendars** to create calendars, hide them, or change default reminders. Individual events can have multiple alerts. Enable notifications when prompted.
 4. Tap the book or swipe left to open **Journal**. Tap a date to select it. Use **Add photo** for today or an earlier date. The **+** beside **Written notes** works on any date, including future ones.
 5. Tap a photo preview to open the viewer. Swipe the image or drag the thumbnail strip. Use the pencil for captions and replacements, or expand to see the uncropped photo. Swipe right from the Journal grid to return to Calendar.
 6. Tap the magnifier on Calendar or Journal to find events, photos and notes. Try a title, location, preparation note, caption or date such as `2028-02-29`. Calendar and starred filters apply to events.
 
+### Try the photo banner
+
+In a debug build, turn on **Settings → Developer mode → Month banner slideshow**. Month view shows Journal photos from the month and year on screen, starting with the latest. Tap the banner to advance or let it change every six seconds. For manual browsing only, turn off **Settings → Appearance → Animate calendar banners**. A single photo stays in place. Months without photos keep their seasonal illustration.
+
+The slideshow is off by default. It crops only the display and uses the private copies already in Journal. Enabling it makes those photos visible on your calendar home screen.
+
 ## Screenshots
 
-Captured on an API 37 phone emulator in Citrus with sample photos, captions and notes. The Journal screens are from 0.2.2. Calendar, Search and Settings are from 0.2.1.
+Captured on an API 37 phone emulator in Citrus with sample events, photos and notes. The calendar, [slideshow switch](docs/screenshots/0.2.3/developer.png) and [Tomorrow agenda](docs/screenshots/0.2.3/tomorrow.png) are from 0.2.3. Journal is from 0.2.2. Search and Settings are from 0.2.1.
 
 | Calendar | Journal | Search | Settings |
 | --- | --- | --- | --- |
-| ![Month with illustrated cover](docs/screenshots/0.2.1/calendar.png) | ![December photo grid with a note](docs/screenshots/0.2.2/journal.png) | ![Search and filters](docs/screenshots/0.2.1/search.png) | ![Settings sections](docs/screenshots/0.2.1/settings.png) |
+| ![Month with a photo banner and daily agenda counts](docs/screenshots/0.2.3/calendar.png) | ![December photo grid with a note](docs/screenshots/0.2.2/journal.png) | ![Search and filters](docs/screenshots/0.2.1/search.png) | ![Settings sections](docs/screenshots/0.2.1/settings.png) |
 
 See the [4:5 photo viewer](docs/screenshots/0.2.2/viewer.png) and [note editor](docs/screenshots/0.2.2/notes.png).
 

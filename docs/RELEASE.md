@@ -1,8 +1,21 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.2** (version code **4**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.3** (version code **5**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 13 December 2026
+
+### 0.2.3 · Journal banner and agenda shortcuts
+
+- The debug APK at `build/evaluation/0.2.3/Peak-Calendar-0.2.3.apk` uses the 0.2.2 signing certificate. SHA-256 is `ff636f6dc09ed41fcf46b91f3c4cf4795bf4da357ae051b59612c5c81b82763f`.
+- All 29 unit tests and 32 Android instrumentation tests passed, including an equal-width check for stacked agenda shortcuts. Android lint reported 0 errors and 41 warnings. Device testing used an isolated 720 × 1600 API 37 emulator. Physical phones and older Android versions remain unverified for this build.
+- Verified that Month crops Journal photos to the cover, advances automatically and on tap, and updates when photos change. Tested the same month in two different years, removal of the final image and the Week fallback. Confirmed that both agenda shortcuts open the correct tabs and update counts after event changes.
+- In Citrus, restored nine sample photos and imported five events. Verified that [the two badges](screenshots/0.2.3/calendar.png) showed two events today and three tomorrow. Checked portrait and landscape, reduced motion and the empty January fallback. The [slideshow switch](screenshots/0.2.3/developer.png) defaults to off.
+
+#### Checks before promoting the experiment
+
+1. Check that a fresh install shows the seasonal illustration. Enable the slideshow in **Settings → Developer mode**, restart and check the displayed month. Verify single-photo and empty months, rapid navigation and the transition back to artwork when switched off.
+2. Scroll the banner offscreen and return. Check that turning off motion leaves the banner stationary until tapped. Check landscape, large text and screen reader labels.
+3. Compare each badge with its agenda, including multi-day events, hidden calendars, imported events and empty days. Repeat across midnight. Check swipe switching and the separate Today control in the navigation row.
 
 ### 0.2.2 · Journal
 

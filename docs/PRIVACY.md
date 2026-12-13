@@ -1,8 +1,10 @@
 # Peak Calendar privacy policy · draft for review
 
-**Scope** — Android build 0.2.2. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
+**Scope** — Android build 0.2.3. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
 
 ## What stays on the phone
+
+In debug builds, you can choose to display your Journal photos in the calendar banner. Anyone who can see the open calendar can then see those images. The slideshow is off by default and uses local photos without additional gallery access.
 
 Peak stores your events, calendars, templates, notification choices, search history, journal notes, optional pins, photos and captions in app-private storage. The app works without an account. It contains no advertising or analytics SDK. The calendar, search and journal can be used offline. Android automatic app backup and transfer are disabled in this build.
 
