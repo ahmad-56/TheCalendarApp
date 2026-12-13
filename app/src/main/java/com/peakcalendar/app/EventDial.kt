@@ -33,6 +33,13 @@ private val press = AgendaSpring(550.0, .82, 180)
 
 internal fun View.revealAgenda() {
     animate().cancel()
+    if (!context.motionAllowed()) {
+        scaleX = 1f
+        scaleY = 1f
+        translationY = 0f
+        alpha = 1f
+        return
+    }
     scaleX = .95f
     scaleY = .95f
     translationY = height / 16f
@@ -42,6 +49,10 @@ internal fun View.revealAgenda() {
 }
 
 internal fun View.useAgendaPress() {
+    if (!context.motionAllowed()) {
+        stateListAnimator = null
+        return
+    }
     fun scale(to: Float, spring: AgendaSpring) = ObjectAnimator.ofPropertyValuesHolder(this,
         PropertyValuesHolder.ofFloat(View.SCALE_X, to), PropertyValuesHolder.ofFloat(View.SCALE_Y, to)
     ).apply { duration = spring.millis; interpolator = spring }

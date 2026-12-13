@@ -125,4 +125,5 @@
     <string name="permission_alerts_off">Notifications · Allow or manage</string>
     <string name="permission_alarms_on">Exact alarms · Allowed</string>
     <string name="permission_alarms_off">Exact alarms · Allow precise reminders</string>
+    <string name="reduce_motion">Reduce motion</string>
 </resources>

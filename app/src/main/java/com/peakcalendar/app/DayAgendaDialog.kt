@@ -82,7 +82,7 @@ class DayAgendaDialog : DialogFragment() {
             window?.apply {
                 setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
                 setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                setWindowAnimations(R.style.AgendaSheetMotion)
+                setWindowAnimations(if (host.motionAllowed()) R.style.AgendaSheetMotion else 0)
             }
         }
     }
@@ -126,9 +126,11 @@ class DayAgendaDialog : DialogFragment() {
         val date = day
         val entries = if (store.loading) null else store.events.onDate(date)
         if (date == shownDay && entries == shown) return
+        val direction = shownDay?.let { date.compareTo(it) } ?: 0
         shownDay = date
         shown = entries
-        dateLabel.text = host.calendarDate(date)
+        dateLabel.swapText(host.calendarDate(date), direction)
+        if (direction != 0) list.revealText(direction)
         tabs.forEachIndexed { i, tab ->
             tab.isSelected = i == offset
             tab.setTextColor(if (tab.isSelected) style.onHighlight else style.muted)

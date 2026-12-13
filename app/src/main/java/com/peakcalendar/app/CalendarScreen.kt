@@ -103,8 +103,7 @@ internal class CalendarScreen(
         masthead()
         val target = if (index == 0) calendarScroll else journalScroll
         target.animate().cancel()
-        if (root.isLaidOut && android.animation.ValueAnimator.areAnimatorsEnabled() &&
-            host.getSharedPreferences("appearance", 0).getBoolean("motion", true)) {
+        if (root.isLaidOut && host.motionAllowed()) {
             target.translationX = dp(12) * (if (index == 0) -1f else 1f) *
                 (if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1)
             target.animate().translationX(0f).setDuration(145).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
@@ -118,6 +117,8 @@ internal class CalendarScreen(
         weekFields = rules
         val samePeriod = ::shownPage.isInitialized && shownPage.mode == page.mode && shownPage.month == page.month &&
             (page.mode != CalendarMode.WEEK || rules.startOfWeek(shownPage.date) == rules.startOfWeek(page.date))
+        val previous = if (::shownPage.isInitialized && page.mode == shownPage.mode) shownPage else null
+        val previousToday = shownToday
         shownPage = page
         if (!weekChanged && samePeriod && !page.yearView && colors == style && shownToday == today) {
             updateControls(page, today)
@@ -141,7 +142,15 @@ internal class CalendarScreen(
                 flex(details)
             })
         }
-        calendar.addView(cover(page, compact = split))
+        val banner = cover(page, compact = split)
+        calendar.addView(banner)
+        if (previous != null && !samePeriod) {
+            val direction = page.date.compareTo(previous.date)
+            banner.findViewById<View>(R.id.period)?.revealText(direction)
+            if (page.date.year != previous.date.year) {
+                (banner.getChildAt(0) as? MonthCover)?.yearLabel?.revealText(direction)
+            }
+        }
         if (!page.yearView && host.hijriEnabled()) {
             calendar.below(host.label(host.hijriDate(page.date), 16, colors.ink, true).apply {
                 id = R.id.hijri_caption
@@ -156,7 +165,9 @@ internal class CalendarScreen(
         if (page.yearView) {
             agendaEntries = null
             val year = page.month.year
-            body.addView(progressCard(year, today))
+            val priorProgress = if (previous != null && previousToday != null)
+                YearProgress(previous.date.year, previousToday).fraction else null
+            body.addView(progressCard(year, today, priorProgress))
             body.gap(12)
             body.addView(shortcuts)
             body.gap(10)
@@ -213,7 +224,7 @@ internal class CalendarScreen(
             val bounds = android.graphics.Rect()
             panel.getDrawingRect(bounds)
             scroll.offsetDescendantRectToMyCoords(panel, bounds)
-            if (android.animation.ValueAnimator.areAnimatorsEnabled()) scroll.smoothScrollTo(0, bounds.top)
+            if (host.motionAllowed()) scroll.smoothScrollTo(0, bounds.top)
             else scroll.scrollTo(0, bounds.top)
             panel.focusHeading()
         }
@@ -428,7 +439,7 @@ internal class CalendarScreen(
 
     fun pauseUpcoming() = nowBar.pause()
 
-    private fun progressCard(year: Int, today: LocalDate): LinearLayout {
+    private fun progressCard(year: Int, today: LocalDate, previous: Double?): LinearLayout {
         val progress = YearProgress(year, today)
         val amount = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 1 }.format(progress.fraction)
         return column().apply {
@@ -436,7 +447,9 @@ internal class CalendarScreen(
             setPadding(dp(13), dp(8), dp(16), dp(12))
             addView(row().apply {
                 flex(host.label(string(R.string.year_progress, unitNumber.format(year)), 14, colors.ink, true))
-                addView(host.label(amount, 16, colors.ink, true))
+                addView(host.label(amount, 16, colors.ink, true).apply {
+                    if (previous != null && previous != progress.fraction) popIn()
+                })
             })
             gap(5)
             val track = LinearLayout(host).apply {

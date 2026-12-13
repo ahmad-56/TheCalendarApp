@@ -96,6 +96,7 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
             host.findViewById<View>(R.id.palette).performClick()
         })
         preference("motion", R.string.opt_motion, true)
+        preference("reduceMotion", R.string.reduce_motion)
         group(R.string.nav_calendar, getString(R.string.calendar_detail))
         fun row(title: Int, detail: TextView?, arrow: ImageView, action: () -> Unit): LinearLayout {
             val item = LinearLayout(host).apply {

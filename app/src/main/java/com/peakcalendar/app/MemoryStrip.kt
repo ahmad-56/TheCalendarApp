@@ -96,8 +96,7 @@ internal class MemoryStrip(
         index = target
         val x = physical(index) * step
         positioning = scrollX != x
-        if (android.animation.ValueAnimator.areAnimatorsEnabled() &&
-            host.getSharedPreferences("appearance", 0).getBoolean("motion", true)) smoothScrollTo(x, 0)
+        if (host.motionAllowed()) smoothScrollTo(x, 0)
         else scrollTo(x, 0)
         populate()
     }

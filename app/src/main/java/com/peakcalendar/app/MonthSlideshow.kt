@@ -1,6 +1,5 @@
 package com.peakcalendar.app
 
-import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.ViewTreeObserver
@@ -101,7 +100,7 @@ internal class MonthSlideshow(
         }
     }
 
-    private fun motionEnabled() = prefs.getBoolean("motion", true) && ValueAnimator.areAnimatorsEnabled()
+    private fun motionEnabled() = prefs.getBoolean("motion", true) && context.motionAllowed()
 
     private fun schedule() {
         removeCallbacks(next)

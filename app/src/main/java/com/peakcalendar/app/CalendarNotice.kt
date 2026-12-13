@@ -1,6 +1,5 @@
 package com.peakcalendar.app
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
 import android.view.Gravity
@@ -26,7 +25,7 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
     private val enter = PathInterpolator(.16f, 1f, .3f, 1f)
     private val exit = PathInterpolator(.4f, 0f, 1f, 1f)
     private val hide = Runnable {
-        if (ValueAnimator.areAnimatorsEnabled()) {
+        if (context.motionAllowed()) {
             animate().alpha(0f).translationY(context.dp(10).toFloat())
                 .setDuration(160).setInterpolator(exit).withEndAction(::clear).start()
         } else clear()
@@ -76,7 +75,7 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
             alpha = 0f
             translationY = context.dp(20).toFloat()
         }
-        if (ValueAnimator.areAnimatorsEnabled()) {
+        if (context.motionAllowed()) {
             animate().alpha(1f).translationY(0f).setDuration(240).setInterpolator(enter).start()
         } else {
             alpha = 1f

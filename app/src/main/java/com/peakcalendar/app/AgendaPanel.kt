@@ -1,6 +1,5 @@
 package com.peakcalendar.app
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
 import android.view.Gravity
@@ -82,12 +81,12 @@ internal class AgendaPanel(
             }
             return
         }
-        val animateChange = !weekly && dateShown != null && ValueAnimator.areAnimatorsEnabled()
+        val animateChange = !weekly && dateShown != null && context.motionAllowed()
         dateShown = date
         groups = next
         title.setText(if (!weekly) R.string.events else R.string.weekly_agenda)
-        dayLabel.text = if (!weekly) context.calendarDate(date) else
-            context.calendarDate(days.first(), weekday = false) + " – " + context.calendarDate(days.last(), weekday = false)
+        dayLabel.swapText(if (!weekly) context.calendarDate(date) else
+            context.calendarDate(days.first(), weekday = false) + " – " + context.calendarDate(days.last(), weekday = false))
         emptyLabel.setText(if (!weekly) R.string.no_events else R.string.no_week_events)
         list.removeAllViews()
         for ((day, entries) in groups) {

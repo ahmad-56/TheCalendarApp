@@ -81,7 +81,7 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (isVisible && ValueAnimator.areAnimatorsEnabled()) {
+        if (isVisible && context.motionAllowed()) {
             if (!pulse.isStarted) pulse.start()
         } else {
             pulse.cancel()

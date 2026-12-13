@@ -1,6 +1,5 @@
 package com.peakcalendar.app
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.database.ContentObserver
 import android.graphics.Canvas
@@ -29,7 +28,7 @@ internal class MonthCover(
     private val scene = SeasonIllustration(style, month.month)
     private val motion = MonthMotion(context, scene)
     private var showingPhoto = false
-    private val yearLabel = context.label(year, 13, scene.yearInk).apply {
+    val yearLabel = context.label(year, 13, scene.yearInk).apply {
         typeface = resources.getFont(R.font.rubik_medium)
         letterSpacing = .10f
     }
@@ -201,7 +200,7 @@ private class MonthMotion(context: Context, private val scene: SeasonIllustratio
 
     private fun updatePlayback() = setPlaying(aggregated && isAttachedToWindow && durationScale > 0f &&
         context.getSharedPreferences("appearance", 0).getBoolean("motion", true) &&
-        ValueAnimator.areAnimatorsEnabled() && getLocalVisibleRect(visibleBounds))
+        context.motionAllowed() && getLocalVisibleRect(visibleBounds))
 
     private fun setPlaying(next: Boolean) {
         if (playing == next) return

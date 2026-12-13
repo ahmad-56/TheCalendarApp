@@ -81,7 +81,7 @@ internal class AgendaShortcuts(private val host: Activity, private val style: Ca
         }
 
         fun bind(count: Int) {
-            badge.text = number.format(count)
+            badge.swapText(number.format(count), number = true)
             contentDescription = host.getString(R.string.day_agenda_count, label.text,
                 resources.getQuantityString(R.plurals.event_count, count, count))
         }

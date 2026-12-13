@@ -96,13 +96,14 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         val ms = next.remainingMillis(now).coerceAtLeast(1)
         val minutes = (ms + 59_999) / 60_000
         current = event
-        timing.text = resources.getString(R.string.starts_in_minutes, minutes, host.timeLabel(requireNotNull(event.start)))
-        title.text = event.agendaTitle
+        timing.swapText(resources.getString(R.string.starts_in_minutes, minutes,
+            host.timeLabel(requireNotNull(event.start))), number = true)
+        title.swapText(event.agendaTitle)
         dial.bind(event.start, style.sun, android.graphics.Color.rgb(45, 38, 42), false)
         contentDescription = listOf(timing.text, title.text, resources.getString(R.string.your_agenda)).joinToString(", ")
         val entering = visibility != View.VISIBLE
         visibility = VISIBLE
-        if (entering && android.animation.ValueAnimator.areAnimatorsEnabled()) revealAgenda()
+        if (entering && host.motionAllowed()) revealAgenda()
         postDelayed(tick, ms - (minutes - 1) * 60_000)
     }
 

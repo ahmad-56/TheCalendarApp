@@ -160,7 +160,9 @@ internal class JournalScreen(
 
     private fun revealNotes() {
         entries.post {
-            if (entries.isShown) scroll.smoothScrollTo(0, entries.top - host.dp(64))
+            if (!entries.isShown) return@post
+            val y = entries.top - host.dp(64)
+            if (host.motionAllowed()) scroll.smoothScrollTo(0, y) else scroll.scrollTo(0, y)
         }
     }
 
@@ -175,7 +177,7 @@ internal class JournalScreen(
         val month = java.time.YearMonth.from(day)
         val locale = resources.configuration.locales[0]
         heading.contentDescription = getString(R.string.journal_date_action, calendarDate(day, year = true))
-        heading.text = day.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+        heading.swapText(day.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", locale)))
         val first = getSharedPreferences("appearance", 0).getString("firstDay", null)
             ?.let(java.time.DayOfWeek::valueOf) ?: java.time.temporal.WeekFields.of(locale).firstDayOfWeek
         val offset = Math.floorMod(month.atDay(1).dayOfWeek.value - first.value, 7)
