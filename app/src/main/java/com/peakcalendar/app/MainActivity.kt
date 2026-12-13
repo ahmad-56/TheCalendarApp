@@ -25,7 +25,11 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     private lateinit var style: CalendarStyle
     private var firstDay: DayOfWeek? = null
     private lateinit var screen: CalendarScreen
-    private lateinit var journalScreen: JournalScreen
+    private val journalScreen by lazy { JournalScreen(this, journalStore, ::chooseJournalDay, ::editJournalEntry) }
+    private var searching = false
+    private var searchOrigin: LocalDate? = null
+    private lateinit var searchScreen: SearchScreen
+    private var pickingPhoto: LocalDate? = null
     private var journalDay: LocalDate? = null
     private var unregisterJournalBack: (() -> Unit)? = null
     internal val journalStore by lazy { JournalStore.get(application) }
@@ -46,6 +50,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         if (screen.isLoading) {
             if (!store.loading) render()
         } else screen.updateEvents(page, today, store.events)
+        if (searching) searchScreen.update()
         val deleted = store.takeDeletedEvent()
         val saved = store.takeSavedEvent()
         val error = store.takeError()
@@ -99,10 +104,16 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         val savedFirstDay = preferences.getString("firstDay", null)
         firstDay = DayOfWeek.entries.find { it.name == savedFirstDay }
         screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings, ::toggleJournal)
-        journalScreen = JournalScreen(this, journalStore, ::chooseJournalDay, ::editJournalEntry)
+        searchScreen = SearchScreen(this, store)
         render()
         if (savedInstanceState == null && intent.action == DailyAgenda.OPEN) agendaToOpen = page.date
+        pickingPhoto = savedInstanceState?.getString("pickingPhoto")?.let(LocalDate::parse)
         savedInstanceState?.getString("journalDay")?.let { openJournal(LocalDate.parse(it)) }
+        if (savedInstanceState?.getBoolean("searching") == true) {
+            searchScreen.restore(savedInstanceState)
+            switchTab(2)
+            searchOrigin = savedInstanceState.getString("searchOrigin")?.let(LocalDate::parse)
+        }
     }
 
     private fun reminderPage(intent: Intent): CalendarPage? {
@@ -135,35 +146,62 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         DayAgendaDialog.open(this, day, style)
     }
 
-    private fun toggleJournal() {
-        if (journalDay == null) openJournal(page.date) else closeJournal()
+    private fun toggleJournal() = switchTab(1)
+
+    internal fun switchTab(index: Int) {
+        if (index == 0) return closeJournal()
+        if (index == 1) return openJournal(searchOrigin ?: page.date)
+        if (searching) return
+        registerBack()
+        searchOrigin = journalDay
+        if (journalDay != null) journalScreen.pause()
+        journalDay = null
+        searching = true
+        screen.selectTab(2)
+        searchScreen.show(style)
     }
 
-    private fun openJournal(day: LocalDate) {
-        if (journalDay == null && Build.VERSION.SDK_INT >= 33) {
+    internal fun returnFromPage() {
+        val origin = searchOrigin
+        if (searching && origin != null) openJournal(origin) else closeJournal()
+    }
+
+    private fun registerBack() {
+        if (unregisterJournalBack == null && Build.VERSION.SDK_INT >= 33) {
             val dispatcher = onBackInvokedDispatcher
-            val callback = OnBackInvokedCallback { closeJournal() }
+            val callback = OnBackInvokedCallback { returnFromPage() }
             dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
             unregisterJournalBack = { dispatcher.unregisterOnBackInvokedCallback(callback) }
         }
+    }
+
+    internal fun openJournal(day: LocalDate) {
+        registerBack()
+        if (searching) searchScreen.pause()
+        searching = false
+        searchOrigin = null
         journalDay = day
         journalScreen.show(day, style)
-        screen.selectJournal(true)
+        screen.selectTab(1)
     }
 
     private fun closeJournal() {
-        if (journalDay == null) return
+        if (journalDay == null && !searching) return
+        if (searching) searchScreen.pause()
+        searching = false
+        searchOrigin = null
+        if (journalDay != null) journalScreen.pause()
         unregisterJournalBack?.invoke()
         unregisterJournalBack = null
         journalDay = null
-        screen.selectJournal(false)
+        screen.selectTab(0)
     }
 
     // The window callback handles Android 13 and later.
     @SuppressLint("GestureBackNavigation")
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (Build.VERSION.SDK_INT < 33 && journalDay != null) closeJournal() else super.onBackPressed()
+        if (Build.VERSION.SDK_INT < 33 && (journalDay != null || searching)) returnFromPage() else super.onBackPressed()
     }
 
     @Suppress("DEPRECATION")
@@ -175,11 +213,11 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     override fun pickedDate(first: Boolean, day: LocalDate) {
-        if (journalDay != null && journalDay != day) openJournal(day)
+        if (searching) searchScreen.filterDay(day) else if (journalDay != null && journalDay != day) openJournal(day)
     }
 
     @Suppress("DEPRECATION")
-    private fun editJournalEntry(entry: JournalEntry?) {
+    internal fun editJournalEntry(entry: JournalEntry?) {
         val day = journalDay ?: return
         if (fragmentManager.findFragmentByTag("journal-editor") == null) {
             JournalEditorDialog.new(day, entry, style).show(fragmentManager, "journal-editor")
@@ -214,12 +252,19 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         DateWidget.refresh(this)
         render()
         journalDay?.let { journalScreen.show(it, style) }
+        if (searching) searchScreen.show(style)
     }
 
     internal fun applyFirstDay(start: DayOfWeek?) {
         firstDay = start
         preferences.edit().putString("firstDay", start?.name).apply()
+        refreshPreferences()
+    }
+
+    internal fun refreshPreferences() {
+        screen.resetPeriod()
         render()
+        journalDay?.let { journalScreen.show(it, style) }
     }
 
     private fun navigate(destination: CalendarPage) {
@@ -247,9 +292,9 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         }
     }
 
-    internal fun saveEvent(event: CalendarEvent) {
+    internal fun saveEvent(event: CalendarEvent, template: Boolean = false) {
         if (page.date != event.date) navigate(page.copy(date = event.date, dayPicked = false))
-        store.write(event.id, event)
+        store.write(event.id, event, template = template)
     }
 
     internal fun deleteEvent(id: String) = store.write(id, null)
@@ -275,11 +320,131 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         }
     }
 
+    internal fun pickPhoto(day: LocalDate) {
+        pickingPhoto = day
+        val documents = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                try {
+                    startActivityForResult(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"), PICK_PHOTO)
+                    return
+                } catch (_: ActivityNotFoundException) { /* Use the document picker below. */ }
+            }
+            startActivityForResult(documents, PICK_PHOTO)
+        } catch (_: ActivityNotFoundException) { pickingPhoto = null; showError(R.string.no_file_picker) }
+    }
+
+    internal fun updatePhoto(day: LocalDate, uri: android.net.Uri?, caption: String?) {
+        journalStore.changePhoto(day, uri, caption) { success ->
+            if (!isDestroyed && !isFinishing) {
+                if (!success) showError(R.string.photo_fail)
+                else {
+                    journalScreen.invalidatePhotos()
+                    if (journalDay == day || fragmentManager.findFragmentByTag("photo") != null) openJournal(day)
+                    (fragmentManager.findFragmentByTag("photo") as? MemoryViewer)?.reload()
+                    val message = when {
+                        uri != null -> R.string.photo_saved
+                        caption != null -> R.string.caption_saved
+                        else -> R.string.photo_removed
+                    }
+                    val viewer = (fragmentManager.findFragmentByTag("photo") as? MemoryViewer)?.dialog
+                    val container = if (message == R.string.caption_saved) viewer?.findViewById<android.widget.FrameLayout>(android.R.id.content) else null
+                    screen.showNotice(getString(message), true, container = container)
+                }
+            }
+        }
+    }
+
+    internal fun refreshSearch() { if (searching) searchScreen.update() }
+
+    internal fun backupEvents() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/calendar").putExtra(Intent.EXTRA_TITLE, "Peak-${LocalDate.now()}.ics"), EXPORT_EVENTS)
+        } catch (_: ActivityNotFoundException) { showError(R.string.no_file_picker) }
+    }
+
+    internal fun backupPhotos(restore: Boolean) {
+        journalStore.memories { items ->
+            if (isDestroyed || isFinishing) return@memories
+            if (!restore && items.isNullOrEmpty()) return@memories showError(R.string.archive_none)
+            val picker = Intent(if (restore) Intent.ACTION_OPEN_DOCUMENT else Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+            if (!restore) picker.putExtra(Intent.EXTRA_TITLE, "Peak-photos-${LocalDate.now()}.zip")
+            try { startActivityForResult(picker, if (restore) RESTORE_PHOTOS else EXPORT_PHOTOS) }
+            catch (_: ActivityNotFoundException) { showError(R.string.no_file_picker) }
+        }
+    }
+
+    private fun previewRestore(uri: android.net.Uri) {
+        journalStore.preview(uri) { preview ->
+            if (preview == null) {
+                if (!isDestroyed) showError(R.string.archive_error)
+            } else if (isDestroyed || isFinishing) journalStore.restore(preview, null) {}
+            else {
+                val content = stack(8)
+                val popup = calendarPopup(this, style, getString(R.string.archive_import), content)
+                var handled = false
+                fun accept(replace: Boolean) {
+                    handled = true
+                    popup.dismiss()
+                    journalStore.restore(preview, replace) { count ->
+                        if (isDestroyed) return@restore
+                        if (count == null) showError(R.string.archive_error)
+                        else {
+                            journalScreen.invalidatePhotos()
+                            journalDay?.let { openJournal(it) }
+                            screen.showNotice(getString(R.string.archive_done, count), true)
+                        }
+                    }
+                }
+                content.addView(label(getString(R.string.archive_question, preview.photos.size, preview.conflicts.size), 16, style.ink, true))
+                if (preview.conflicts.isNotEmpty()) {
+                    content.below(label(preview.conflicts.take(25).joinToString(", ") +
+                        if (preview.conflicts.size > 25) " …" else "", 14, style.ink))
+                    content.below(peakButton(style, getString(R.string.archive_replace)) { accept(true) })
+                }
+                content.below(peakButton(style, getString(if (preview.conflicts.isEmpty()) R.string.archive_import else R.string.archive_keep), true) { accept(false) })
+                popup.setOnDismissListener { if (!handled) journalStore.restore(preview, null) {} }
+                popup.show()
+            }
+        }
+    }
+
     @Deprecated("Platform activity result callback")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
-        if (request != PICK_CALENDAR || result != RESULT_OK) return
-        val uri = data?.data ?: return
+        if (result != RESULT_OK || data?.data == null) {
+            if (request == PICK_PHOTO) pickingPhoto = null
+            return
+        }
+        val uri = data.data ?: return
+        if (request == EXPORT_EVENTS) {
+            (fragmentManager.findFragmentByTag("settings") as? DialogFragment)?.dismiss()
+            store.export(uri) { ok ->
+                if (!isDestroyed) {
+                    if (ok) screen.showNotice(getString(R.string.ics_success), true) else showError(R.string.ics_failure)
+                }
+            }
+            return
+        }
+        if (request == PICK_PHOTO) {
+            pickingPhoto?.let { updatePhoto(it, uri, null) }
+            pickingPhoto = null
+            return
+        }
+        if (request == EXPORT_PHOTOS || request == RESTORE_PHOTOS) {
+            (fragmentManager.findFragmentByTag("settings") as? DialogFragment)?.dismiss()
+            screen.showNotice(getString(R.string.archive_busy), true)
+            if (request == EXPORT_PHOTOS) journalStore.export(uri) { ok ->
+                if (!isDestroyed) {
+                    if (ok) screen.showNotice(getString(R.string.archive_ok), true)
+                    else showError(R.string.archive_error)
+                }
+            } else previewRestore(uri)
+            return
+        }
+        if (request != PICK_CALENDAR) return
         for (tag in listOf("settings", "import")) {
             (fragmentManager.findFragmentByTag(tag) as? DialogFragment)?.dismiss()
         }
@@ -330,8 +495,18 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         outState.putString("mode", page.mode.name)
         outState.putBoolean("yearView", page.yearView)
         outState.putLong("today", today.toEpochDay())
+        outState.putBoolean("searching", searching)
+        outState.putString("searchOrigin", searchOrigin?.toString())
+        outState.putString("pickingPhoto", pickingPhoto?.toString())
+        if (searching) searchScreen.save(outState)
         outState.putString("journalDay", journalDay?.toString())
     }
 
-    private companion object { const val PICK_CALENDAR = 501 }
+    private companion object {
+        const val PICK_CALENDAR = 501
+        const val PICK_PHOTO = 502
+        const val EXPORT_PHOTOS = 503
+        const val RESTORE_PHOTOS = 504
+        const val EXPORT_EVENTS = 505
+    }
 }

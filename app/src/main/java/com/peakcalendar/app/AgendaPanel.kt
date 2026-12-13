@@ -148,6 +148,7 @@ internal class AgendaEventRow(
             orientation = VERTICAL
             addView(context.label(event.agendaTitle, 16, colors.ink, true))
             addView(context.label(time, 13, colors.ink).apply { fontFeatureSettings = "tnum" })
+            if (event.location.isNotBlank()) addView(context.label(event.location, 14, colors.muted))
             if (event.prepNote.isNotBlank()) addView(context.label(event.prepNote, 14, colors.ink))
             if (showNotes && event.notes.isNotBlank()) {
                 addView(context.label(event.notes, 14, colors.ink), LayoutParams(-1, -2).apply { topMargin = context.dp(4) })
@@ -156,7 +157,7 @@ internal class AgendaEventRow(
         val colorLabel = if (event.importedColor == null) event.color.label else R.string.imported_color
         val details = resources.getString(R.string.event_details, event.title, time, resources.getString(colorLabel))
         contentDescription = listOf(details, if (event.starred) resources.getString(R.string.star_event) else "",
-            event.prepNote, if (showNotes) event.notes else "").filter { it.isNotBlank() }.joinToString(", ")
+            event.location, event.prepNote, if (showNotes) event.notes else "").filter { it.isNotBlank() }.joinToString(", ")
         highlight(false)
     }
 

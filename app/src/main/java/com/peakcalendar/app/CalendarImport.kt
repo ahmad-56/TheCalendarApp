@@ -51,9 +51,14 @@ internal object CalendarImporter {
 
                     val inheritedColor = parseColor(master?.color?.value) ?: calendarColor
                     fun add(event: VEvent, occurrence: Date, token: String) {
-                        val id = "ical-" + UUID.nameUUIDFromBytes(("${uid.length}:$uid$token").toByteArray())
+                        val own = uid.removeSuffix("@peak.calendar")
+                        val id = if (token.isEmpty() && uid.endsWith("@peak.calendar") &&
+                            own.matches(Regex("(ical-)?[0-9a-fA-F-]{36}"))) own
+                        else "ical-" + UUID.nameUUIDFromBytes(("${uid.length}:$uid$token").toByteArray())
                         events[id] = toEvent(event, occurrence, id, zone, untitled).copy(
-                            importedColor = parseColor(event.color?.value) ?: inheritedColor)
+                            importedColor = parseColor(event.color?.value) ?: inheritedColor,
+                            prepNote = event.getExperimentalProperty("X-PEAK-PREP")?.value.orEmpty(),
+                            starred = event.getExperimentalProperty("X-PEAK-STARRED")?.value == "TRUE")
                         if (events.size > MAX_EVENTS) throw ImportTooLarge()
                     }
 
@@ -165,8 +170,7 @@ internal object CalendarImporter {
     private fun toEvent(event: VEvent, occurrence: Date, id: String, zone: ZoneId, untitled: String): CalendarEvent {
         val start = event.dateStart.value
         val end = event.dateEnd?.value
-        val notes = listOfNotNull(event.location?.value, event.description?.value)
-            .filter(String::isNotBlank).joinToString("\n\n") { it.replace("\r\n", "\n") }
+        val notes = event.description?.value.orEmpty().replace("\r\n", "\n")
         val title = event.summary?.value?.takeIf(String::isNotBlank) ?: untitled
         val duration = event.duration?.value?.toMillis()?.let(Duration::ofMillis)
         if (!start.hasTime()) {
@@ -175,13 +179,14 @@ internal object CalendarImporter {
             val days = end?.let { ChronoUnit.DAYS.between(start.toInstant().atZone(local).toLocalDate(),
                 it.toInstant().atZone(local).toLocalDate()) } ?: duration?.toDays() ?: 1
             require(days >= 0)
-            return CalendarEvent(id, title, day, null, null, EventColor.OCEAN, notes, day.plusDays((days - 1).coerceAtLeast(0)))
+            return CalendarEvent(id, title, day, null, null, EventColor.OCEAN, notes, day.plusDays((days - 1).coerceAtLeast(0)),
+                location = event.location?.value.orEmpty())
         }
         val from = occurrence.toInstant().atZone(zone)
         val length = end?.let { Duration.between(start.toInstant(), it.toInstant()) } ?: duration
         require(length == null || !length.isNegative)
         val until = length?.takeUnless(Duration::isZero)?.let { from.plus(it) }
         return CalendarEvent(id, title, from.toLocalDate(), from.toLocalTime(), until?.toLocalTime(),
-            EventColor.OCEAN, notes, until?.toLocalDate() ?: from.toLocalDate())
+            EventColor.OCEAN, notes, until?.toLocalDate() ?: from.toLocalDate(), location = event.location?.value.orEmpty())
     }
 }

@@ -15,8 +15,9 @@ internal enum class EventColor(val label: Int, val argb: Int) {
 internal data class CalendarEvent(
     val id: String, val title: String, val date: LocalDate,
     val start: LocalTime?, val end: LocalTime?, val color: EventColor, val notes: String,
-    val endDate: LocalDate = date, val importedColor: Int? = null, val reminderMinutes: Int? = null,
-    val starred: Boolean = false, val prepNote: String = ""
+    val endDate: LocalDate = date, val importedColor: Int? = null, val reminders: Set<Int> = emptySet(),
+    val starred: Boolean = false, val prepNote: String = "",
+    val calendarId: String = PERSONAL, val location: String = ""
 ) {
     init {
         require(title.isNotBlank())
@@ -25,6 +26,9 @@ internal data class CalendarEvent(
     }
 
     val displayColor get() = importedColor ?: color.argb
+
+    fun fromTemplate(day: LocalDate) = copy(id = java.util.UUID.randomUUID().toString(), date = day,
+        endDate = day.plusDays(endDate.toEpochDay() - date.toEpochDay()))
 
     fun occursOn(day: LocalDate) = day >= date && day <= endDate
 }

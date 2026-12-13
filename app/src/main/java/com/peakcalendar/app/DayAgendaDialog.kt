@@ -155,7 +155,7 @@ class DayAgendaDialog : DialogFragment() {
                 addView(LinearLayout(host).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(host.label(event.agendaTitle, 17, style.ink, true))
-                    for (note in listOf(event.prepNote, event.notes).filter { it.isNotBlank() }) {
+                    for (note in listOf(event.location, event.prepNote, event.notes).filter { it.isNotBlank() }) {
                         addView(host.label(note, 14, style.muted).apply { setPadding(0, host.dp(3), 0, 0) })
                     }
                 }, LinearLayout.LayoutParams(0, -2, 3f))

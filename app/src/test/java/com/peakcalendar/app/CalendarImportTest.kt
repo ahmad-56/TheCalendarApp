@@ -56,7 +56,8 @@ class CalendarImportTest {
         assertEquals(today.plusDays(1), call.date)
         assertEquals(LocalTime.of(2, 0), call.start)
         assertEquals(LocalTime.of(2, 30), call.end)
-        assertEquals("Office\n\nOne\nTwo", call.notes)
+        assertEquals("One\nTwo", call.notes)
+        assertEquals("Office", call.location)
     }
 
     @Test fun handlesMovedExcludedAndCancelledOccurrences() {

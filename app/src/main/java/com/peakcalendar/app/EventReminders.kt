@@ -72,8 +72,9 @@ internal object EventReminders {
     fun reconcile(context: Context, db: SQLiteDatabase) {
         val now = System.currentTimeMillis()
         var next = Long.MAX_VALUE
-        val delivered = mutableListOf<String>()
-        db.rawQuery("SELECT id,title,day,start,reminder FROM events WHERE reminder IS NOT NULL AND notified=0", null).use { rows ->
+        val delivered = mutableListOf<Pair<String, Int>>()
+        db.rawQuery("""SELECT e.id,e.title,e.day,e.start,r.minutes FROM event_reminders r
+            JOIN events e ON r.event_id=e.id WHERE r.notified=0 ORDER BY r.minutes DESC""", null).use { rows ->
             while (rows.moveToNext()) {
                 val day = LocalDate.parse(rows.getString(2))
                 val time = rows.getString(3)?.let(LocalTime::parse)
@@ -86,10 +87,11 @@ internal object EventReminders {
                 if (now - due <= 3_600_000 && enabled(context)) {
                     post(context, id, rows.getString(1), day, time)
                 }
-                delivered.add(id)
+                delivered.add(id to rows.getInt(4))
             }
         }
-        for (id in delivered) db.execSQL("UPDATE events SET notified=1 WHERE id=?", arrayOf(id))
+        for ((id, minutes) in delivered) db.execSQL(
+            "UPDATE event_reminders SET notified=1 WHERE event_id=? AND minutes=?", arrayOf(id, minutes))
         val alarm = context.getSystemService(AlarmManager::class.java)
         val wake = PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java).setAction(WAKE), FLAGS)
         if (next == Long.MAX_VALUE) alarm.cancel(wake)

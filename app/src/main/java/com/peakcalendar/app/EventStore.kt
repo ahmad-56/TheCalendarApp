@@ -1,39 +1,19 @@
 package com.peakcalendar.app
 
 import android.app.Application
-import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 /** UI state belongs to the main thread. A single worker orders disk reads and writes across activity recreation. */
 internal class EventStore private constructor(private val context: Application) {
-    private val db = object : SQLiteOpenHelper(context, "events.db", null, 4) {
-        override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL("""CREATE TABLE events (id TEXT PRIMARY KEY, title TEXT NOT NULL,
-                day TEXT NOT NULL, start TEXT, end TEXT, color TEXT NOT NULL, notes TEXT NOT NULL, end_day TEXT, imported_color INTEGER, reminder INTEGER, notified INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, prep TEXT NOT NULL DEFAULT '')""")
-        }
-        override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
-            if (old < 4) {
-                db.execSQL("ALTER TABLE events ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE events ADD COLUMN prep TEXT NOT NULL DEFAULT ''")
-            }
-            if (old < 3) {
-                db.execSQL("ALTER TABLE events ADD COLUMN imported_color INTEGER")
-                db.execSQL("ALTER TABLE events ADD COLUMN reminder INTEGER")
-                db.execSQL("ALTER TABLE events ADD COLUMN notified INTEGER NOT NULL DEFAULT 0")
-            }
-            if (old < 2) db.execSQL("ALTER TABLE events ADD COLUMN end_day TEXT")
-        }
-    }
+    private val db = EventDatabase(context)
     private val worker = Executors.newSingleThreadExecutor()
     private val importer = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -45,17 +25,42 @@ internal class EventStore private constructor(private val context: Application) 
         private set
     var importChanged: (() -> Unit)? = null
     private var error: Int? = null
-    data class DeletedEvent(val event: CalendarEvent, val notified: Int)
+    data class DeletedEvent(val event: CalendarEvent, val notified: Set<Int>)
     private var deletedEvent: DeletedEvent? = null
     private var savedEvent = false
-    private val eventColumns = "id,title,day,start,end,color,notes,COALESCE(end_day,day),imported_color,reminder,starred,prep"
+    var calendars = emptyList<PeakCalendar>()
+        private set
+    var templates = emptyList<CalendarEvent>()
+        private set
 
-    private fun android.database.Cursor.event() = CalendarEvent(
-        getString(0), getString(1), LocalDate.parse(getString(2)), getString(3)?.let(LocalTime::parse),
-        getString(4)?.let(LocalTime::parse), EventColor.valueOf(getString(5)), getString(6),
-        LocalDate.parse(getString(7)), if (isNull(8)) null else getInt(8), if (isNull(9)) null else getInt(9),
-        getInt(10) != 0, getString(11)
-    )
+    fun saveCalendar(calendar: PeakCalendar, done: () -> Unit) {
+        worker.execute {
+            val result = runCatching {
+                db.writableDatabase.saveCalendar(calendar)
+                db.readableDatabase.calendars()
+            }
+            main.post {
+                result.onSuccess {
+                    calendars = it
+                    DailyAgendaWidget.refresh(context)
+                    done()
+                }.onFailure { error = R.string.save_failed }
+                publish(force = true)
+            }
+        }
+    }
+
+    fun removeTemplate(id: String) {
+        worker.execute {
+            val result = runCatching { db.writableDatabase.delete("templates","id=?", arrayOf(id)) }
+            main.post {
+                result.onSuccess { templates = templates.filterNot { it.id == id } }
+                    .onFailure { error = R.string.save_failed }
+                publish(force = true)
+            }
+        }
+    }
+
     var loading = true
         private set
     var events: List<CalendarEvent> = emptyList()
@@ -64,12 +69,18 @@ internal class EventStore private constructor(private val context: Application) 
     init {
         worker.execute {
             val result = runCatching {
-                db.readableDatabase.rawQuery("SELECT $eventColumns FROM events", null).use { cursor ->
+                val database = db.readableDatabase
+                val all = database.rawQuery("SELECT $EVENT_COLUMNS FROM events", null).use { cursor ->
                     buildList { while (cursor.moveToNext()) add(cursor.event()) }
                 }
+                Triple(all, database.calendars(), database.templates())
             }
             main.post {
-                result.onSuccess(changes::load).onFailure { error = R.string.load_failed }
+                result.onSuccess { (all, groups, saved) ->
+                    calendars = groups
+                    templates = saved
+                    changes.load(all)
+                }.onFailure { error = R.string.load_failed }
                 loading = false
                 publish(force = true)
             }
@@ -98,7 +109,7 @@ internal class EventStore private constructor(private val context: Application) 
             try {
                 val key = day.toString()
                 val entries = db.readableDatabase.rawQuery(
-                    "SELECT $eventColumns FROM events WHERE day <= ? AND COALESCE(end_day,day) >= ?", arrayOf(key, key)
+                    "SELECT $EVENT_COLUMNS FROM events WHERE day <= ? AND COALESCE(end_day,day) >= ? AND calendar_id IN (SELECT id FROM calendars WHERE visible=1)", arrayOf(key, key)
                 ).use { rows -> buildList { while (rows.moveToNext()) add(rows.event()) } }
                 consume(entries.onDate(day))
             } catch (failure: RuntimeException) {
@@ -106,6 +117,17 @@ internal class EventStore private constructor(private val context: Application) 
             } finally {
                 done()
             }
+        }
+    }
+
+    fun find(source: List<CalendarEvent>, query: String, day: LocalDate?, group: String?, starred: Boolean,
+        current: () -> Boolean, done: (List<CalendarEvent>) -> Unit) {
+        importer.execute {
+            val matches = source.filter {
+                if (!current()) return@execute
+                it.matches(query, day, group, starred)
+            }.sortedWith(compareBy({ it.date }, { it.start }, { it.title }))
+            main.post { if (current()) done(matches) }
         }
     }
 
@@ -121,7 +143,7 @@ internal class EventStore private constructor(private val context: Application) 
         if (events.none { it.id == deleted.event.id }) write(deleted.event.id, deleted.event, deleted.notified)
     }
 
-    fun write(id: String, event: CalendarEvent?, restoredNotification: Int? = null) {
+    fun write(id: String, event: CalendarEvent?, restoredNotification: Set<Int>? = null, template: Boolean = false) {
         val change = EventChanges.Change(id, event)
         changes.stage(change)
         publish()
@@ -130,27 +152,23 @@ internal class EventStore private constructor(private val context: Application) 
             var keptReminder = false
             val success = runCatching {
                 val database = db.writableDatabase
-                if (event == null) {
-                    database.beginTransaction()
-                    try {
-                        deleted = database.rawQuery("SELECT $eventColumns,notified FROM events WHERE id=?", arrayOf(id)).use {
-                            if (it.moveToFirst()) DeletedEvent(it.event(), it.getInt(12)) else null
-                        }
-                        database.delete("events", "id=?", arrayOf(id))
-                        database.setTransactionSuccessful()
-                    } finally {
-                        database.endTransaction()
+                database.beginTransaction()
+                try {
+                    val old = database.rawQuery("SELECT $EVENT_COLUMNS FROM events WHERE id=?", arrayOf(id)).use {
+                        if (it.moveToFirst()) it.event() else null
                     }
-                } else if (restoredNotification != null) {
-                    database.insertOrThrow("events", null, event.values().apply { put("notified", restoredNotification) })
-                } else {
-                    val values = event.values()
-                    val lead = event.reminderMinutes
-                    // Updating in place preserves the delivery flag for an unchanged reminder.
-                    keptReminder = lead != null && database.update("events", values,
-                        "id=? AND day=? AND COALESCE(start,'')=? AND reminder=?",
-                        arrayOf(id, event.date.toString(), event.start?.toString().orEmpty(), lead.toString())) > 0
-                    if (!keptReminder) database.replaceOrThrow("events", null, values)
+                    val delivered = database.delivered(id)
+                    if (event == null) {
+                        if (old != null) deleted = DeletedEvent(old, delivered)
+                        database.delete("events", "id=?", arrayOf(id))
+                    } else {
+                        val unchanged = old?.date == event.date && old.start == event.start
+                        keptReminder = unchanged && old?.reminders == event.reminders
+                        database.storeEvent(event, restoredNotification ?: if (unchanged) delivered else emptySet(), template)
+                    }
+                    database.setTransactionSuccessful()
+                } finally {
+                    database.endTransaction()
                 }
             }.isSuccess
             if (success) {
@@ -161,6 +179,9 @@ internal class EventStore private constructor(private val context: Application) 
             main.post {
                 changes.finish(change, success)
                 if (success && deleted != null) deletedEvent = deleted
+                if (success && template && event != null) {
+                    templates = (templates.filterNot { it.id == id } + event).sortedBy { it.title }
+                }
                 savedEvent = success && event != null
                 if (!success) error = R.string.save_failed
                 publish()
@@ -168,19 +189,16 @@ internal class EventStore private constructor(private val context: Application) 
         }
     }
 
-    private fun CalendarEvent.values() = ContentValues().apply {
-        put("id", id)
-        put("title", title)
-        put("day", date.toString())
-        put("end_day", endDate.toString())
-        put("start", start?.toString())
-        put("end", end?.toString())
-        put("color", color.name)
-        put("notes", notes)
-        put("starred", starred)
-        put("prep", prepNote)
-        put("imported_color", importedColor)
-        put("reminder", reminderMinutes)
+    fun export(uri: Uri, finished: (Boolean) -> Unit) {
+        val snapshot = events
+        importer.execute {
+            val success = runCatching {
+                requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use {
+                    exportEvents(snapshot, it)
+                }
+            }.isSuccess
+            main.post { finished(success) }
+        }
     }
 
     fun readImport(session: String, uri: Uri) {
@@ -283,7 +301,8 @@ internal class EventStore private constructor(private val context: Application) 
     }
 
     private fun publish(force: Boolean = false) {
-        val next = changes.snapshot()
+        val hidden = calendars.filterNot { it.visible }.map { it.id }.toSet()
+        val next = changes.snapshot().filterNot { it.calendarId in hidden }
         if (next != events) events = next
         else if (!force && error == null && !savedEvent && deletedEvent == null) return
         listeners.toList().forEach { it() }

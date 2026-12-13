@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.peakcalendar.app.CalendarSwipeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/outer" android:layout_width="match_parent" android:layout_height="match_parent"
     android:fitsSystemWindows="true" android:orientation="vertical" android:gravity="center_horizontal">
     <LinearLayout android:id="@+id/masthead" android:layout_width="match_parent"
@@ -12,4 +12,4 @@
     <ScrollView android:id="@+id/journal_scroll" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:scrollbars="none"
         android:visibility="gone" />
-</LinearLayout>
+</com.peakcalendar.app.CalendarSwipeLayout>

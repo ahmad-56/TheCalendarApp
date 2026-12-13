@@ -35,4 +35,12 @@
     <item type="id" name="journal_map_view" />
     <item type="id" name="journal_place" />
     <item type="id" name="journal_save" />
+    <item type="id" name="hijri_caption" />
+    <item type="id" name="open_search" />
+    <item type="id" name="page_back" />
+    <item type="id" name="photo_grid" />
+    <item type="id" name="photo_grid_next" />
+    <item type="id" name="photo_grid_previous" />
+    <item type="id" name="search_input" />
+    <item type="id" name="search_results" />
 </resources>

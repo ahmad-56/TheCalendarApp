@@ -44,6 +44,14 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private var importedColor: Int? = null
     private var originalColor: Int? = null
     private var reminderMinutes: Int? = null
+    private var additional = mutableSetOf<Int>()
+    private var adding = false
+    private var overrideDefaults = false
+    private lateinit var reminderRows: LinearLayout
+    private lateinit var locationField: EditText
+    private lateinit var saveTemplate: CheckBox
+    private lateinit var calendar: PeakCalendar
+    private val store get() = EventStore.get(activity.application)
     private lateinit var dial: EventDial
     private lateinit var reminderButton: Button
     private val dates = mutableListOf<TextView>()
@@ -72,6 +80,16 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         dates.clear()
         times.clear()
         val editing = arguments.getBoolean("editing")
+        val calendars = store.calendars.ifEmpty { listOf(PeakCalendar(PERSONAL, getString(R.string.personal_name), EventColor.VIOLET)) }
+        calendar = calendars.find { it.id == data.getString("calendar") } ?: calendars.first()
+        overrideDefaults = data.getBoolean("override", editing || arguments.getBoolean("fromTemplate"))
+        adding = data.getBoolean("adding")
+        additional = data.getIntArray("additional")?.toMutableSet() ?: mutableSetOf()
+        if (!overrideDefaults && saved == null) {
+            calendar = calendars.firstOrNull { it.visible } ?: calendar
+            color = calendar.color
+            useDefaults()
+        }
         val shell = column().apply {
             background = ctx.shape(style.surface, style.radius, style.edge)
             setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -81,7 +99,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         shell.addView(row().apply {
             background = ctx.shape(if (editing) style.tileOne else style.cover, style.controlRadius)
             setPadding(dp(14), dp(8), dp(10), dp(8))
-            flex(ctx.label(getString(if (editing) R.string.edit_event else R.string.new_event), 28, style.ink, true).apply {
+            flex(ctx.label(getString(if (editing) R.string.edit_event else R.string.new_event), 24, style.ink, true).apply {
                 typeface = resources.getFont(R.font.dm_sans_display)
                 letterSpacing = -.035f
             })
@@ -101,13 +119,17 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             setTextColor(style.ink)
             setHintTextColor(style.muted)
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            minHeight = dp(46)
+            minHeight = dp(48)
             background = ctx.shape(style.paper, style.controlRadius, style.rule)
             setText(value)
         }
         nameField = input(data.getString("title"), false).apply {
             id = R.id.event_title_field
             hint = getString(R.string.event_title)
+        }
+        if (!editing && store.templates.isNotEmpty()) {
+            fields.addView(ctx.peakButton(style, getString(R.string.use_template)) { templateChooser() })
+            fields.gap(8)
         }
         fields.addView(nameField)
         fields.gap(10)
@@ -122,15 +144,34 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             isChecked = data.getBoolean("allDay")
         }
         val options = row()
-        options.flex(allDay)
-        options.gap(14)
-        options.flex(colorDropdown())
+        val colors = colorDropdown()
+        lateinit var selector: Button
+        selector = ctx.peakButton(style, getString(R.string.calendar_choice, calendar.name)) {
+            ctx.choices(style, R.string.pick_calendar, calendars.map { it.name }, calendars.indexOf(calendar)) {
+                calendar = calendars[it]
+                selector.text = getString(R.string.calendar_choice, calendar.name)
+                selector.contentDescription = getString(R.string.pick_calendar) + ", " + calendar.name
+                if (!editing && !overrideDefaults) useDefaults()
+                if (importedColor == null) colors.setSelection(calendar.color.ordinal)
+                refresh()
+            }
+        }
+        selector.contentDescription = getString(R.string.pick_calendar) + ", " + calendar.name
+        options.flex(selector)
+        options.gap(8)
+        options.flex(colors)
         fields.addView(options)
+        fields.addView(allDay)
         fields.gap(8)
         fields.addView(scheduleRow(true))
         fields.gap(7)
         fields.addView(scheduleRow(false))
         fields.gap(10)
+        locationField = input(data.getString("location"), false).apply {
+            setHint(R.string.journal_location)
+            textSize = 16f
+        }
+        fields.addView(locationField)
         reminderButton = Button(ctx).apply {
             id = R.id.event_reminder
             isAllCaps = false
@@ -145,13 +186,12 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             compoundDrawablePadding = dp(10)
             onCalendarClick {
                 if (childFragmentManager.findFragmentByTag("reminder") == null) {
+                    adding = false
                     ReminderPickerDialog.new(style, reminderMinutes, date, start.takeUnless { allDay.isChecked })
                         .show(childFragmentManager, "reminder")
                 }
             }
         }
-        fields.addView(reminderButton)
-        fields.gap(12)
         starField = Switch(ctx).apply {
             setText(R.string.star_event)
             setTextColor(style.ink)
@@ -164,10 +204,25 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         prepField = input(data.getString("prep"), true).apply { setHint(R.string.prep_hint) }
         fields.addView(prepField)
         fields.gap(10)
-        fields.addView(caption(R.string.notes))
-        fields.gap(4)
-        notesField = input(data.getString("notes"), true)
-        fields.addView(notesField)
+        fields.addView(reminderButton)
+        reminderRows = column()
+        fields.addView(reminderRows)
+        val advanced = column()
+        notesField = input(data.getString("notes"), true).apply { setHint(R.string.notes) }
+        advanced.below(notesField)
+        saveTemplate = CheckBox(ctx).apply {
+            setText(R.string.create_template)
+            isChecked = data.getBoolean("template")
+            setTextColor(style.ink)
+            typeface = resources.getFont(R.font.dm_sans_medium)
+            minimumHeight = dp(48)
+        }
+        advanced.addView(saveTemplate)
+        advanced.visibility = if (data.getBoolean("expanded", notesField.text.isNotEmpty())) View.VISIBLE else View.GONE
+        fields.below(ctx.peakButton(style, getString(R.string.extra_fields) + "  ▾") {
+            advanced.visibility = if (advanced.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        fields.addView(advanced)
         shell.addView(ScrollView(ctx).apply { addView(fields) }, LinearLayout.LayoutParams(-1, -2, 1f))
         allDay.setOnCheckedChangeListener { control, _ -> control.calendarHaptic(); refresh() }
         refresh()
@@ -194,7 +249,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         fun item(index: Int, collapsed: Boolean) = row().apply {
             val item = options.getOrNull(index)
             setPadding(dp(10), dp(5), dp(10), dp(5))
-            minimumHeight = dp(46)
+            minimumHeight = dp(48)
             addView(View(ctx).apply { background = ctx.shape(item?.argb ?: originalColor!!, 12, style.edge) }, dp(18), dp(18))
             gap(7)
             flex(ctx.label(getString(item?.label ?: R.string.imported_color), 15, style.ink, true))
@@ -271,10 +326,52 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         return block
     }
 
+    private fun useDefaults() {
+        val defaults = ctx.defaults(calendar)
+        reminderMinutes = defaults.minOrNull()
+        additional = defaults.filterNot { it == reminderMinutes }.toMutableSet()
+    }
+
+    private fun templateChooser() {
+        val list = column()
+        val picker = calendarPopup(ctx, style, getString(R.string.use_template), list)
+        for (item in store.templates) {
+            list.below(row().apply {
+                flex(ctx.peakButton(style, item.title) {
+                    val host = activity
+                    picker.dismiss()
+                    dismiss()
+                    new(date, item.fromTemplate(date), style, true).show(host.fragmentManager, "event-editor")
+                })
+                addView(ctx.trashAction(style) {
+                    store.removeTemplate(item.id)
+                    picker.dismiss()
+                }.apply { contentDescription = getString(R.string.forget_template) }, dp(48), dp(48))
+            })
+        }
+        picker.show()
+    }
+
     private fun refresh() {
         if (!::reminderButton.isInitialized || dates.size != 2) return
         val label = ReminderPickerDialog.label(ctx, reminderMinutes)
         reminderButton.text = getString(R.string.reminder_choice, label)
+        reminderRows.removeAllViews()
+        for (value in additional.sorted()) {
+            val text = ReminderPickerDialog.label(ctx, value)
+            reminderRows.below(ctx.peakButton(style, "$text    ×") {
+                additional.remove(value)
+                overrideDefaults = true
+                refresh()
+            }.apply { contentDescription = getString(R.string.remove_alert, text) })
+        }
+        if (reminderMinutes != null) reminderRows.below(ctx.peakButton(style, getString(R.string.more_alert)) {
+            if (childFragmentManager.findFragmentByTag("reminder") == null) {
+                adding = true
+                ReminderPickerDialog.new(style, null, date, start.takeUnless { allDay.isChecked })
+                    .show(childFragmentManager, "reminder")
+            }
+        })
         listOf(date, endDate).forEachIndexed { i, day ->
             val caption = getString(if (i == 0) R.string.starts else R.string.ends)
             dates[i].text = ctx.calendarDate(day, year = day.year != LocalDate.now().year)
@@ -338,14 +435,16 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             return
         }
         val event = CalendarEvent(arguments.getString("eventId")!!, title, date, start.takeIf { timed },
-            endTime, color, notesField.text.toString().trim(), endDate, importedColor, reminderMinutes,
-            starField.isChecked, prepField.text.toString().trim())
-        val lead = event.reminderMinutes
+            endTime, color, notesField.text.toString().trim(), endDate, importedColor,
+            additional + listOfNotNull(reminderMinutes), starField.isChecked, prepField.text.toString().trim(),
+            calendar.id, locationField.text.toString().trim())
         val originalStart = arguments.getString("start").takeUnless { arguments.getBoolean("allDay") }
-        val sameReminder = arguments.containsKey("reminder") && arguments.getInt("reminder") == lead &&
+        val sameStart = arguments.getBoolean("editing") &&
             arguments.getString("date") == event.date.toString() && originalStart == event.start?.toString()
-        if (lead != null && !sameReminder) {
-            if (EventReminders.trigger(event.date, event.start, lead) <= System.currentTimeMillis()) {
+        val previous = if (sameStart) arguments.getIntArray("original")?.toSet().orEmpty() else emptySet()
+        val changed = event.reminders - previous
+        if (changed.isNotEmpty()) {
+            if (changed.any { EventReminders.trigger(event.date, event.start, it) <= System.currentTimeMillis() }) {
                 showError(R.string.reminder_past)
                 return
             }
@@ -356,12 +455,19 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             }
         }
         submitted = true
-        (activity as MainActivity).saveEvent(event)
+        (activity as MainActivity).saveEvent(event, saveTemplate.isChecked)
         dismiss()
     }
 
     internal fun pickedReminder(value: Int?) {
-        reminderMinutes = value
+        overrideDefaults = true
+        if (adding) {
+            if (value != null && value != reminderMinutes) additional.add(value)
+        } else {
+            reminderMinutes = value ?: additional.minOrNull()
+            reminderMinutes?.let { additional.remove(it) }
+        }
+        adding = false
         refresh()
         if (value != null && !askNotificationPermission(CHOOSE_PERMISSION) && !EventReminders.enabled(ctx)) {
             showError(R.string.reminder_disabled)
@@ -391,6 +497,13 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
+        out.putString("location", locationField.text.toString())
+        out.putString("calendar", calendar.id)
+        out.putBoolean("override", overrideDefaults)
+        out.putBoolean("template", saveTemplate.isChecked)
+        out.putBoolean("expanded", (saveTemplate.parent as View).visibility == View.VISIBLE)
+        out.putIntArray("additional", additional.toIntArray())
+        out.putBoolean("adding", adding)
         out.putString("date", date.toString())
         out.putString("endDate", endDate.toString())
         out.putString("start", start.toString())
@@ -409,14 +522,20 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         private const val CHOOSE_PERMISSION = 40
         private const val SAVE_PERMISSION = 41
 
-        internal fun new(date: LocalDate, event: CalendarEvent?, style: CalendarStyle) = EventEditorDialog().apply {
+        internal fun new(date: LocalDate, event: CalendarEvent?, style: CalendarStyle, fromTemplate: Boolean = false) = EventEditorDialog().apply {
             val end = if (event?.start == null) LocalTime.of(10, 0) else event.end
             arguments = Bundle().apply {
                 event?.importedColor?.let { putInt("importedColor", it) }
-                event?.reminderMinutes?.let { putInt("reminder", it) }
+                val leads = event?.reminders.orEmpty().sorted()
+                leads.firstOrNull()?.let { putInt("reminder", it) }
+                putIntArray("original", leads.toIntArray())
+                putIntArray("additional", leads.drop(1).toIntArray())
+                putString("location", event?.location.orEmpty())
+                putString("calendar", event?.calendarId ?: PERSONAL)
+                putBoolean("fromTemplate", fromTemplate)
                 putString("style", style.name)
                 putString("eventId", event?.id ?: UUID.randomUUID().toString())
-                putBoolean("editing", event != null)
+                putBoolean("editing", event != null && !fromTemplate)
                 putString("date", (event?.date ?: date).toString())
                 putString("endDate", (event?.endDate ?: date).toString())
                 putString("title", event?.title.orEmpty())

@@ -36,13 +36,12 @@ internal class CalendarScreen(
     private val openSettings: () -> Unit,
     private val toggleJournal: () -> Unit = {}
 ) {
-    private val root = host.findViewById<LinearLayout>(R.id.outer)
+    private val root = host.findViewById<CalendarSwipeLayout>(R.id.outer)
     private val head = host.findViewById<LinearLayout>(R.id.masthead)
     private val body = host.findViewById<LinearLayout>(R.id.calendar_content)
     private val calendarScroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
     private val journalScroll = host.findViewById<ScrollView>(R.id.journal_scroll)
-    private lateinit var journalButton: ImageButton
-    private var journalOpen = false
+    private var tab = 0
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
@@ -82,29 +81,36 @@ internal class CalendarScreen(
         colors = style
         root.background = paper()
         if (Build.VERSION.SDK_INT >= 29) root.isForceDarkAllowed = false
-        systemBars()
+        host.window.applyCalendarBars(colors)
         val maxWidth = if (config.screenWidthDp > 780) dp(780) else MATCH_PARENT
         head.layoutParams.width = maxWidth
         calendarScroll.layoutParams.width = maxWidth
         journalScroll.layoutParams.width = maxWidth
-        head.removeAllViews()
         head.inset(16, 8)
         masthead()
     }
 
-    fun selectJournal(open: Boolean) {
-        journalOpen = open
-        calendarScroll.visibility = if (open) View.GONE else View.VISIBLE
-        journalScroll.visibility = if (open) View.VISIBLE else View.GONE
-        updateJournalButton()
+    fun selectTab(index: Int) {
+        if (index == tab) return
+        tab = index
+        calendarScroll.visibility = if (index == 0) View.VISIBLE else View.GONE
+        journalScroll.visibility = if (index != 0) View.VISIBLE else View.GONE
+        if (index != 0) {
+            nowBar.pause()
+            nowBar.visibility = View.GONE
+        } else if (host is MainActivity) updateUpcoming(EventStore.get(host.application).events)
+        masthead()
+        val target = if (index == 0) calendarScroll else journalScroll
+        target.animate().cancel()
+        if (root.isLaidOut && android.animation.ValueAnimator.areAnimatorsEnabled() &&
+            host.getSharedPreferences("appearance", 0).getBoolean("motion", true)) {
+            target.translationX = dp(12) * (if (index == 0) -1f else 1f) *
+                (if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1)
+            target.animate().translationX(0f).setDuration(145).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        } else target.translationX = 0f
     }
 
-    private fun updateJournalButton() {
-        journalButton.isSelected = journalOpen
-        journalButton.setColorFilter(if (journalOpen) colors.onHighlight else colors.ink)
-        journalButton.background = host.ripple(colors, if (journalOpen) colors.highlight else colors.surface,
-            colors.controlRadius, colors.edge)
-    }
+    fun resetPeriod() { shownToday = null }
 
     fun display(page: CalendarPage, today: LocalDate, style: CalendarStyle, events: List<CalendarEvent>, rules: WeekFields) {
         val weekChanged = weekFields != rules
@@ -135,6 +141,12 @@ internal class CalendarScreen(
             })
         }
         calendar.addView(cover(page, compact = split))
+        if (!page.yearView && host.hijriEnabled()) {
+            calendar.below(host.label(host.hijriDate(page.date), 16, colors.ink, true).apply {
+                id = R.id.hijri_caption
+                gravity = Gravity.CENTER
+            })
+        }
         calendar.gap(12)
         calendar.addView(controls(page, calendarWidth))
         updateControls(page, today)
@@ -165,6 +177,7 @@ internal class CalendarScreen(
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
         updateUpcoming(events)
         if (page.yearView) return
+        host.findViewById<android.widget.TextView>(R.id.hijri_caption)?.text = host.hijriDate(page.date)
         val grid = gridCard.getChildAt(0) as? MonthGrid
         if (grid == null) {
             gridCard.addView(MonthGrid(host, page, today, colors, events, weekFields) { date ->
@@ -203,23 +216,6 @@ internal class CalendarScreen(
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun systemBars() {
-        if (Build.VERSION.SDK_INT < 35) {
-            host.window.statusBarColor = colors.paper
-            host.window.navigationBarColor = colors.paper
-        }
-        if (Build.VERSION.SDK_INT >= 30) {
-            val flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            host.window.insetsController?.setSystemBarsAppearance(if (colors.dark) 0 else flags, flags)
-        } else {
-            val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            val decor = host.window.decorView
-            decor.systemUiVisibility = if (colors.dark) decor.systemUiVisibility and flags.inv() else decor.systemUiVisibility or flags
-        }
-    }
-
     private fun paper(): BitmapDrawable {
         val size = dp(15)
         val tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -234,14 +230,53 @@ internal class CalendarScreen(
     }
 
     private fun masthead() {
-        val mark = ImageView(host).apply {
-            background = host.shape(colors.iconBackground, 10)
-            clipToOutline = true
-            setImageResource(colors.artwork)
+        head.removeAllViews()
+        root.journalOpen = tab == 1
+        root.swipe = when (tab) {
+            0 -> toggleJournal
+            1 -> ({ (host as? MainActivity)?.switchTab(0) })
+            else -> null
         }
-        head.addView(mark, dp(36), dp(36))
-        head.gap(9)
-        head.flex(host.label(string(R.string.app_name), 20, colors.ink, true).apply { letterSpacing = -.02f })
+        fun action(viewId: Int, title: Int, icon: Int, fill: Int, onClick: () -> Unit) {
+            head.addView(ImageButton(host).apply {
+                id = viewId
+                contentDescription = string(title)
+                tooltipText = contentDescription
+                setImageResource(icon)
+                setColorFilter(colors.ink)
+                val face = host.ripple(colors, fill, colors.controlRadius, colors.edge)
+                background = android.graphics.drawable.InsetDrawable(face, dp(2))
+                useAgendaPress()
+                onCalendarClick(onClick)
+            }, dp(48), dp(48))
+        }
+        if (tab == 0) {
+            head.addView(ImageView(host).apply {
+                background = host.shape(colors.iconBackground, 10)
+                clipToOutline = true
+                setImageResource(colors.artwork)
+            }, dp(32), dp(32))
+        } else action(R.id.page_back, R.string.back_peak, R.drawable.month_previous, colors.surface) {
+            (host as? MainActivity)?.returnFromPage()
+        }
+        head.gap(6)
+        val title = if (tab == 1) R.string.journal else R.string.app_name
+        head.flex(host.label(string(title), if (tab == 1 || config.screenWidthDp >= 408) 21 else 17, colors.ink, true).apply {
+            letterSpacing = -.03f
+            if (tab == 1) {
+                id = R.id.journal
+                isSelected = true
+                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+            }
+            if (tab != 1 && config.screenWidthDp / config.fontScale < 370) {
+                text = string(R.string.short_brand)
+                contentDescription = string(R.string.app_name)
+            }
+        })
+        if (tab != 1) action(R.id.journal, R.string.journal, R.drawable.journal_book, colors.tileOne, toggleJournal)
+        if (tab != 2) action(R.id.open_search, R.string.nav_search, R.drawable.search_lens, colors.tileTwo) {
+            (host as? MainActivity)?.switchTab(2)
+        }
         val selector = row().apply {
             id = R.id.palette
             gravity = Gravity.CENTER
@@ -253,27 +288,7 @@ internal class CalendarScreen(
         }
         selector.addView(PaletteMark(host, colors), dp(34), dp(34))
         head.addView(selector, dp(48), dp(48))
-        journalButton = ImageButton(host).apply {
-            id = R.id.journal
-            contentDescription = string(R.string.journal)
-            tooltipText = contentDescription
-            setImageResource(R.drawable.journal_book)
-            useAgendaPress()
-            onCalendarClick { toggleJournal() }
-        }
-        head.addView(journalButton, dp(48), dp(48))
-        head.gap(5)
-        updateJournalButton()
-        head.addView(ImageButton(host).apply {
-            id = R.id.settings
-            contentDescription = string(R.string.settings)
-            tooltipText = contentDescription
-            setImageResource(R.drawable.settings)
-            setColorFilter(colors.ink)
-            background = host.ripple(colors, colors.surface, colors.controlRadius, colors.edge)
-            useAgendaPress()
-            onCalendarClick { openSettings() }
-        }, dp(48), dp(48))
+        action(R.id.settings, R.string.settings, R.drawable.settings, colors.surface, openSettings)
     }
 
     private fun cover(page: CalendarPage, compact: Boolean): FrameLayout {
@@ -333,8 +348,8 @@ internal class CalendarScreen(
         stateListAnimator = null
         minWidth = 0
         minimumWidth = 0
-        minHeight = dp(44)
-        minimumHeight = dp(44)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
         inset(11, 5)
         setTextColor(if (active) colors.onHighlight else colors.ink)
         background = host.ripple(colors, if (active) colors.highlight else colors.surface, colors.controlRadius)
@@ -375,10 +390,10 @@ internal class CalendarScreen(
                 } else if (backward) R.string.previous_month else R.string.next_month)
                 onCalendarClick { navigate(shownPage.step(step)) }
             }
-            actions.addView(arrow, dp(44), dp(44))
+            actions.addView(arrow, dp(48), dp(48))
             if (backward) actions.gap(4)
         }
-        return if (width / config.fontScale < 340) column().apply {
+        return if (width / config.fontScale.coerceAtLeast(1f) < 350) column().apply {
             addView(tabs, WRAP_CONTENT, WRAP_CONTENT)
             gap(6)
             addView(actions, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
@@ -414,7 +429,7 @@ internal class CalendarScreen(
     }
 
     fun updateUpcoming(events: List<CalendarEvent>) {
-        if (::colors.isInitialized) nowBar.bind(events, colors)
+        if (tab == 0 && ::colors.isInitialized) nowBar.bind(events, colors)
     }
 
     fun pauseUpcoming() = nowBar.pause()
@@ -511,5 +526,22 @@ internal class CalendarScreen(
             list.gap(8)
         }
         dialog.show()
+    }
+}
+
+@Suppress("DEPRECATION")
+internal fun android.view.Window.applyCalendarBars(colors: CalendarStyle) {
+    if (Build.VERSION.SDK_INT < 35) {
+        statusBarColor = colors.paper
+        navigationBarColor = colors.paper
+    }
+    if (Build.VERSION.SDK_INT >= 30) {
+        val flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        insetsController?.setSystemBarsAppearance(if (colors.dark) 0 else flags, flags)
+    } else {
+        val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val decor = decorView
+        decor.systemUiVisibility = if (colors.dark) decor.systemUiVisibility and flags.inv() else decor.systemUiVisibility or flags
     }
 }

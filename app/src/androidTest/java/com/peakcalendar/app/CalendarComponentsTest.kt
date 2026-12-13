@@ -347,7 +347,7 @@ class CalendarComponentsTest {
     @Test fun undoRestoresThePersistedEventAndItsReminderState() {
         val date = LocalDate.now().plusWeeks(2)
         val event = CalendarEvent("undo-test", "Night train", date, java.time.LocalTime.of(23, 15),
-            java.time.LocalTime.of(8, 40), EventColor.CORAL, "Coach 4", date.plusDays(1), 0xFF6298AD.toInt(), 45)
+            java.time.LocalTime.of(8, 40), EventColor.CORAL, "Coach 4", date.plusDays(1), 0xFF6298AD.toInt(), setOf(45))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun waitForNotice(message: Int) {
                 val end = android.os.SystemClock.elapsedRealtime() + 10000
@@ -366,7 +366,7 @@ class CalendarComponentsTest {
             waitForNotice(R.string.event_saved)
             scenario.onActivity { host ->
                 host.openOrCreateDatabase("events.db", 0, null).use {
-                    it.execSQL("UPDATE events SET notified=1 WHERE id=?", arrayOf(event.id))
+                    it.execSQL("UPDATE event_reminders SET notified=1 WHERE event_id=?", arrayOf(event.id))
                 }
                 host.deleteEvent(event.id)
             }
@@ -381,7 +381,7 @@ class CalendarComponentsTest {
             scenario.onActivity { host ->
                 assertEquals(event, EventStore.get(host.application).events.single { it.id == event.id })
                 host.openOrCreateDatabase("events.db", 0, null).use { db ->
-                    db.rawQuery("SELECT notified FROM events WHERE id=?", arrayOf(event.id)).use {
+                    db.rawQuery("SELECT notified FROM event_reminders WHERE event_id=?", arrayOf(event.id)).use {
                         assertTrue(it.moveToFirst())
                         assertEquals(1, it.getInt(0))
                     }

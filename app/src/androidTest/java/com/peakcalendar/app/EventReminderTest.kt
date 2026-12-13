@@ -22,7 +22,7 @@ class EventReminderTest {
         val notifications = context.getSystemService(NotificationManager::class.java)
         val start = LocalDateTime.now().plusMinutes(10).withSecond(0).withNano(0)
         val event = CalendarEvent(UUID.randomUUID().toString(), "Review", start.toLocalDate(),
-            start.toLocalTime(), null, EventColor.LEAF, "", reminderMinutes = 15)
+            start.toLocalTime(), null, EventColor.LEAF, "", reminders = setOf(15))
         lateinit var store: EventStore
         fun reconcile() {
             val done = java.util.concurrent.CountDownLatch(1)
@@ -64,10 +64,10 @@ class EventReminderTest {
                     assertEquals(event.copy(title = "Updated review"), store.events.single { it.id == event.id })
                 }
                 assertFalse(notifications.activeNotifications.any { it.tag == event.id })
-                instrumentation.runOnMainSync { store.write(event.id, event.copy(reminderMinutes = 0)) }
+                instrumentation.runOnMainSync { store.write(event.id, event.copy(reminders = setOf(0))) }
                 reconcile()
                 context.openOrCreateDatabase("events.db", 0, null).use { db ->
-                    db.rawQuery("SELECT notified FROM events WHERE id=?", arrayOf(event.id)).use {
+                    db.rawQuery("SELECT notified FROM event_reminders WHERE event_id=?", arrayOf(event.id)).use {
                         assertTrue(it.moveToFirst())
                         assertEquals("A rescheduled reminder must be pending", 0, it.getInt(0))
                     }
@@ -87,7 +87,7 @@ class EventReminderTest {
         val notifications = context.getSystemService(NotificationManager::class.java)
         val due = LocalDateTime.now().plusSeconds(12)
         val keep = CalendarEvent(UUID.randomUUID().toString(), "Calendar reminder test", due.toLocalDate(),
-            due.toLocalTime(), null, EventColor.LEAF, "", reminderMinutes = 0)
+            due.toLocalTime(), null, EventColor.LEAF, "", reminders = setOf(0))
         val remove = keep.copy(id = UUID.randomUUID().toString())
         try {
             instrumentation.runOnMainSync {

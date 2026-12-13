@@ -10,10 +10,23 @@ android {
         applicationId = "com.peakcalendar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 3
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    val uploadFile = providers.environmentVariable("PEAK_UPLOAD_STORE").orNull
+    if (!uploadFile.isNullOrBlank()) {
+        val upload = signingConfigs.create("upload") {
+            storeFile = file(uploadFile)
+            keyAlias = providers.environmentVariable("PEAK_UPLOAD_ALIAS").get()
+            storePassword = providers.environmentVariable("PEAK_UPLOAD_PASSWORD").get()
+            keyPassword = providers.environmentVariable("PEAK_KEY_PASSWORD").orNull ?: storePassword
+        }
+        buildTypes.getByName("release").signingConfig = upload
+    }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

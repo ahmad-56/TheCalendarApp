@@ -21,9 +21,11 @@ private fun weekdayLabel(day: DayOfWeek?, locale: Locale, defaultLabel: (String)
 class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
     private lateinit var evening: android.widget.Switch
     private lateinit var timeLabel: TextView
+    private lateinit var timeRow: View
     private fun setEvening(enabled: Boolean) {
         DailyAgenda.prefs(activity).edit().putBoolean("enabled", enabled).apply()
         evening.isChecked = enabled
+        timeRow.visibility = if (enabled) View.VISIBLE else View.GONE
         DailyAgenda.schedule(activity)
         if (!enabled) activity.getSystemService(android.app.NotificationManager::class.java).cancel("evening_agenda", 1)
     }
@@ -32,18 +34,19 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
         super.onRequestPermissionsResult(requestCode, permissions, grants)
         if (requestCode == 71) {
             setEvening(DailyAgenda.allowed(activity))
-            if (!evening.isChecked) android.widget.Toast.makeText(activity, R.string.enable_agenda_notifications,
-                android.widget.Toast.LENGTH_LONG).show()
+            if (!evening.isChecked) (activity as MainActivity).showError(R.string.enable_agenda_notifications)
         }
     }
 
     override fun pickedTime(first: Boolean, value: java.time.LocalTime) {
         DailyAgenda.prefs(activity).edit().putInt("minute", value.hour * 60 + value.minute).apply()
         timeLabel.text = activity.timeLabel(value)
+        timeRow.contentDescription = getString(R.string.agenda_time) + ", " + timeLabel.text
         DailyAgenda.schedule(activity)
     }
 
     private var start: DayOfWeek? = null
+    private var expanded = 0
     private var helpExpanded = false
     private lateinit var weekdayValue: TextView
     private lateinit var weekdayRow: LinearLayout
@@ -53,23 +56,47 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
         val style = CalendarStyle.valueOf(arguments.getString("style")!!)
         start = (saved ?: arguments).getString("firstDay")?.let(DayOfWeek::valueOf)
         helpExpanded = saved?.getBoolean("help") == true
-        val content = LinearLayout(host).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(host.dp(2), host.dp(12), host.dp(2), host.dp(4))
+        val prefs = host.getSharedPreferences("appearance", 0)
+        expanded = saved?.getInt("expanded") ?: 0
+        val menu = SettingsMenu(host, style, expanded) { expanded = it }
+        val layout = menu.layout
+        var content = layout
+        fun heading(title: Int) = menu.heading(title)
+        fun group(title: Int, summary: String) {
+            content = menu.section(title, summary)
         }
+        fun link(url: String) {
+            try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            catch (_: android.content.ActivityNotFoundException) { host.showError(R.string.open_failed) }
+        }
+        fun preference(name: String, title: Int, default: Boolean = false, changed: (Boolean) -> Unit = {}) {
+            content.addView(host.option(style, title, prefs.getBoolean(name, default)) {
+                prefs.edit().putBoolean(name, it).apply()
+                changed(it)
+                host.refreshPreferences()
+            }.inSettings(style))
+        }
+        heading(R.string.preferences_title)
+        group(R.string.appearance_group, getString(R.string.appearance_detail))
+        content.addView(host.settingLink(style, getString(R.string.pick_theme)) {
+            dismiss()
+            host.findViewById<View>(R.id.palette).performClick()
+        })
+        preference("motion", R.string.opt_motion, true)
+        group(R.string.nav_calendar, getString(R.string.calendar_detail))
         fun row(title: Int, detail: TextView?, arrow: ImageView, action: () -> Unit): LinearLayout {
             val item = LinearLayout(host).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = host.dp(72)
-                background = host.ripple(style, style.paper, style.controlRadius, style.edge)
-                setPadding(host.dp(14), host.dp(10), host.dp(12), host.dp(10))
+                minimumHeight = host.dp(52)
+                background = host.ripple(style, android.graphics.Color.TRANSPARENT, 8)
+                setPadding(host.dp(3), host.dp(8), host.dp(3), host.dp(8))
                 isFocusable = true
                 useAgendaPress()
                 onCalendarClick { action() }
             }
             val labels = LinearLayout(host).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(host.label(getString(title), 17, style.ink, true))
+                addView(host.label(getString(title), 15, style.ink))
                 if (detail != null) {
                     detail.setPadding(0, host.dp(2), 0, 0)
                     addView(detail)
@@ -81,14 +108,10 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
             arrow.apply {
                 setImageResource(R.drawable.month_next)
                 setColorFilter(style.ink)
-                background = host.shape(style.surface, style.controlRadius)
-                setPadding(host.dp(5), host.dp(5), host.dp(5), host.dp(5))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            item.addView(arrow, host.dp(32), host.dp(32))
-            content.addView(item, LinearLayout.LayoutParams(-1, -2).apply {
-                if (content.childCount > 0) topMargin = host.dp(8)
-            })
+            item.addView(arrow, host.dp(22), host.dp(22))
+            content.addView(item)
             return item
         }
 
@@ -101,47 +124,46 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
             }
         }.apply { id = R.id.first_weekday }
         updateWeekday()
-        row(R.string.import_calendar, host.label(getString(R.string.import_hint), 14, style.ink),
-            ImageView(host), host::chooseCalendarFile).id = R.id.import_calendar
-
-        val instructions = host.label(getString(R.string.export_steps), 14, style.ink).apply {
-            setLineSpacing(host.dp(2).toFloat(), 1f)
-            setPadding(host.dp(14), host.dp(10), host.dp(14), host.dp(12))
-            background = host.shape(style.paper, style.controlRadius)
+        preference("numeric", R.string.opt_numeric)
+        val hijriDetails = host.stack()
+        fun showHijriDetails(enabled: Boolean) {
+            hijriDetails.visibility = if (enabled) View.VISIBLE else View.GONE
         }
-        val disclosure = ImageView(host)
-        fun updateHelp() {
-            val down = if (content.layoutDirection == View.LAYOUT_DIRECTION_RTL) -90f else 90f
-            disclosure.rotation = if (helpExpanded) -down else down
-            instructions.visibility = if (helpExpanded) View.VISIBLE else View.GONE
-        }
-        row(R.string.export_help, null, disclosure) {
-            helpExpanded = !helpExpanded
-            updateHelp()
-        }
-        content.addView(instructions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(5) })
-        updateHelp()
-        content.addView(android.widget.Switch(host).apply {
-            text = getString(R.string.button_vibrations)
-            textSize = 17f
-            typeface = resources.getFont(R.font.dm_sans_medium)
-            setTextColor(style.ink)
-            minimumHeight = host.dp(72)
-            background = host.ripple(style, style.paper, style.controlRadius, style.edge)
-            setPadding(host.dp(14), host.dp(10), host.dp(12), host.dp(10))
-            isChecked = host.touchVibrations
-            setOnCheckedChangeListener { _, enabled ->
-                host.touchVibrations = enabled
-                calendarHaptic()
+        preference("hijri", R.string.hijri, changed = ::showHijriDetails)
+        showHijriDetails(prefs.getBoolean("hijri", false))
+        hijriDetails.below(host.label(getString(R.string.settings_hijri_help), 14, style.ink))
+        val offsets = (-2..2).map { if (it > 0) "+$it" else it.toString() }
+        var offset = prefs.getInt("hijriOffset", 0).coerceIn(-2, 2)
+        lateinit var adjustment: android.widget.Button
+        fun adjustmentText() = getString(R.string.adjust_hijri) + " · " + offsets[offset + 2]
+        adjustment = host.settingLink(style, adjustmentText()) {
+            host.choices(style, R.string.adjust_hijri, offsets, offset + 2) {
+                offset = it - 2
+                prefs.edit().putInt("hijriOffset", offset).apply()
+                adjustment.text = adjustmentText()
+                host.refreshPreferences()
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(8) })
-        evening = android.widget.Switch(host).apply {
+        }
+        hijriDetails.addView(adjustment)
+        content.addView(hijriDetails)
+        val store = EventStore.get(host.application)
+        group(R.string.manage_calendars, store.calendars.joinToString(", ") { it.name })
+        host.calendarOptions(style, content)
+        group(R.string.notif_group, getString(R.string.notify_detail))
+        content.addView(host.settingLink(style, getString(R.string.auto_alerts)) {
+            val alerts = host.stack(8)
+            val selections = host.alertOptions(style, alerts, prefs.getString("defaultReminders", "").orEmpty().leads())
+            calendarPopup(host, style, getString(R.string.auto_alerts), alerts, R.string.save) {
+                prefs.edit().putString("defaultReminders", selections.encoded()).apply()
+            }.show()
+        })
+        content.addView(host.option(style, R.string.button_vibrations, host.touchVibrations) {
+            host.touchVibrations = it
+        }.inSettings(style))
+        evening = android.widget.Switch(host).inSettings(style).apply {
             setText(R.string.evening_agenda)
             setTextColor(style.ink)
             typeface = resources.getFont(R.font.dm_sans_medium)
-            minimumHeight = host.dp(64)
-            background = host.ripple(style, style.paper, style.controlRadius, style.edge)
-            setPadding(host.dp(14), host.dp(8), host.dp(12), host.dp(8))
             isChecked = DailyAgenda.enabled(host) && DailyAgenda.allowed(host)
             setOnClickListener {
                 when {
@@ -159,23 +181,98 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
                 }
             }
         }
-        content.addView(evening, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(8) })
+        content.addView(evening)
         timeLabel = host.label(host.timeLabel(DailyAgenda.time(host)), 14, style.ink)
-        row(R.string.agenda_time, timeLabel, ImageView(host)) {
+        timeRow = row(R.string.agenda_time, timeLabel, ImageView(host)) {
             if (childFragmentManager.findFragmentByTag("evening-time") == null)
                 EventTimePicker.new(DailyAgenda.time(host), true, style, R.string.agenda_time)
                     .show(childFragmentManager, "evening-time")
         }
-        row(R.string.developer_mode, host.label(getString(R.string.preview_settings_detail), 14, style.ink),
-            ImageView(host)) {
+        timeRow.visibility = if (evening.isChecked) View.VISIBLE else View.GONE
+        heading(R.string.data_title)
+        group(R.string.journal, getString(R.string.journal_detail))
+        val usage = host.label("", 14, style.ink)
+        content.below(usage)
+        host.journalStore.usage { info ->
+            if (isAdded && info != null) usage.text = getString(R.string.photo_info, info.first,
+                android.text.format.Formatter.formatShortFileSize(host, info.second))
+        }
+        content.below(host.label(getString(R.string.photo_backup_info), 14, style.muted))
+        content.addView(host.settingLink(style, getString(R.string.archive_export)) { host.backupPhotos(false) })
+        content.addView(host.settingLink(style, getString(R.string.archive_import)) { host.backupPhotos(true) })
+        group(R.string.data_group, getString(R.string.file_detail))
+        row(R.string.import_calendar, host.label(getString(R.string.import_hint), 14, style.ink),
+            ImageView(host), host::chooseCalendarFile).id = R.id.import_calendar
+
+        val instructions = host.label(getString(R.string.export_steps), 14, style.ink).apply {
+            setLineSpacing(host.dp(2).toFloat(), 1f)
+            setPadding(host.dp(14), host.dp(10), host.dp(14), host.dp(12))
+            background = host.shape(style.paper, style.controlRadius)
+        }
+        val disclosure = ImageView(host)
+        fun updateHelp() {
+            val down = if (disclosure.layoutDirection == View.LAYOUT_DIRECTION_RTL) -90f else 90f
+            disclosure.rotation = if (helpExpanded) -down else down
+            instructions.visibility = if (helpExpanded) View.VISIBLE else View.GONE
+        }
+        row(R.string.export_help, null, disclosure) {
+            helpExpanded = !helpExpanded
+            updateHelp()
+        }
+        content.addView(instructions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(5) })
+        updateHelp()
+        content.addView(host.settingLink(style, getString(R.string.import_export_calendar)) { host.backupEvents() })
+        group(R.string.privacy_group, getString(R.string.privacy_detail))
+        content.addView(host.settingLink(style, getString(R.string.policy)) {
+            calendarPopup(host, style, getString(R.string.policy), host.stack(12).apply {
+                addView(host.label(getString(R.string.policy_body), 15, style.ink))
+                below(host.peakButton(style, getString(R.string.privacy_osm)) {
+                    link("https://osmfoundation.org/wiki/Privacy_Policy")
+                })
+            }).show()
+        })
+        lateinit var clear: android.widget.Button
+        clear = host.settingLink(style, getString(R.string.clear_history)) {
+            host.getSharedPreferences("search", 0).edit().clear().apply()
+            clear.setText(R.string.clear_ok)
+            host.refreshSearch()
+        }
+        content.addView(clear)
+        content.addView(host.settingLink(style, getString(R.string.device_privacy)) {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + host.packageName)))
+        })
+        group(R.string.about_group, getString(R.string.about_detail))
+        content.below(host.label(getString(R.string.app_version, BuildConfig.VERSION_NAME), 16, style.ink, true))
+        content.addView(host.settingLink(style, getString(R.string.licenses_peak)) {
+            val licenses = host.assets.list("licenses").orEmpty().toList()
+            host.choices(style, R.string.licenses_peak, licenses) { index ->
+                val name = licenses[index]
+                val text = host.assets.open("licenses/$name").bufferedReader().use { it.readText() }
+                calendarPopup(host, style, name, host.label(text, 14, style.ink)).show()
+            }
+        })
+        content.addView(host.settingLink(style, getString(R.string.send_feedback)) {
+            link("https://github.com/ahmad-56/TheCalendarApp/issues")
+        })
+        if (BuildConfig.DEBUG) layout.below(host.peakButton(style, getString(R.string.developer_mode)) {
             if (childFragmentManager.findFragmentByTag("developer") == null) {
                 DeveloperModeDialog().apply { arguments = Bundle().apply { putString("style", style.name) } }
                     .show(childFragmentManager, "developer")
             }
-        }.id = R.id.developer_mode
+        }.apply {
+            id = R.id.developer_mode
+            tooltipText = getString(R.string.preview_settings_detail)
+        }, 20)
 
-        return calendarPopup(host, style, getString(R.string.settings), content,
-            PopupActions(host, style, R.string.done, null, {}, ::dismiss))
+        val page = host.stack()
+        page.addView(host.line().apply {
+            setPadding(host.dp(16), host.dp(12), host.dp(16), 0)
+            addView(host.arrowButton(style, R.string.back_peak) { dismiss() }, host.dp(48), host.dp(48))
+            grow(host.label(getString(R.string.settings), 24, style.ink, true), 12)
+        })
+        page.addView(menu.scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        return host.fullPage(style, page)
     }
 
     internal fun selectWeekday(day: DayOfWeek?) {
@@ -192,6 +289,7 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
         state.putString("firstDay", start?.name)
+        state.putInt("expanded", expanded)
         state.putBoolean("help", helpExpanded)
     }
 

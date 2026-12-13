@@ -184,6 +184,7 @@ private class MonthMotion(context: Context, private val scene: SeasonIllustratio
     }
 
     private fun updatePlayback() = setPlaying(aggregated && isAttachedToWindow && durationScale > 0f &&
+        context.getSharedPreferences("appearance", 0).getBoolean("motion", true) &&
         ValueAnimator.areAnimatorsEnabled() && getLocalVisibleRect(visibleBounds))
 
     private fun setPlaying(next: Boolean) {
