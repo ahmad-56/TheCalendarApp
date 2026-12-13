@@ -167,6 +167,31 @@ class CalendarComponentsTest {
         }
     }
 
+    @Test fun agendaShortcutsUseEqualWidthsWhenStackedAndSideBySide() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                val shortcuts = AgendaShortcuts(host, CalendarStyle.CITRUS)
+                shortcuts.bind(LocalDate.now(), emptyList())
+                val today = shortcuts.findViewById<View>(R.id.upcoming_events_button)
+                val tomorrow = shortcuts.findViewById<View>(R.id.tomorrow_events_button)
+                for (size in listOf(192, 600, 192)) {
+                    val width = host.dp(size)
+                    shortcuts.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                    shortcuts.layout(0, 0, width, shortcuts.measuredHeight)
+                    if (size == 192) {
+                        assertEquals(width, today.width)
+                        assertEquals(width, tomorrow.width)
+                        assertTrue(tomorrow.top > today.bottom)
+                    } else {
+                        assertEquals(today.top, tomorrow.top)
+                        assertTrue(kotlin.math.abs(today.width - tomorrow.width) <= 1)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun upcomingOpensSwitchableAgendaAndNowBarFollowsLiveEvents() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->
@@ -193,6 +218,27 @@ class CalendarComponentsTest {
                 assertTrue(label(host.calendarDate(day)).isShown)
                 dialog.dismiss()
                 host.fragmentManager.executePendingTransactions()
+                val tomorrow = day.plusDays(1)
+                val spanning = CalendarEvent("overnight", "Trip", day, null, null, EventColor.GOLD,
+                    "", endDate = tomorrow)
+                val breakfast = spanning.copy(id = "tomorrow", title = "Breakfast", date = tomorrow)
+                fun checkBadge(id: Int, count: Int) {
+                    val button = host.findViewById<View>(id)
+                    assertTrue(button.contentDescription.contains(
+                        host.resources.getQuantityString(R.plurals.event_count, count, count)))
+                }
+                checkBadge(R.id.upcoming_events_button, 0)
+                checkBadge(R.id.tomorrow_events_button, 0)
+                screen.updateEvents(page, day, listOf(spanning, breakfast))
+                checkBadge(R.id.upcoming_events_button, 1)
+                checkBadge(R.id.tomorrow_events_button, 2)
+                host.findViewById<View>(R.id.tomorrow_events_button).performClick()
+                assertTrue(sheet().dialog.window!!.decorView.descendants().filterIsInstance<android.widget.TextView>()
+                    .any { it.text == host.calendarDate(tomorrow) && it.isShown })
+                sheet().dismiss()
+                host.fragmentManager.executePendingTransactions()
+                screen.updateEvents(page, day, emptyList())
+                checkBadge(R.id.tomorrow_events_button, 0)
                 for (mode in CalendarMode.entries) {
                     screen.display(page.copy(mode = mode), day, CalendarStyle.MIDNIGHT, listOf(event), WeekFields.ISO)
                     assertEquals(View.VISIBLE, bar.visibility)

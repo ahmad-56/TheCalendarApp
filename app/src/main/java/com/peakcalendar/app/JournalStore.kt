@@ -45,6 +45,9 @@ internal class JournalStore private constructor(private val application: Applica
     private val main = Handler(Looper.getMainLooper())
 
     private val photos = PhotoLibrary(application)
+    private val photoObservers = mutableSetOf<() -> Unit>()
+    fun observePhotos(changed: () -> Unit) { photoObservers.add(changed) }
+    fun removePhotoObserver(changed: () -> Unit) { photoObservers.remove(changed) }
     private val cache = android.util.LruCache<String, android.graphics.Bitmap>(36)
 
     init { run<Unit>({}) { photos.cleanup(it) } }
@@ -59,21 +62,24 @@ internal class JournalStore private constructor(private val application: Applica
     fun month(month: YearMonth, done: (Map<LocalDate, Memory>?) -> Unit) =
         run(done) { photos.list(it, month).associateBy(Memory::day) }
 
-    fun image(item: Memory, small: Boolean, current: () -> Boolean = { true },
+    fun image(item: Memory, small: Boolean, current: () -> Boolean = { true }, maxSide: Int = 2048,
         done: (android.graphics.Bitmap?) -> Unit) {
         if (small) cache.get(item.key)?.let { done(it); return }
         worker.execute {
             if (!current()) return@execute
             val bitmap = try {
                 if (small) cache.get(item.key) ?: photos.bitmap(item, true, 192).also { cache.put(item.key, it) }
-                else photos.bitmap(item, false, 2048)
+                else photos.bitmap(item, false, maxSide)
             } catch (_: Exception) { null }
             main.post { if (current()) done(bitmap) }
         }
     }
 
     fun changePhoto(day: LocalDate, uri: android.net.Uri?, caption: String?, done: (Boolean) -> Unit) =
-        run<Unit>({ done(it != null) }) { db ->
+        run<Unit>({
+            if (it != null && (uri != null || caption == null)) photoObservers.toList().forEach { notify -> notify() }
+            done(it != null)
+        }) { db ->
             if (uri != null) require(day.canAddJournalPhoto())
             val old = photos.list(db, YearMonth.from(day)).find { it.day == day }
             when {
@@ -107,7 +113,10 @@ internal class JournalStore private constructor(private val application: Applica
         requireNotNull(application.contentResolver.openInputStream(uri)).use { photos.preview(db, it) }
     }
 
-    fun restore(preview: RestorePreview, overwrite: Boolean?, done: (Int?) -> Unit) = run(done) { db ->
+    fun restore(preview: RestorePreview, overwrite: Boolean?, done: (Int?) -> Unit) = run({ count: Int? ->
+        if (count != null && count > 0) photoObservers.toList().forEach { it() }
+        done(count)
+    }) { db ->
         if (overwrite == null) {
             preview.photos.forEach(photos::discard)
             0

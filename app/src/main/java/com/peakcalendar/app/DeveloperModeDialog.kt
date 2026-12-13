@@ -11,11 +11,25 @@ import android.widget.LinearLayout
 @Suppress("DEPRECATION")
 class DeveloperModeDialog : DialogFragment() {
     override fun onCreateDialog(saved: Bundle?): Dialog {
-        val ctx = activity
+        val ctx = activity as MainActivity
         val style = CalendarStyle.valueOf(arguments.getString("style")!!)
         val body = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, ctx.dp(12), 0, 0)
+            if (BuildConfig.DEBUG) {
+                val prefs = ctx.getSharedPreferences("appearance", 0)
+                addView(ctx.option(style, R.string.month_slideshow, prefs.getBoolean(MonthSlideshow.PREF, false)) {
+                    prefs.edit().putBoolean(MonthSlideshow.PREF, it).apply()
+                    ctx.refreshPreferences()
+                }.inSettings(style).apply {
+                    id = R.id.month_slideshow
+                    background = ctx.ripple(style, style.paper, style.controlRadius, style.edge)
+                    setPadding(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
+                })
+                addView(ctx.label(getString(R.string.month_slideshow_hint), 14, style.muted).apply {
+                    setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(14))
+                })
+            }
             addView(ctx.label(getString(R.string.preview_body), 15, style.ink).apply {
                 background = ctx.shape(style.tileOne, style.controlRadius)
                 setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
@@ -38,7 +52,7 @@ class DeveloperModeDialog : DialogFragment() {
             try {
                 startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
             } catch (_: android.content.ActivityNotFoundException) {
-                (ctx as MainActivity).showError(R.string.notification_settings_unavailable)
+                ctx.showError(R.string.notification_settings_unavailable)
             }
         }
         return calendarPopup(ctx, style, getString(R.string.developer_mode), body,

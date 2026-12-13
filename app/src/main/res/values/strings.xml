@@ -115,6 +115,9 @@
     <string name="reminder_past">Choose a future reminder time, or choose None. All-day reminders use 9 AM.</string>
     <string name="reminder_disabled">Enable event notifications in Android Settings, or choose None to save without a reminder.</string>
     <string name="developer_mode">Developer mode</string>
+    <string name="month_slideshow">Month banner slideshow</string>
+    <string name="month_slideshow_hint">Show Journal photos from the displayed month. Tap the banner for the next photo.</string>
+    <string name="next_banner_photo">Next Journal photo</string>
     <string name="preview_settings_detail">Test event notifications</string>
     <string name="preview_title">Test event reminder</string>
     <string name="preview_body">Send a sample reminder to this device using your current notification settings.</string>

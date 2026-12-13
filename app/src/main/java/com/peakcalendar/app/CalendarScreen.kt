@@ -46,6 +46,7 @@ internal class CalendarScreen(
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
     private val nowBar = NowBar(host).also { root.addView(it) }
+    private lateinit var shortcuts: AgendaShortcuts
     private lateinit var gridCard: LinearLayout
     private lateinit var agenda: AgendaPanel
     private lateinit var shownPage: CalendarPage
@@ -151,12 +152,13 @@ internal class CalendarScreen(
         calendar.addView(controls(page, calendarWidth))
         updateControls(page, today)
         calendar.gap(12)
+        shortcuts = AgendaShortcuts(host, colors)
         if (page.yearView) {
             agendaEntries = null
             val year = page.month.year
             body.addView(progressCard(year, today))
             body.gap(12)
-            body.addView(upcomingButton())
+            body.addView(shortcuts)
             body.gap(10)
             body.addView(yearGrid(year, today))
         } else {
@@ -167,7 +169,7 @@ internal class CalendarScreen(
             calendar.addView(gridCard)
             if (!split) details.gap(10)
             agenda = AgendaPanel(host, colors, edit)
-            details.addView(upcomingButton())
+            details.addView(shortcuts)
             details.gap(8)
             details.addView(agenda)
         }
@@ -176,6 +178,7 @@ internal class CalendarScreen(
 
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
         updateUpcoming(events)
+        shortcuts.bind(today, events)
         if (page.yearView) return
         host.findViewById<android.widget.TextView>(R.id.hijri_caption)?.text = host.hijriDate(page.date)
         val grid = gridCard.getChildAt(0) as? MonthGrid
@@ -305,7 +308,7 @@ internal class CalendarScreen(
                 val format = DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(DecimalStyle.of(locale))
                 first.format(format) + " – " + first.plusDays(6).format(format)
             } else page.month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-            val face = MonthCover(host, colors, page.month.month, unitNumber.format(page.date.year),
+            val face = MonthCover(host, colors, page.month, unitNumber.format(page.date.year),
                 period.uppercase(locale), weekly)
             shell.addView(face, MATCH_PARENT, height)
             return shell
@@ -417,15 +420,6 @@ internal class CalendarScreen(
                 alpha = if (isEnabled) 1f else .35f
             }
         }
-    }
-
-    private fun upcomingButton() = host.label(string(R.string.upcoming_events) + "  ↑", 15, colors.ink, true).apply {
-        id = R.id.upcoming_events_button
-        minimumHeight = dp(48)
-        gravity = Gravity.CENTER
-        background = host.ripple(colors, colors.surface, colors.controlRadius, colors.rule)
-        isFocusable = true
-        onCalendarClick { DayAgendaDialog.open(host, LocalDate.now(), colors) }
     }
 
     fun updateUpcoming(events: List<CalendarEvent>) {

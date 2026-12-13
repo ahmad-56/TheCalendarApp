@@ -24,6 +24,8 @@
     <item type="id" name="event_reminder" />
     <item type="id" name="reminder_slider" />
     <item type="id" name="developer_mode" />
+    <item type="id" name="month_slideshow" />
+    <item type="id" name="banner_image" />
     <item type="id" name="test_notification" />
     <item type="id" name="journal" />
     <item type="id" name="journal_date" />

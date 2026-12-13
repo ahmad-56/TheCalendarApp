@@ -97,6 +97,73 @@ class JournalFlowTest {
         (this is TextView && text.toString() == value && isShown) ||
             (this is ViewGroup && (0 until childCount).any { getChildAt(it).findLabel(value) })
 
+    @Test fun bannerFollowsDisplayedMonthAndPhotoChanges() {
+        val prefs = app.getSharedPreferences("appearance", 0)
+        val initial = prefs.getBoolean(MonthSlideshow.PREF, false)
+        val first = LocalDate.of(2003, 12, 28)
+        val second = first.plusDays(1)
+        val empty = first.plusYears(1)
+        val old = await<List<Memory>?> { store.memories(it) }!!
+        assumeTrue(old.none { it.day.year in 2003..2004 && it.day.month == first.month })
+        val uri = Uri.parse("android.resource://" + app.packageName + "/" + R.drawable.calendar_artwork)
+        val written = mutableListOf<LocalDate>()
+        fun write(date: LocalDate, image: Uri?) {
+            assertTrue(await<Boolean> { store.changePhoto(date, image, null, it) })
+            if (image != null) written.add(date) else written.remove(date)
+        }
+        try {
+            write(first, uri)
+            write(second, uri)
+            prefs.edit().putBoolean(MonthSlideshow.PREF, false).apply()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var screen: CalendarScreen
+                fun show(date: LocalDate, mode: CalendarMode = CalendarMode.MONTH) {
+                    screen.display(CalendarPage(date, mode), LocalDate.now(), CalendarStyle.CITRUS,
+                        emptyList(), java.time.temporal.WeekFields.ISO)
+                }
+                fun MainActivity.cover() = findViewById<View>(R.id.period).parent as MonthCover
+                fun MainActivity.shows(date: LocalDate) = cover().contentDescription.contains(calendarDate(date)) &&
+                    findViewById<ImageView>(R.id.banner_image)?.drawable != null
+                scenario.onActivity { host ->
+                    host.setContentView(R.layout.calendar)
+                    screen = CalendarScreen(host, {}, {}, {}, {}, {})
+                    show(first)
+                    assertNull(host.findViewById<View>(R.id.banner_image))
+                    prefs.edit().putBoolean(MonthSlideshow.PREF, true).apply()
+                    show(first, CalendarMode.WEEK)
+                    assertNull(host.findViewById<View>(R.id.banner_image))
+                    show(empty)
+                    show(first)
+                }
+                scenario.until { it.shows(second) }
+                scenario.onActivity { host ->
+                    val photo = host.findViewById<ImageView>(R.id.banner_image)
+                    assertEquals(ImageView.ScaleType.CENTER_CROP, photo.scaleType)
+                    assertEquals(host.cover().width, photo.width)
+                    assertEquals(host.cover().height, photo.height)
+                    host.cover().performClick()
+                }
+                scenario.until { it.shows(first) }
+                write(first, null)
+                scenario.until { it.shows(second) && !it.cover().isClickable }
+                write(second, null)
+                scenario.until { it.findViewById<ImageView>(R.id.banner_image).drawable == null && it.cover().isClickable }
+                write(second, uri)
+                scenario.until { it.shows(second) }
+                scenario.onActivity { show(empty) }
+                // Queue after the new cover's month query on the journal worker.
+                await<List<Memory>?> { store.memories(it) }
+                scenario.onActivity { host ->
+                    assertNull(host.findViewById<ImageView>(R.id.banner_image).drawable)
+                    assertTrue(host.cover().isClickable)
+                }
+            }
+        } finally {
+            prefs.edit().putBoolean(MonthSlideshow.PREF, initial).apply()
+            written.toList().forEach { write(it, null) }
+        }
+    }
+
     @Test fun existingPhotoSelectsWithoutOpeningAndBothOrientationsFillTheSameFrame() {
         val first = LocalDate.of(2004, 2, 28)
         val days = listOf(first, first.plusDays(1))

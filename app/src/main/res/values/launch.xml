@@ -77,7 +77,7 @@
     <string name="month_before">Previous month</string>
     <string name="month_after">Next month</string>
     <string name="search_choose">Choose date</string>
-    <string name="opt_motion">Animate seasonal covers</string>
+    <string name="opt_motion">Animate calendar banners</string>
     <string name="opt_numeric">Use numeric dates</string>
     <string name="pick_theme">Change theme</string>
     <string name="appearance_detail">Theme and motion</string>

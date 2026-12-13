@@ -18,16 +18,17 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.text.Layout
-import java.time.Month
+import java.time.YearMonth
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The scenery and lettering keep their display lists while the small motif layer animates. */
 internal class MonthCover(
-    context: Context, style: CalendarStyle, month: Month, year: String, period: String, weekly: Boolean
+    context: Context, style: CalendarStyle, month: YearMonth, year: String, period: String, weekly: Boolean
 ) : FrameLayout(context) {
-    private val scene = SeasonIllustration(style, month)
+    private val scene = SeasonIllustration(style, month.month)
     private val motion = MonthMotion(context, scene)
+    private var showingPhoto = false
     private val yearLabel = context.label(year, 13, scene.yearInk).apply {
         typeface = resources.getFont(R.font.rubik_medium)
         letterSpacing = .10f
@@ -48,7 +49,6 @@ internal class MonthCover(
         isFocusable = true
         contentDescription = "$period, $year"
         if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        onCalendarClick { motion.accent() }
         val landscape = object : View(context) {
             init {
                 // Rasterize the static curves once with coverage antialiasing. The moving
@@ -62,6 +62,21 @@ internal class MonthCover(
         }
         addView(landscape, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(motion, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val slides = if (BuildConfig.DEBUG && !weekly && context is MainActivity &&
+            context.getSharedPreferences("appearance", 0).getBoolean(MonthSlideshow.PREF, false)) {
+            MonthSlideshow(context, month) { photo, canAdvance ->
+                showingPhoto = photo != null
+                landscape.visibility = if (showingPhoto) GONE else VISIBLE
+                motion.visibility = landscape.visibility
+                val ink = if (showingPhoto) android.graphics.Color.WHITE else null
+                yearLabel.setTextColor(ink ?: scene.yearInk)
+                titleLabel.setTextColor(ink ?: scene.titleInk)
+                isClickable = !showingPhoto || canAdvance
+                contentDescription = if (photo == null) "$period, $year" else
+                    "$period, $year. " + context.getString(R.string.photo_label, context.calendarDate(photo.day))
+            }.also { addView(it, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT) }
+        } else null
+        onCalendarClick { if (showingPhoto) slides?.advance() else motion.accent() }
         for (label in arrayOf(yearLabel, titleLabel)) {
             label.setSingleLine()
             label.gravity = Gravity.START or Gravity.TOP
@@ -72,8 +87,9 @@ internal class MonthCover(
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction(
-            AccessibilityNodeInfo.ACTION_CLICK, context.getString(R.string.animate_month)))
+        if (isClickable) info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+            AccessibilityNodeInfo.ACTION_CLICK, context.getString(
+                if (showingPhoto) R.string.next_banner_photo else R.string.animate_month)))
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
