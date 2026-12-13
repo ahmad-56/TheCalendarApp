@@ -1,0 +1,98 @@
+# Peak Calendar · Android release checklist
+
+The current evaluation version is **0.2.1** (version code **3**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+
+## Evaluation evidence · 13 December 2026
+
+Version 0.2.1 is a local debug APK built from the working tree based on `3673e36`. It uses the same signing certificate as the 0.2.0 evaluation APK. The previous release bundle remains a separate build.
+
+- All 28 Android instrumentation tests passed on a 720 × 1600 API 37 phone emulator with US English and 1.0 font scale. Four new regression tests cover rapid month navigation, swiping back to the selected date, changing a query and opening Settings sections.
+- All 29 unit tests passed. Android lint reported 0 errors and 42 warnings, including custom view constructors, accessibility and resource warnings.
+- The signed evaluation file is `build/evaluation/0.2.1/Peak-Calendar-0.2.1.apk`. Its SHA-256 is `1adbd4486ecaac57cd9d18a1dc0ae117d13245431008c14b59b0c2a013156703`.
+- In Citrus, restored a test archive of nine photos with captions through Settings → Journal, verified the selected photo and date grid, then matched the caption “Night drive” from the magnifier. [Screenshots](screenshots/0.2.1/)
+- Repeat the navigation and photo checks on a physical Samsung phone and older Android versions before release.
+
+### Navigation regression checks
+
+1. Select a date in Calendar. Use the book and the horizontal swipe separately. Both should open Journal on the selected date. Move to another month and swipe back. Calendar should still show the original date.
+2. Move rapidly from January 31 through February and March and back. The day grid should remain visible, February should select its final day, and March should select the 31st. Thumbnails must stay with their own dates.
+3. From Journal, tap the magnifier. Type part of a caption, change the query quickly and clear it. Check that dates, event results and journal results reflect the final query. Back should reopen Journal.
+4. In Settings, switch between Calendar, Notifications and Journal. Only one inset panel should be visible. Verify the time control follows the evening switch and the day adjustment follows the Hijri switch. Check the ZIP restore preview from the Journal section.
+
+## Evaluation evidence · 12 December 2026
+
+Version 0.2.0 was built from the working tree based on commit `3673e36`. These results cover the local evaluation build. Keep the open launch gates below until the Play build has passed them.
+
+| Check | Observed result |
+| --- | --- |
+| Local tests | 29 passed, including leap years, import, export, template duration and search |
+| Android instrumentation | 24 passed on an API 37 medium phone emulator, including migration from schema v4, template and reminder rotation, archive conflicts, Undo and widgets |
+| Lint | 0 errors, 43 warnings. Review accessibility, resources, layout weights, platform APIs and constructors before launch. |
+| Manual inspection | Sorbet and Midnight, portrait and landscape, 160% font scale, system photo picker, caption editing, event creation and filtered search |
+| Denied permissions | Cold launch in airplane mode with notification permission denied. The local event and photo caption remained searchable. |
+| Artifacts | Debug APK verified with apksigner. Release AAB verified against the local upload certificate with jarsigner. |
+| Coverage limits | No physical phones, older platform versions, production Play delivery or longitudinal battery and reliability testing in this run. |
+
+The local copies in `build/evaluation/0.2.0/` are ignored by Git. Preserve the artifacts before cleaning the build directory.
+
+- APK SHA-256 `d3bd2ebbfa0e099561f5b013d27f46a3e5bc514021d1ee89e903fa0887c4fb46`
+- AAB SHA-256 `ebb05d276ba2f16bc332864291502e0ad11ced61ddc3d93bfe90d01fd99013c3`
+
+## Build and verify locally
+
+Use JDK 17 or 21 and Android SDK 36. Run from the repository root in PowerShell.
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+adb devices
+adb -s <emulator-id> install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb -s <emulator-id> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s <emulator-id> shell appwidget grantbind --package com.peakcalendar.app --user 0
+adb -s <emulator-id> shell am instrument -w com.peakcalendar.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Use a disposable test device. Instrumentation writes and deletes synthetic entries. Check the instrumentation summary for failures even if ADB returns success. The happy path above grants notifications. Test denial separately. Inspect `app/build/reports/lint-results-debug.html` and `app/build/reports/tests/testDebugUnitTest/index.html`. Record the commit, build hash, device/API, font scale, locale, palette and test results with each APK.
+
+### Signing
+
+- Build the production variant with `.\scripts\build-release.ps1`. Set `JAVA_HOME` and first populate Gradle’s offline cache. The wrapper invokes Gradle and verifies the AAB signature against the specified upload alias.
+- On this Windows profile the candidate upload keystore and its Windows-protected password live in `%LOCALAPPDATA%\PeakCalendar\signing`. The script can initialize a fresh key once via `-CreateUploadKey` on an unconfigured machine. Reuse the established upload key for subsequent releases. Never create a replacement for an existing Play registration without the Play reset process.
+- For an existing key, provide `PEAK_UPLOAD_STORE` (absolute path), `PEAK_UPLOAD_ALIAS`, `PEAK_UPLOAD_PASSWORD` and optionally `PEAK_KEY_PASSWORD` through a secure environment. Leave secrets out of Git, shell history and build logs. Plain Gradle without key configuration does not create a signed release.
+- Record the upload certificate fingerprint and keep an independent protected recovery copy of the keystore and credentials. A DPAPI password file alone is tied to the Windows account and machine. Confirm recovery on a second secure machine before enrollment.
+- Inspect `app/build/outputs/bundle/release/app-release.aab`. Verify the version and signer and test the Play-delivered split APKs on the internal track. Debug APKs use a different certificate. [Play App Signing](https://developer.android.com/studio/publish/app-signing)
+
+## Launch gates
+
+- [x] Keep minSdk 26 and targetSdk 36. Recheck [Play target requirements](https://support.google.com/googleplay/android-developer/answer/11926878) at submission.
+- [x] Hide developer test controls from release builds. Use app-private storage, picker access and explicit local exports.
+- [x] Verify the local upload signature against the candidate key.
+- [ ] Back up the upload key and password separately and test recovery.
+- [ ] Confirm app ownership and package availability. Configure Play App Signing in Play Console and verify the registered upload certificate.
+- [ ] Complete the compatibility matrix below. Resolve blocking regressions, review warnings and run the Play pre-launch report.
+- [ ] Publish the [privacy policy](PRIVACY.md) with the correct legal developer identity, monitored contact and effective date. Add its public URL to Play and verify that the in-app policy matches.
+- [ ] Complete the [Data safety form](https://support.google.com/googleplay/android-developer/answer/10787469) for the actual release binary and all active versions. Inspect map traffic and service terms before declaring collection and sharing.
+- [ ] Review and declare restricted [exact-alarm permission use](https://support.google.com/googleplay/android-developer/answer/16558241). The calendar posts user-configured event notifications. Supply the reminder flow as evidence. Recheck the final manifest and remove unsupported uses.
+- [ ] Complete target audience, content rating, ads, app access and permission declarations. Confirm distribution countries, price, support details and licenses with the owner.
+- [ ] Review [store copy and assets](store/LISTING.md). Collect release-build screenshots with synthetic data and no testing tools.
+- [ ] Run an internal Play test followed by closed testing. For [qualifying new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), maintain 12 opted-in testers continuously for 14 days and apply for production access. Record actual tester feedback and changes.
+- [ ] Obtain owner approval for public rollout and monitor crashes, responsiveness and missed reminders.
+
+## Data safety worksheet
+
+| Surface | What to check before submitting |
+| --- | --- |
+| Calendar, written notes, photos and search | SQLite, app files and preferences stay local. Verify no included SDK sends content off-device. Check backup exclusions on a clean device and an upgrade. |
+| Gallery, ICS, ZIP | Android picker access is scoped to chosen files. The user chooses the export provider. Confirm no broad media or storage permission in the merged manifest. |
+| Optional map | A tile request transmits the viewed region, IP address and request headers to OpenStreetMap over HTTPS. A viewed region can be tied to a pin. Review location precision, retention, sharing and service-provider status. Verify the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and attribution. |
+| Notifications and widgets | Inspect lock screen exposure, channel controls and permission denial. Hiding a calendar preserves its scheduled alerts. |
+| Links | Feedback opens GitHub in an external app. Confirm the support destination and warn users about public issues. |
+
+## Compatibility matrix
+
+- [ ] API 26, 30, 31–32, 33, 35, 36 and latest available. Include physical devices and representative small, medium and large phones.
+- [ ] Portrait and landscape, rotation during editing and picking, gesture and three-button navigation, all palettes, RTL, 12/24-hour time, font scales up to 200%, TalkBack and keyboard traversal.
+- [ ] Offline launch, no notification permission, exact alarms denied, notification channels disabled, battery saver, reboot, clock and timezone changes, DST boundaries and date rollover.
+- [ ] Fresh install and upgrades from supported schemas, leap day, week boundaries, hidden calendars, templates, multiple reminders, delivery history, deletion and Undo.
+- [ ] ICS and ZIP duplicates, malformed files, overnight events, recurring series, colors, empty calendars, large imports and export round trips.
+- [ ] Android photo picker and older document fallback, non-JPEG files, rotation metadata, low space, cancellation, captions, viewer swipe, keep/replace conflicts, invalid ZIPs and interrupted restore. Confirm written notes survive.
+- [ ] Benchmark startup, long agenda scrolling, photo grid and rapid search on a lower-memory phone. Verify no stalls or private data in logs.

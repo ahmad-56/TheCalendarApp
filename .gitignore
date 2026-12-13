@@ -5,16 +5,34 @@ build/
 captures/
 .cxx/
 .externalNativeBuild/
-/*.apk
-/*.aab
+*.apk
+*.aab
+*.apks
+*.idsig
+*.hprof
+*.class
+*.dex
+/app/release/
+/app/debug/
+/out/
+hs_err_pid*
+replay_pid*
 
 # Machine-local SDK, signing, and editor files
 local.properties
-/key.properties
+key.properties
+keystore.properties
+signing.properties
+*.p12
+*.pfx
+*.dpapi
+*.key
 *.jks
 *.keystore
 .idea/
 *.iml
+*.iws
+*.ipr
 /.vscode/*
 !/.vscode/tasks.json
 !/.vscode/launch.json
@@ -28,14 +46,28 @@ local.properties
 /.ai/
 /ai-scripts/
 /scripts/ai/
+/scripts/local/
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
 
 # Local ChatGPT/Codex exports, drafts, and generated design previews
 /ai-output/
 /chatgpt-exports/
 /design-previews/
+/docs/previews/
+/recording-review/
 
 # Local calendar exports, environment values, and test logs
 /calendar-exports/
+/journal-exports/
+/*.ics
+/*.zip
+/*.mp4
+/*.db
+/*.db-*
+/*.sqlite*
 .env
 .env.*
 !.env.example
@@ -46,4 +78,6 @@ local.properties
 Thumbs.db
 Desktop.ini
 *.swp
+*.tmp
+*.bak
 *~

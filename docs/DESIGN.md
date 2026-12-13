@@ -2,20 +2,47 @@
 
 Peak Calendar is a local-first Android calendar. Its neobrutalist design uses thick outlines, offset shadows, a dotted paper background, bold type, and illustrated seasonal covers. The calendar grid and agenda are the primary interface.
 
+## Navigation and layout
+
+Use soft neobrutalism. Keep bold outlines and a short offset shadow on key surfaces. Leave quieter text and space between groups so primary actions stand out. Keep the yellow launcher icon fixed. Inside Peak, use each palette’s matching icon.
+
+Calendar opens first. Keep a single header with shortcuts for Journal and Search, plus the palette selector and Settings. Tap the book or swipe left across Calendar to open Journal for the selected date. Back or a rightward swipe returns to the same Calendar page. Mirror these gestures in right-to-left layouts. Back from Search returns to the screen that opened it. Settings occupies a separate, scrollable full screen. In portrait, place the grid before its agenda. In landscape, put event information alongside the grid. On narrow screens let controls wrap before they clip.
+
 ## Screens and behavior
 
 | Screen or control | Design and behavior |
 | --- | --- |
-| Masthead | Shows the Peak mark, the app name, the palette picker, and Settings. |
+| Masthead | Shows the Peak mark, app name, tinted book and magnifier buttons, palette picker and Settings. Keep icon buttons labeled for assistive technology. Shorten the brand to Peak where space is tight. |
 | Month | Shows five rows of dates. If the month extends into a sixth week, move those dates into the first row while retaining their weekday columns. Adjacent-month dates use muted ink. |
 | Week | Shows seven dates in the configured week order. Selecting a date updates the agenda. Previous and Next move a week at a time. |
 | Year | Shows year progress and twelve month tiles built from the same compact month rows. A tile opens its month. |
-| Today and upcoming | Today returns to the current date. Week mode stays in Week. Year progress uses the displayed year and includes leap days. Upcoming shows the next event by start time. |
+| Today and upcoming | Today returns to the current date. Week mode stays in Week. Year progress uses the displayed year and includes leap days. Upcoming events opens the Today/Tomorrow sheet. The Now bar stays pinned for the 20 minutes before the next timed event, counts down, and opens the sheet on tap or upward swipe. Re-evaluate when the event starts. |
 | Agenda | Shows every event whose date range includes the selected date, with all-day entries first. A date with events is underlined and announces the count. Clock faces show start times, and a sun marks all-day entries. |
 | Event editor | Supports timed and all-day events, start and end dates, five event colors, notes, and confirmation before deletion. Start-only imports retain their empty end time until the user sets one. |
-| Settings and import | Settings offers a device-default or explicit first weekday, an import entry, and export instructions. Import previews new, duplicate, and skipped entries before saving. |
+| Settings and import | Expandable groups cover Appearance, Calendar, My calendars, Notifications, Journal, Import and export, Privacy and About. Open one section at a time. Use an accent heading, a rotated chevron and a separate inset panel with dividers for related controls. Keep photo backup and restore in Settings → Journal. Only debug builds show Developer mode. Import previews new, duplicate, and skipped entries before saving. |
+| Journal | Month and year, previous/next controls, seven day columns, rounded photo tiles with date scrims, selected photo, optional caption and Written notes. Keep the date grid in place as months change and load images into their matching tiles. Tap a blank date to choose a photo. Tap an occupied date for the full-screen viewer. Swipe or use the arrows. Replace, edit caption and remove are separate actions. Preview ZIP conflicts before accepting a restore. |
+| Search | Input and clear action, calendar/date/starred filters, recent queries stored locally, then Events and Journal grouped by date. Tap to open the event editor, note or viewer. Calendar and starred filters narrow results to events. With no query or filters, show recent searches or a short prompt. Show both sources together once the latest query completes. |
+
+### Interaction standards
+
+- The agenda sheet opens on Today or Tomorrow, switches by tab or horizontal swipe, and dismisses on downward swipe. Show time, location, star, preparation and notes in chronological order.
+- The editor flows from title to calendar/color, all-day toggle, date and time pair, location, star, preparation and reminders. Disclosure reveals notes and template controls. Keep Cancel and Save reachable above the keyboard and place destructive actions away from Save.
+- Use one temporary notice per outcome. Confirm successful writes after persistence and report errors in the foreground. Deletion offers a timed Undo with all delivery flags intact.
+- Follow system animation settings. Respect the separate seasonal-cover and vibration preferences. Pair gestures with visible alternatives. Expose selected states, accessible labels and dates in addition to color cues.
+- The optional Hijri line refers to the selected Gregorian date. Use Umm al-Qura with an adjustment from −2 to +2 days for display only.
+- Before a major visual revision, show a screenshot preview and collect design feedback. Follow implementation with actual device captures and a tested APK.
 
 ## Visual system
+
+| Type | Face | Size |
+| --- | --- | --- |
+| Cover | Rubik Bold, fitted to the month name | 36–44 sp target |
+| Screen / section | DM Sans Bold | 24 / 20 sp |
+| Event title | DM Sans Medium | 16–18 sp |
+| Body / supporting | DM Sans | 15–16 / 13–14 sp |
+
+Aim for 16–20 dp screen margins, 20–24 dp between major sections and 14–16 dp card padding. Use 16 dp cards, 10 dp controls and 48 dp touch targets. Verify dense seven-column grids, larger system fonts and landscape controls on a small phone. The [release checklist](RELEASE.md) tracks remaining accessibility validation.
+
 
 | Palette | Paper | Surface | Ink | Highlight | Card radius |
 | --- | --- | --- | --- | --- | --- |
@@ -46,6 +73,12 @@ Peak Calendar is a local-first Android calendar. Its neobrutalist design uses th
 - Imports are local copies. Timed imports are converted to device-local date and time. Ongoing recurrences are expanded from one year back through two years ahead and stored as individual events. The importer bounds input and expanded ZIP data to 8 MB, counts up to 256 ZIP entries, and caps imported events at 10,000.
 - Keep draw methods free of avoidable allocations. Keep date-grid event counting scoped to the displayed range.
 
+### Storage boundaries
+
+- Event schema v5 assigns existing rows to Personal and migrates single reminders to rows keyed by event and minute offset. Keep stable IDs, dates, colors and per-offset delivery. New events copy their defaults once. Imported events receive no default alerts.
+- Journal schema v2 keeps the original entries table and indexes one private JPEG and thumbnail per date. Read image data off the UI thread. Validate archive paths, sizes, dates and collisions. Stage imports before one database transaction. Search history stays in private preferences.
+- Use the [Android photo picker](https://developer.android.com/training/data-storage/shared/photo-picker) on Android 13 and later and the system document picker as a fallback. Do not request broad gallery access.
+
 ## Build and verify
 
 Use Android Studio's configured JDK and Android SDK 36. The app supports Android API 26 and above. From the repo root on Windows, run:
@@ -59,5 +92,5 @@ The VS Code emulator task builds and tests the app, then runs `scripts/run-emula
 ## What belongs in Git
 
 - Commit Kotlin, Android resources used by the app, approved design assets, their licenses, the Gradle wrapper, shared editor tasks, and documentation.
-- Store local ChatGPT or Codex drafts under `ai-output/` and chat downloads under `chatgpt-exports/`. Use `design-previews/` for generated screenshots and comparison boards, and `calendar-exports/` for personal ICS or ZIP exports. Git ignores these directories.
+- Store local ChatGPT or Codex drafts under `ai-output/` and chat downloads under `chatgpt-exports/`. Use `docs/previews/` for generated screenshots and comparison boards, and `calendar-exports/` for personal ICS or ZIP exports. Git ignores these directories.
 - Keep build output, IDE state, `local.properties`, signing keys, credentials, and debug logs local. Commit reviewed synthetic calendar fixtures when a regression test needs them.
