@@ -18,7 +18,11 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 internal data class Memory(val day: LocalDate, val key: String, val caption: String)
-internal data class RestorePreview(val photos: List<Memory>, val existing: Map<LocalDate, Memory>) {
+internal fun LocalDate.canAddJournalPhoto(today: LocalDate = LocalDate.now()) = !isAfter(today)
+
+internal data class RestorePreview(
+    val photos: List<Memory>, val existing: Map<LocalDate, Memory>, val futureCount: Int = 0
+) {
     val conflicts = photos.map { it.day }.filter { it in existing }
 }
 
@@ -139,7 +143,10 @@ internal class PhotoLibrary(context: Context) {
                 }
                 require(staged.size == captions.length())
             }
-            return RestorePreview(staged, list(db).associateBy { it.day })
+            val today = LocalDate.now()
+            val (eligible, future) = staged.partition { it.day.canAddJournalPhoto(today) }
+            future.forEach(::discard)
+            return RestorePreview(eligible, list(db).associateBy { it.day }, future.size)
         } catch (failure: Exception) {
             staged.forEach(::discard)
             throw failure
@@ -152,7 +159,9 @@ internal class PhotoLibrary(context: Context) {
             db.beginTransaction()
             try {
                 val current = list(db).associateBy { it.day }
+                val today = LocalDate.now()
                 for (photo in selected) {
+                    check(photo.day.canAddJournalPhoto(today))
                     check(current[photo.day] == preview.existing[photo.day] && file(photo.key).exists())
                     put(db, photo)
                 }

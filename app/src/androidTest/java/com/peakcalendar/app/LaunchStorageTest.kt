@@ -65,7 +65,7 @@ class LaunchStorageTest {
         val library = PhotoLibrary(object : ContextWrapper(context) {
             override fun getFilesDir() = folder
         })
-        val day = LocalDate.of(2028, 2, 29)
+        val day = LocalDate.of(2024, 2, 29)
         try {
             SQLiteDatabase.create(null).use { db ->
                 db.execSQL("CREATE TABLE memories(day TEXT PRIMARY KEY,photo TEXT UNIQUE,caption TEXT)")
@@ -90,6 +90,19 @@ class LaunchStorageTest {
                 val stale = preview()
                 library.put(db, saved.copy(caption = "Newer edit"))
                 assertTrue(runCatching { library.restore(db, stale, true) }.isFailure)
+                val future = LocalDate.now().plusDays(2)
+                val futureZip = ByteArrayOutputStream()
+                ZipOutputStream(futureZip).use {
+                    it.putNextEntry(ZipEntry("peak.json"))
+                    it.write("""{"version":1,"captions":{"$future":"skip"}}""".toByteArray())
+                    it.closeEntry()
+                    it.putNextEntry(ZipEntry("photos/$future.jpg"))
+                    it.write(image.toByteArray())
+                }
+                val skipped = library.preview(db, futureZip.toByteArray().inputStream())
+                assertEquals(1, skipped.futureCount)
+                assertTrue(skipped.photos.isEmpty())
+                assertEquals(0, library.restore(db, skipped, true))
                 val fake = ByteArrayOutputStream()
                 ZipOutputStream(fake).use {
                     it.putNextEntry(ZipEntry("peak.json"))

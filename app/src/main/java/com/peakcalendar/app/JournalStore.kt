@@ -74,13 +74,18 @@ internal class JournalStore private constructor(private val application: Applica
 
     fun changePhoto(day: LocalDate, uri: android.net.Uri?, caption: String?, done: (Boolean) -> Unit) =
         run<Unit>({ done(it != null) }) { db ->
+            if (uri != null) require(day.canAddJournalPhoto())
             val old = photos.list(db, YearMonth.from(day)).find { it.day == day }
             when {
                 uri != null -> {
                     val photo = requireNotNull(application.contentResolver.openInputStream(uri)).use {
                         photos.stage(day, it, caption ?: old?.caption.orEmpty())
                     }
-                    try { photos.put(db, photo) } catch (e: Exception) {
+                    try {
+                        // The device date can change while a large image is being decoded.
+                        require(day.canAddJournalPhoto())
+                        photos.put(db, photo)
+                    } catch (e: Exception) {
                         photos.discard(photo)
                         throw e
                     }
