@@ -32,7 +32,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private lateinit var ctx: Context
     private lateinit var style: CalendarStyle
     private lateinit var nameField: EditText
-    private lateinit var starField: Switch
+    private lateinit var starField: CheckBox
     private lateinit var prepField: EditText
     private lateinit var notesField: EditText
     private lateinit var allDay: Switch
@@ -192,14 +192,35 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
                 }
             }
         }
-        starField = Switch(ctx).apply {
+        val star = ImageView(ctx).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setColorFilter(style.ink)
+        }
+        starField = CheckBox(ctx).apply {
+            id = R.id.star_event
             setText(R.string.star_event)
             setTextColor(style.ink)
             typeface = resources.getFont(R.font.dm_sans_medium)
             minimumHeight = dp(48)
             isChecked = data.getBoolean("starred")
+            buttonDrawable = null
+            setPadding(dp(4), 0, dp(42), 0)
+            fun syncStar() {
+                star.setImageResource(if (isChecked) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off)
+            }
+            syncStar()
+            setOnCheckedChangeListener { _, _ ->
+                calendarHaptic()
+                syncStar()
+                star.popIn()
+            }
         }
-        fields.addView(starField)
+        fields.addView(FrameLayout(ctx).apply {
+            addView(starField, -1, -2)
+            addView(star, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER_VERTICAL or Gravity.END).apply {
+                marginEnd = dp(8)
+            })
+        })
         fields.addView(caption(R.string.prep_note))
         prepField = input(data.getString("prep"), true).apply { setHint(R.string.prep_hint) }
         fields.addView(prepField)
@@ -219,9 +240,34 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         }
         advanced.addView(saveTemplate)
         advanced.visibility = if (data.getBoolean("expanded", notesField.text.isNotEmpty())) View.VISIBLE else View.GONE
-        fields.below(ctx.peakButton(style, getString(R.string.extra_fields) + "  ▾") {
-            advanced.visibility = if (advanced.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        })
+        val arrow = ImageView(ctx).apply {
+            setImageResource(R.drawable.section_down)
+            setColorFilter(style.ink)
+        }
+        val toggle = row().apply {
+            minimumHeight = dp(48)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            background = ctx.ripple(style, style.paper, style.controlRadius, style.edge)
+            isFocusable = true
+            flex(ctx.label(getString(R.string.extra_fields), 15, style.ink, true))
+            addView(arrow, dp(22), dp(22))
+        }
+        fun showExtras(open: Boolean) {
+            advanced.showPanel(open)
+            arrow.turnTo(if (open) 180f else 0f)
+            toggle.contentDescription = getString(R.string.extra_fields) + ", " +
+                getString(if (open) R.string.section_expanded else R.string.section_collapsed)
+        }
+        showExtras(advanced.visibility == View.VISIBLE)
+        toggle.onCalendarClick {
+            fields.moveSections()
+            showExtras(advanced.visibility != View.VISIBLE)
+            if (advanced.visibility == View.VISIBLE) advanced.post {
+                if (advanced.isShown) advanced.requestRectangleOnScreen(
+                    android.graphics.Rect(0, 0, advanced.width, advanced.height), !ctx.motionAllowed())
+            }
+        }
+        fields.below(toggle)
         fields.addView(advanced)
         shell.addView(ScrollView(ctx).apply { addView(fields) }, LinearLayout.LayoutParams(-1, -2, 1f))
         allDay.setOnCheckedChangeListener { control, _ -> control.calendarHaptic(); refresh() }
@@ -426,11 +472,14 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         if (title.isEmpty()) {
             showError(R.string.title_required)
             nameField.requestFocus()
+            nameField.indicateError()
             return
         }
         val timed = !allDay.isChecked
         val endTime = end.takeIf { timed }
         if (endDate < date || (endTime != null && endDate.atTime(endTime) <= date.atTime(start))) {
+            val target = if (endDate < date) dates[1].parent as View else times[1]
+            target.indicateError()
             showError(R.string.time_order_full)
             return
         }
@@ -474,7 +523,10 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         }
     }
 
-    private fun showError(message: Int) = (activity as MainActivity).showError(message)
+    private fun showError(message: Int) {
+        if (message == R.string.reminder_past || message == R.string.reminder_disabled) reminderButton.indicateError()
+        (activity as MainActivity).showError(message)
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

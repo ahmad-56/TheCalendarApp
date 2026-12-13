@@ -226,10 +226,11 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
         val disclosure = ImageView(host)
         fun updateHelp() {
             val down = if (disclosure.layoutDirection == View.LAYOUT_DIRECTION_RTL) -90f else 90f
-            disclosure.rotation = if (helpExpanded) -down else down
-            instructions.visibility = if (helpExpanded) View.VISIBLE else View.GONE
+            disclosure.turnTo(if (helpExpanded) -down else down)
+            instructions.showPanel(helpExpanded)
         }
         row(R.string.export_help, null, disclosure) {
+            (instructions.parent as LinearLayout).moveSections()
             helpExpanded = !helpExpanded
             updateHelp()
         }

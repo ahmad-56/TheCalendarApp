@@ -134,6 +134,7 @@ internal class JournalScreen(
             addView(notesArrow, dp(22), dp(22))
             grow(label(getString(R.string.nav_notes), 19, style.ink, true), 4)
             onCalendarClick {
+                page.moveSections()
                 notesOpen = !notesOpen
                 syncNotes()
                 if (notesOpen) revealNotes()
@@ -153,9 +154,9 @@ internal class JournalScreen(
     private fun syncNotes() {
         notesToggle.contentDescription = host.getString(R.string.nav_notes) + ", " +
             host.getString(if (notesOpen) R.string.section_expanded else R.string.section_collapsed)
-        notesArrow.rotation = if (notesOpen) 0f else if (host.resources.configuration.layoutDirection ==
-            View.LAYOUT_DIRECTION_RTL) 90f else -90f
-        entries.visibility = if (notesOpen) View.VISIBLE else View.GONE
+        notesArrow.turnTo(if (notesOpen) 0f else if (host.resources.configuration.layoutDirection ==
+            View.LAYOUT_DIRECTION_RTL) 90f else -90f)
+        entries.showPanel(notesOpen)
     }
 
     private fun revealNotes() {
@@ -234,7 +235,11 @@ internal class JournalScreen(
         fun bind(value: LocalDate?, item: Memory?, token: Int, today: LocalDate) {
             date = value
             visibility = if (value == null) INVISIBLE else VISIBLE
-            if (key != item?.key) thumbnail.setImageDrawable(null)
+            if (key != item?.key) {
+                thumbnail.animate().cancel()
+                thumbnail.alpha = 1f
+                thumbnail.setImageDrawable(null)
+            }
             key = item?.key
             if (value == null) return
             isSelected = value == day
@@ -253,7 +258,12 @@ internal class JournalScreen(
             contentDescription = listOfNotNull(host.calendarDate(value, year = true),
                 item?.caption?.ifBlank { host.getString(R.string.photo_frame) }).joinToString(", ")
             if (item != null && thumbnail.drawable == null) {
-                store.image(item, true, { token == photoRequest }) { thumbnail.setImageBitmap(it) }
+                store.image(item, true, { token == photoRequest }) { bitmap ->
+                    if (bitmap != null && key == item.key) {
+                        thumbnail.setImageBitmap(bitmap)
+                        thumbnail.fadeIn()
+                    }
+                }
             }
         }
     }

@@ -64,6 +64,7 @@ internal class SettingsMenu(
             })
             addView(arrow, host.dp(22), host.dp(22))
             onCalendarClick {
+                layout.moveSections()
                 expanded = if (expanded == title) 0 else title
                 changed(expanded)
                 sections.forEach { it.update() }
@@ -86,16 +87,30 @@ internal class SettingsMenu(
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         }
 
+        private val panel = host.panel(style, style.surface, 14, 2)
+        private val face = panel.getDrawable(1) as GradientDrawable
+        private var tint: android.animation.ValueAnimator? = null
+
         fun update() {
             val open = title == expanded
-            body.visibility = if (open) View.VISIBLE else View.GONE
+            if (header.background === panel && header.isSelected == open) return
+            body.showPanel(open)
             header.isSelected = open
-            header.background = host.panel(style, if (open) activeFill else style.surface, 14, 2)
+            header.background = panel
+            tint?.cancel()
+            val color = if (open) activeFill else style.surface
+            if (header.isLaidOut && host.motionAllowed()) {
+                tint = android.animation.ValueAnimator.ofArgb(face.color?.defaultColor ?: style.surface, color).apply {
+                    duration = 160
+                    addUpdateListener { face.setColor(it.animatedValue as Int) }
+                    start()
+                }
+            } else face.setColor(color)
             val state = host.getString(if (open) R.string.section_expanded else R.string.section_collapsed)
             header.contentDescription = listOf(label.text, summary, state).joinToString(", ")
             label.setTextColor(if (open) activeInk else style.ink)
             arrow.setColorFilter(if (open) activeInk else style.ink)
-            arrow.rotation = if (!open) 0f else if (header.layoutDirection == View.LAYOUT_DIRECTION_RTL) -90f else 90f
+            arrow.turnTo(if (!open) 0f else if (header.layoutDirection == View.LAYOUT_DIRECTION_RTL) -90f else 90f)
         }
 
         // Use the final positions, including the space freed by the previous section.

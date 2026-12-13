@@ -61,4 +61,8 @@
     <item type="id" name="test_event" />
     <item type="id" name="permission_notifications" />
     <item type="id" name="permission_exact" />
+    <item type="id" name="validation_motion" />
+    <item type="id" name="star_event" />
+    <item type="id" name="search_action" />
+    <item type="id" name="reset_filters" />
 </resources>
