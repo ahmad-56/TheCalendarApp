@@ -108,7 +108,10 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         render()
         if (savedInstanceState == null && intent.action == DailyAgenda.OPEN) agendaToOpen = page.date
         pickingPhoto = savedInstanceState?.getString("pickingPhoto")?.let(LocalDate::parse)
-        savedInstanceState?.getString("journalDay")?.let { openJournal(LocalDate.parse(it)) }
+        savedInstanceState?.getString("journalDay")?.let {
+            journalScreen.restoreNotes(savedInstanceState.getBoolean("notesOpen"))
+            openJournal(LocalDate.parse(it))
+        }
         if (savedInstanceState?.getBoolean("searching") == true) {
             searchScreen.restore(savedInstanceState)
             switchTab(2)
@@ -226,7 +229,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
 
     internal fun journalChanged(day: LocalDate, message: Int) {
         if (journalDay != day) return
-        journalScreen.reload()
+        journalScreen.noteChanged()
         screen.showNotice(getString(message), success = true)
     }
 
@@ -321,6 +324,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     internal fun pickPhoto(day: LocalDate) {
+        if (!day.canAddJournalPhoto()) return showError(R.string.photo_future)
         pickingPhoto = day
         val documents = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
         try {
@@ -335,6 +339,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     internal fun updatePhoto(day: LocalDate, uri: android.net.Uri?, caption: String?) {
+        if (uri != null && !day.canAddJournalPhoto()) return showError(R.string.photo_future)
         journalStore.changePhoto(day, uri, caption) { success ->
             if (!isDestroyed && !isFinishing) {
                 if (!success) showError(R.string.photo_fail)
@@ -348,7 +353,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
                         else -> R.string.photo_removed
                     }
                     val viewer = (fragmentManager.findFragmentByTag("photo") as? MemoryViewer)?.dialog
-                    val container = if (message == R.string.caption_saved) viewer?.findViewById<android.widget.FrameLayout>(android.R.id.content) else null
+                    val container = if (message != R.string.photo_removed) viewer?.findViewById<android.widget.FrameLayout>(android.R.id.content) else null
                     screen.showNotice(getString(message), true, container = container)
                 }
             }
@@ -399,12 +404,14 @@ class MainActivity : Activity(), EventDatePicker.Listener {
                     }
                 }
                 content.addView(label(getString(R.string.archive_question, preview.photos.size, preview.conflicts.size), 16, style.ink, true))
+                if (preview.futureCount > 0) content.below(label(
+                    getString(R.string.archive_future, preview.futureCount), 15, style.muted))
                 if (preview.conflicts.isNotEmpty()) {
                     content.below(label(preview.conflicts.take(25).joinToString(", ") +
                         if (preview.conflicts.size > 25) " …" else "", 14, style.ink))
                     content.below(peakButton(style, getString(R.string.archive_replace)) { accept(true) })
                 }
-                content.below(peakButton(style, getString(if (preview.conflicts.isEmpty()) R.string.archive_import else R.string.archive_keep), true) { accept(false) })
+                if (preview.photos.isNotEmpty()) content.below(peakButton(style, getString(if (preview.conflicts.isEmpty()) R.string.archive_import else R.string.archive_keep), true) { accept(false) })
                 popup.setOnDismissListener { if (!handled) journalStore.restore(preview, null) {} }
                 popup.show()
             }
@@ -457,6 +464,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         page = page.refreshToday(today, date)
         today = date
         render()
+        journalDay?.let { journalScreen.show(it, style) }
     }
 
     override fun onStart() {
@@ -500,6 +508,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         outState.putString("pickingPhoto", pickingPhoto?.toString())
         if (searching) searchScreen.save(outState)
         outState.putString("journalDay", journalDay?.toString())
+        if (journalDay != null) outState.putBoolean("notesOpen", journalScreen.notesOpen)
     }
 
     private companion object {

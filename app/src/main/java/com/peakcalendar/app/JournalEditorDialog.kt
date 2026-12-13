@@ -65,11 +65,31 @@ class JournalEditorDialog : DialogFragment(), EventTimePicker.Listener {
             append(ctx.label(ctx.calendarDate(day, year = true), 14, style.muted, true))
             append(titleField)
             append(notesField)
-            append(controlRow(timeButton, clearTime))
-            append(controlRow(mapButton, clearMap))
+            val details = ctx.line().apply {
+                val layout = resources.configuration
+                val compact = layout.fontScale > 1.15f || layout.screenWidthDp < 365
+                if (compact) orientation = LinearLayout.VERTICAL
+                val clock = controlRow(timeButton, clearTime, R.drawable.note_clock)
+                val location = controlRow(mapButton, clearMap, R.drawable.note_pin)
+                if (compact) {
+                    addView(clock, -1, -2)
+                    addView(location, -1, -2)
+                } else {
+                    grow(clock)
+                    grow(location, 6)
+                }
+            }
+            append(View(ctx).apply { setBackgroundColor(style.rule); minimumHeight = ctx.dp(1) })
+            addView(details)
+            addView(View(ctx).apply { setBackgroundColor(style.rule) }, -1, ctx.dp(1))
             append(placeField)
             if (arguments.getBoolean("editing")) {
-                append(ctx.journalAction(style, R.string.journal_delete) { confirmDelete() })
+                addView(ctx.trashAction(style) { if (!writing) confirmDelete() }.apply {
+                    contentDescription = getString(R.string.journal_delete)
+                }, LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48)).apply {
+                    gravity = Gravity.END
+                    topMargin = ctx.dp(8)
+                })
             }
             append(error)
             requestFocus()
@@ -92,12 +112,13 @@ class JournalEditorDialog : DialogFragment(), EventTimePicker.Listener {
         filters = arrayOf(InputFilter.LengthFilter(limit))
         setHint(hint)
         setText(value.orEmpty())
-        textSize = 16f
-        typeface = resources.getFont(R.font.dm_sans)
+        val title = hint == R.string.journal_title_hint
+        textSize = if (title) 21f else 16f
+        typeface = resources.getFont(if (title) R.font.dm_sans_display else R.font.dm_sans)
         setTextColor(style.ink)
         setHintTextColor(style.muted)
-        background = ctx.shape(style.paper, style.controlRadius, style.edge)
-        setPadding(ctx.dp(11), ctx.dp(10), ctx.dp(11), ctx.dp(10))
+        background = null
+        setPadding(0, ctx.dp(4), 0, ctx.dp(4))
         minHeight = ctx.dp(48)
         if (multiline) {
             gravity = Gravity.TOP or Gravity.START
@@ -110,10 +131,26 @@ class JournalEditorDialog : DialogFragment(), EventTimePicker.Listener {
         addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(10) })
     }
 
-    private fun controlRow(primary: Button, clear: Button) = LinearLayout(ctx).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(primary, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(clear, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dp(8) })
+    private fun controlRow(primary: Button, clear: Button, icon: Int) = ctx.line().apply {
+        primary.apply {
+            background = ctx.ripple(style, android.graphics.Color.TRANSPARENT, 8)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            textSize = 14f
+            minWidth = 0
+            setPadding(0, 0, 0, 0)
+            compoundDrawablePadding = ctx.dp(6)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.ink)
+        }
+        grow(primary)
+        clear.apply {
+            text = "×"
+            textSize = 20f
+            minWidth = 0
+            setPadding(0, 0, 0, 0)
+            background = ctx.ripple(style, android.graphics.Color.TRANSPARENT, 8)
+        }
+        addView(clear, ctx.dp(48), ctx.dp(48))
     }
 
     private fun chooseTime() {
@@ -141,10 +178,12 @@ class JournalEditorDialog : DialogFragment(), EventTimePicker.Listener {
     }
 
     private fun updateDetails() {
-        timeButton.text = time?.let { getString(R.string.journal_time_value, ctx.timeLabel(it)) }
+        timeButton.text = time?.let(ctx::timeLabel)
             ?: getString(R.string.journal_add_time)
-        mapButton.text = pin?.let { getString(R.string.journal_map_value, ctx.pinLabel(it)) }
+        mapButton.text = pin?.let { getString(R.string.journal_location) }
             ?: getString(R.string.journal_choose_map)
+        timeButton.contentDescription = time?.let { getString(R.string.journal_time_value, ctx.timeLabel(it)) } ?: timeButton.text
+        mapButton.contentDescription = pin?.let { getString(R.string.journal_map_value, ctx.pinLabel(it)) } ?: mapButton.text
         clearTime.visibility = if (time == null) View.GONE else View.VISIBLE
         clearMap.visibility = if (pin == null) View.GONE else View.VISIBLE
         placeField.visibility = clearMap.visibility

@@ -32,7 +32,15 @@
     <string name="about_group">About Peak Calendar</string>
     <string name="back_peak">Back</string>
     <string name="photo_add">Add photo</string>
-    <string name="photo_replace">Replace</string>
+    <string name="photo_replace">Replace photo</string>
+    <string name="photo_future">Photos can only be added for today or earlier.</string>
+    <string name="archive_future">Skipping photos dated after today (%1$d).</string>
+    <string name="photo_edit">Edit photo</string>
+    <string name="photo_frame">Photo journal</string>
+    <string name="photo_expand">View uncropped photo</string>
+    <string name="photo_position">%1$d of %2$d</string>
+    <string name="photo_strip">Browse photos</string>
+    <string name="caption_more">Read full caption</string>
     <string name="photo_remove">Remove photo</string>
     <string name="photo_confirm">Remove this photo and caption from Peak? The original in your gallery stays intact.</string>
     <string name="photo_label">Photo for %1$s</string>

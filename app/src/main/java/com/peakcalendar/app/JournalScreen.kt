@@ -1,7 +1,6 @@
 package com.peakcalendar.app
 
 import android.content.Context
-import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -30,19 +29,25 @@ internal class JournalScreen(
     private lateinit var weeks: LinearLayout
     private lateinit var weekdays: LinearLayout
     private lateinit var details: LinearLayout
-    private lateinit var noteDate: LinearLayout
-    private var notesOpen = false
+    private lateinit var notesToggle: LinearLayout
+    private lateinit var notesArrow: ImageView
+    var notesOpen = false
+        private set
+
+    fun restoreNotes(expanded: Boolean) {
+        notesOpen = expanded
+        if (::entries.isInitialized) syncNotes()
+    }
+
     private val numbers = java.text.NumberFormat.getIntegerInstance(host.resources.configuration.locales[0])
     private var preferredDay = 1
     private var paging = false
     @Volatile private var photoRequest = 0
     private val tiles = mutableListOf<PhotoTile>()
     private val months = android.util.LruCache<java.time.YearMonth, Map<LocalDate, Memory>>(5)
-    private var pendingTap: LocalDate? = null
 
     fun pause() {
         photoRequest++
-        pendingTap = null
         request++
     }
 
@@ -63,8 +68,6 @@ internal class JournalScreen(
             scroll.removeAllViews()
             scroll.addView(page, MATCH_PARENT, WRAP_CONTENT)
         }
-        noteDate.removeAllViews()
-        noteDate.addView(dateCard())
         bindMonth()
         if (changed || attaching) scroll.scrollTo(0, 0)
         reload()
@@ -82,6 +85,7 @@ internal class JournalScreen(
         page = column()
         page.setPadding(dp(16), dp(4), dp(16), dp(24))
         heading = label("", 24, style.ink, true).apply {
+            id = R.id.journal_date
             minimumHeight = dp(48)
             gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
@@ -117,41 +121,60 @@ internal class JournalScreen(
         page.addView(weeks, MATCH_PARENT, dp(312))
         details = column().apply { minimumHeight = dp(48) }
         page.below(details, 18)
-        val notes = column().apply {
-            noteDate = column()
-            append(noteDate, 12)
-            append(journalAction(style, R.string.journal_new, primary = true) { edit(null) }.apply {
-                id = R.id.journal_new
-            }, 14)
-            entries = column().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-            append(entries, 12)
-            visibility = if (notesOpen) View.VISIBLE else View.GONE
+        notesArrow = ImageView(host).apply {
+            setImageResource(R.drawable.section_down)
+            setColorFilter(style.ink)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        lateinit var toggle: Button
-        fun syncNotes() {
-            toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
-                if (notesOpen) R.drawable.section_down else R.drawable.month_next, 0)
-            toggle.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.ink)
-            toggle.contentDescription = getString(R.string.nav_notes) + ", " +
-                getString(if (notesOpen) R.string.section_expanded else R.string.section_collapsed)
-            toggle.isSelected = notesOpen
-            notes.visibility = if (notesOpen) View.VISIBLE else View.GONE
+        notesToggle = line().apply {
+            id = R.id.journal_toggle
+            minimumHeight = dp(48)
+            isFocusable = true
+            background = ripple(style, android.graphics.Color.TRANSPARENT, 10)
+            addView(notesArrow, dp(22), dp(22))
+            grow(label(getString(R.string.nav_notes), 19, style.ink, true), 4)
+            onCalendarClick {
+                notesOpen = !notesOpen
+                syncNotes()
+                if (notesOpen) revealNotes()
+            }
         }
-        toggle = peakButton(style, getString(R.string.nav_notes)) {
-            notesOpen = !notesOpen
-            syncNotes()
-            if (notesOpen) notes.post { scroll.smoothScrollTo(0, toggle.top - dp(8)) }
-        }.apply { background = ripple(style, style.tileOne, style.controlRadius, style.edge) }
+        page.below(line().apply {
+            grow(notesToggle)
+            addView(journalIcon(style, R.drawable.note_plus, R.string.journal_new, style.tileOne) {
+                edit(null)
+            }.apply { id = R.id.journal_new }, dp(48), dp(48))
+        }, 16)
+        entries = column().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        page.below(entries, 4)
         syncNotes()
-        page.below(toggle, 18)
-        page.addView(notes)
+    }
+
+    private fun syncNotes() {
+        notesToggle.contentDescription = host.getString(R.string.nav_notes) + ", " +
+            host.getString(if (notesOpen) R.string.section_expanded else R.string.section_collapsed)
+        notesArrow.rotation = if (notesOpen) 0f else if (host.resources.configuration.layoutDirection ==
+            View.LAYOUT_DIRECTION_RTL) 90f else -90f
+        entries.visibility = if (notesOpen) View.VISIBLE else View.GONE
+    }
+
+    private fun revealNotes() {
+        entries.post {
+            if (entries.isShown) scroll.smoothScrollTo(0, entries.top - host.dp(64))
+        }
+    }
+
+    fun noteChanged() {
+        notesOpen = true
+        syncNotes()
+        reload(reveal = true)
     }
 
     private fun bindMonth(): Unit = with(host) {
         val token = ++photoRequest
-        pendingTap = null
         val month = java.time.YearMonth.from(day)
         val locale = resources.configuration.locales[0]
+        heading.contentDescription = getString(R.string.journal_date_action, calendarDate(day, year = true))
         heading.text = day.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", locale))
         val first = getSharedPreferences("appearance", 0).getString("firstDay", null)
             ?.let(java.time.DayOfWeek::valueOf) ?: java.time.temporal.WeekFields.of(locale).firstDayOfWeek
@@ -167,38 +190,27 @@ internal class JournalScreen(
         }
         val count = month.lengthOfMonth()
         weeks.getChildAt(5).visibility = if (offset + count > 35) View.VISIBLE else View.GONE
+        val today = LocalDate.now()
         val cached = months.get(month)
         tiles.forEachIndexed { i, tile ->
             val n = i + 1 - offset
             val date = if (n in 1..count) month.atDay(n) else null
-            tile.bind(date, date?.let { cached?.get(it) }, token)
+            tile.bind(date, date?.let { cached?.get(it) }, token, today)
         }
         showDetail(cached?.get(day), token, loading = cached == null)
         if (cached != null) return@with
         store.month(month) { items ->
             if (token != photoRequest || isDestroyed) return@month
             if (items == null) {
-                pendingTap = null
                 details.removeAllViews()
                 details.addView(peakButton(style, getString(R.string.journal_retry)) { bindMonth() })
                 showError(R.string.journal_load_failed)
                 return@month
             }
             months.put(month, items)
-            items.forEach { (date, photo) -> tiles[offset + date.dayOfMonth - 1].bind(date, photo, token) }
+            items.forEach { (date, photo) -> tiles[offset + date.dayOfMonth - 1].bind(date, photo, token, today) }
             showDetail(items[day], token, loading = false)
-            pendingTap?.let { choose(it) }
         }
-    }
-
-    private fun choose(date: LocalDate) {
-        val photos = months.get(java.time.YearMonth.from(date))
-        if (photos == null) {
-            pendingTap = date
-            return
-        }
-        if (date != day) host.openJournal(date)
-        if (date in photos) host.viewMemory(date) else host.pickPhoto(date)
     }
 
     private inner class PhotoTile : android.widget.FrameLayout(host) {
@@ -214,10 +226,10 @@ internal class JournalScreen(
             addView(thumbnail, MATCH_PARENT, MATCH_PARENT)
             addView(number, LayoutParams(-2, -2, Gravity.CENTER))
             number.setPadding(host.dp(4), host.dp(1), host.dp(4), host.dp(1))
-            onCalendarClick { date?.let { choose(it) } }
+            onCalendarClick { date?.takeIf { it != day }?.let(host::openJournal) }
         }
 
-        fun bind(value: LocalDate?, item: Memory?, token: Int) {
+        fun bind(value: LocalDate?, item: Memory?, token: Int, today: LocalDate) {
             date = value
             visibility = if (value == null) INVISIBLE else VISIBLE
             if (key != item?.key) thumbnail.setImageDrawable(null)
@@ -226,12 +238,18 @@ internal class JournalScreen(
             isSelected = value == day
             foreground = if (isSelected) host.shape(0, 10, style.highlight) else null
             number.text = numbers.format(value.dayOfMonth)
-            number.setTextColor(if (item == null) style.ink else android.graphics.Color.WHITE)
+            val future = !value.canAddJournalPhoto(today)
+            number.setTextColor(when {
+                item != null -> android.graphics.Color.WHITE
+                future -> style.muted
+                else -> style.ink
+            })
+            background.alpha = if (future && item == null && !isSelected) 155 else 255
             number.background = if (item == null) null else host.shape(0xB0000000.toInt(), 6)
             (number.layoutParams as LayoutParams).gravity = if (item == null) Gravity.CENTER else Gravity.TOP or Gravity.START
             number.requestLayout()
-            contentDescription = host.calendarDate(value, year = true) + ", " +
-                (item?.caption?.ifBlank { host.getString(R.string.photo_open) } ?: host.getString(R.string.photo_add))
+            contentDescription = listOfNotNull(host.calendarDate(value, year = true),
+                item?.caption?.ifBlank { host.getString(R.string.photo_frame) }).joinToString(", ")
             if (item != null && thumbnail.drawable == null) {
                 store.image(item, true, { token == photoRequest }) { thumbnail.setImageBitmap(it) }
             }
@@ -247,31 +265,36 @@ internal class JournalScreen(
             })
         } else if (selected == null) {
             val date = day
-            details.addView(peakButton(style, getString(R.string.photo_add) + " · " + calendarDate(date, false), true) {
-                pickPhoto(date)
-            })
+            if (date.canAddJournalPhoto()) {
+                details.addView(peakButton(style, getString(R.string.photo_add) + " · " + calendarDate(date, false), true) {
+                    pickPhoto(date)
+                }.apply { id = R.id.photo_add_action })
+            } else {
+                details.addView(label(calendarDate(date, year = true), 17, style.ink, true))
+                details.below(label(getString(R.string.photo_future), 14, style.muted), 3)
+            }
         } else {
-            val card = android.widget.FrameLayout(host).apply {
-                background = shape(style.surface, 16, style.edge)
+            val frame = android.widget.FrameLayout(host).apply {
+                id = R.id.photo_preview
+                background = shape(style.surface, 16)
                 clipToOutline = true
                 isFocusable = true
+                contentDescription = listOf(getString(R.string.photo_label, calendarDate(selected.day)),
+                    selected.caption).filter { it.isNotBlank() }.joinToString(", ")
                 onCalendarClick { viewMemory(selected.day) }
                 addView(ImageView(host).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     store.image(selected, true, { token == photoRequest }) { setImageBitmap(it) }
                     store.image(selected, false, { token == photoRequest }) { if (it != null) setImageBitmap(it) }
-                }, -1, dp(175))
-                addView(label(calendarDate(day), 16, android.graphics.Color.WHITE, true).apply {
-                    setBackgroundColor(0x99000000.toInt())
-                    setPadding(dp(14), dp(8), dp(14), dp(8))
-                }, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                }, MATCH_PARENT, MATCH_PARENT)
+                addView(memoryOverlay(selected, compact = true),
+                    android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
             }
-            details.addView(card)
-            if (selected.caption.isNotBlank()) details.below(label(selected.caption, 15, style.ink))
+            details.addView(frame, MATCH_PARENT, dp((160 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt()))
         }
     }
 
-    fun reload() {
+    private fun reload(reveal: Boolean = false) {
         val id = ++request
         entries.removeAllViews()
         entries.addView(status(R.string.journal_loading))
@@ -284,44 +307,22 @@ internal class JournalScreen(
                     entries.append(host.journalAction(style, R.string.journal_retry) { reload() }, 8)
                 }
                 result.isEmpty() -> entries.addView(status(R.string.journal_empty))
-                else -> result.forEachIndexed { index, entry -> entries.append(entryCard(entry), if (index == 0) 0 else 8) }
+                else -> result.forEach { entry ->
+                    entries.addView(View(host).apply { setBackgroundColor(style.rule) }, MATCH_PARENT, host.dp(1))
+                    entries.addView(entryCard(entry))
+                }
             }
+            if (reveal) revealNotes()
         }
     }
 
-    private fun dateCard() = LinearLayout(host).apply {
-        id = R.id.journal_date
-        gravity = Gravity.CENTER_VERTICAL
-        background = host.panel(style, style.cover, style.radius, 4)
-        foreground = host.ripple(style, android.graphics.Color.TRANSPARENT, style.radius)
-        setPadding(host.dp(14), host.dp(12), host.dp(17), host.dp(16))
-        val date = host.calendarDate(day, year = true)
-        contentDescription = host.getString(R.string.journal_date_action, date)
-        isFocusable = true
-        if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        onCalendarClick { chooseDay() }
-        addView(column().apply {
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            addView(host.label(host.getString(R.string.journal), 14, style.ink, true))
-            append(host.label(date, 24, style.ink, true).apply {
-                typeface = resources.getFont(R.font.dm_sans_display)
-                letterSpacing = -.025f
-            }, 5)
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(ImageView(host).apply {
-            setImageResource(R.drawable.journal_calendar)
-            setColorFilter(style.ink)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            background = host.shape(style.surface, style.controlRadius, style.edge)
-            setPadding(host.dp(9), host.dp(9), host.dp(9), host.dp(9))
-        }, LinearLayout.LayoutParams(host.dp(44), host.dp(44)).apply { marginStart = host.dp(8) })
-    }
-
-    private fun entryCard(entry: JournalEntry) = card().apply {
+    private fun entryCard(entry: JournalEntry) = column().apply {
+        minimumHeight = host.dp(48)
+        setPadding(0, host.dp(10), 0, host.dp(10))
         isFocusable = true
         foreground = host.ripple(style, android.graphics.Color.TRANSPARENT, style.radius)
         onCalendarClick { edit(entry) }
-        if (entry.title.isNotEmpty()) addView(host.label(entry.title, 18, style.ink, true))
+        if (entry.title.isNotEmpty()) addView(host.label(entry.title, 16, style.ink, true))
         if (entry.notes.isNotBlank()) append(host.label(entry.notes, 15, style.ink).apply {
             maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
@@ -332,23 +333,19 @@ internal class JournalScreen(
         if (details.isNotEmpty()) append(host.label(details, 13, style.muted, true), if (childCount == 0) 0 else 8)
     }
 
-    private fun status(label: Int) = card().apply {
+    private fun status(label: Int) = column().apply {
+        setPadding(0, host.dp(10), 0, host.dp(10))
         addView(host.label(host.getString(label), 16, style.muted))
     }
 
     private fun column() = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-
-    private fun card() = column().apply {
-        background = host.panel(style, style.surface, style.radius)
-        setPadding(host.dp(14), host.dp(13), host.dp(17), host.dp(16))
-    }
 
     private fun LinearLayout.append(view: View, gap: Int) {
         addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = host.dp(gap) })
     }
 }
 
-internal fun Context.journalAction(style: CalendarStyle, label: Int, primary: Boolean = false, action: () -> Unit) =
+internal fun Context.journalAction(style: CalendarStyle, label: Int, action: () -> Unit) =
     Button(this).apply {
         setText(label)
         isAllCaps = false
@@ -357,8 +354,8 @@ internal fun Context.journalAction(style: CalendarStyle, label: Int, primary: Bo
         stateListAnimator = null
         minHeight = dp(48)
         setPadding(dp(10), dp(6), dp(10), dp(6))
-        setTextColor(if (primary) style.onHighlight else style.ink)
-        background = ripple(style, if (primary) style.highlight else style.paper, style.controlRadius, style.edge)
+        setTextColor(style.ink)
+        background = ripple(style, style.paper, style.controlRadius, style.edge)
         useAgendaPress()
         onCalendarClick { action() }
     }

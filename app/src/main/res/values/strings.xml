@@ -150,9 +150,9 @@
     <string name="journal">Journal</string>
     <string name="journal_choose_date">Choose journal date</string>
     <string name="journal_date_action">%1$s. Choose journal date.</string>
-    <string name="journal_new">New entry</string>
-    <string name="journal_edit">Edit entry</string>
-    <string name="journal_empty">No journal entries for this day.</string>
+    <string name="journal_new">New note</string>
+    <string name="journal_edit">Edit note</string>
+    <string name="journal_empty">No notes yet. Tap + to write one.</string>
     <string name="journal_loading">Loading journal…</string>
     <string name="journal_load_failed">Couldn’t load entries for this day.</string>
     <string name="journal_retry">Try again</string>
@@ -163,7 +163,7 @@
     <string name="journal_add_time">Add time</string>
     <string name="journal_time_value">Time · %1$s</string>
     <string name="journal_location">Location</string>
-    <string name="journal_choose_map">Choose location on map</string>
+    <string name="journal_choose_map">Add location</string>
     <string name="journal_coordinates">%1$.4f, %2$.4f</string>
     <string name="journal_map_value">Pin · %1$s</string>
     <string name="journal_clear">Clear</string>

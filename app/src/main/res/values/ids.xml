@@ -43,4 +43,17 @@
     <item type="id" name="photo_grid_previous" />
     <item type="id" name="search_input" />
     <item type="id" name="search_results" />
+    <item type="id" name="journal_toggle" />
+    <item type="id" name="photo_add_action" />
+    <item type="id" name="photo_preview" />
+    <item type="id" name="memory_frame" />
+    <item type="id" name="memory_image" />
+    <item type="id" name="memory_date" />
+    <item type="id" name="memory_caption" />
+    <item type="id" name="memory_expand" />
+    <item type="id" name="memory_edit" />
+    <item type="id" name="memory_strip" />
+    <item type="id" name="memory_position" />
+    <item type="id" name="memory_previous" />
+    <item type="id" name="memory_next" />
 </resources>
