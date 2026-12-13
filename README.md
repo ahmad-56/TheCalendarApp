@@ -13,6 +13,15 @@ This is a development build for Android 8.0 and newer. Phones are the first rele
 5. Tap a photo preview to open the viewer. Swipe the image or drag the thumbnail strip. Use the pencil for captions and replacements, or expand to see the uncropped photo. Swipe right from the Journal grid to return to Calendar.
 6. Tap the magnifier on Calendar or Journal to find events, photos and notes. Try a title, location, preparation note, caption or date such as `2028-02-29`. Calendar and starred filters apply to events.
 
+### Try the 0.2.4 update
+
+See [Permissions](docs/screenshots/0.2.4/permissions.png), [photo consent](docs/screenshots/0.2.4/photo-consent.png), [Developer mode](docs/screenshots/0.2.4/developer.png) and [the 20-minute countdown](docs/screenshots/0.2.4/now-bar.png) on a test phone in Sorbet.
+
+- Open **Settings → Developer mode → Add event in 20 minutes** to test the pinned countdown. Each tap saves a real **Now bar test** event in Personal or another visible calendar. Delete it normally when finished. **Send test notification** is separate.
+- Use **Settings → Permissions** to review access and control notifications. Peak asks before opening the photo picker or loading the online map. Choose one photo or file at a time with Android.
+- Use **Settings → Appearance → Reduce motion** to limit animations. This also pauses automatic banner changes. Button vibration has its own setting.
+- In Search, the × clears the query. **Reset filters** keeps the text and clears the active filters.
+
 ### Try the photo banner
 
 In a debug build, turn on **Settings → Developer mode → Month banner slideshow**. Month view shows Journal photos from the month and year on screen, starting with the latest. Tap the banner to advance or let it change every six seconds. For manual browsing only, turn off **Settings → Appearance → Animate calendar banners**. A single photo stays in place. Months without photos keep their seasonal illustration.
@@ -21,7 +30,7 @@ The slideshow is off by default. It crops only the display and uses the private 
 
 ## Screenshots
 
-Captured on an API 37 phone emulator in Citrus with sample events, photos and notes. The calendar, [slideshow switch](docs/screenshots/0.2.3/developer.png) and [Tomorrow agenda](docs/screenshots/0.2.3/tomorrow.png) are from 0.2.3. Journal is from 0.2.2. Search and Settings are from 0.2.1.
+The earlier examples below were captured on an API 37 phone emulator in Citrus with sample events, photos and notes. The calendar, [slideshow switch](docs/screenshots/0.2.3/developer.png) and [Tomorrow agenda](docs/screenshots/0.2.3/tomorrow.png) are from 0.2.3. Journal is from 0.2.2. Search and Settings are from 0.2.1.
 
 | Calendar | Journal | Search | Settings |
 | --- | --- | --- | --- |
@@ -73,6 +82,7 @@ Run device tests on a disposable emulator with notification permission and widge
 
 ## Project guides
 
+- [Interaction checklist and remaining phases](check/README.md)
 - [Feature status and roadmap](docs/ROADMAP.md)
 - [Visual system, screen structure and development rules](docs/DESIGN.md)
 - [Play release checklist and signing](docs/RELEASE.md)

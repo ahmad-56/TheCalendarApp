@@ -1,8 +1,16 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.3** (version code **5**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.4** (version code **6**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 13 December 2026
+
+### 0.2.4 · Motion, permissions and countdown testing
+
+- App source at `d4eee05`. The debug APK at `build/evaluation/0.2.4/Peak-Calendar-0.2.4.apk` uses the same signing certificate as 0.2.3. SHA-256 is `fc1682a79d683cee45d6ec4832af68d5c9d7ca7c16ffebb4fda62e849f81f7d1`.
+- Passed 29 JVM unit tests and 38 Android instrumentation tests on an isolated 720 × 1600 API 37 emulator. Lint reported 0 errors and 41 warnings.
+- Tested cancellation and recreation of photo consent, independent search clearing and filter reset, star state after rotation, rapid label changes with reduced motion, and the 20-minute shortcut. The live shortcut test opens Settings from Journal, taps the button, checks the Now bar and reads the new event from SQLite. A fixed-time test crosses New Year’s midnight.
+- Visually confirmed the [Permissions panel](screenshots/0.2.4/permissions.png), a notification request and the error notice after denial. Tapping [Add event in 20 minutes](screenshots/0.2.4/developer.png) updated the [Now bar](screenshots/0.2.4/now-bar.png) and Today badge.
+- Before release, repeat the [interaction checks](../check/README.md) on physical phones. Include Android 8 photo selection, Android 12 exact alarms, Android 13+ notification denial and re-enabling, online map cancellation, large text and TalkBack.
 
 ### 0.2.3 · Journal banner and agenda shortcuts
 

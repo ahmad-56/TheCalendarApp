@@ -26,7 +26,7 @@ A checked box means the feature is present in the Android evaluation build. Laun
 ### Launch refinements
 
 - [x] 14. Separate navigation, screen headings, event details and secondary actions.
-- [ ] 15. Finish motion, sheet and control consistency checks in all palettes.
+- [ ] 15. Finish [motion, sheet and control consistency checks](../check/README.md) in all palettes.
 - [x] 16. Preserve locations and colors on import, preview duplicates and test ICS round trips.
 - [ ] 17. Validate reminder delivery, reboot, timezone changes and power saving on physical phones.
 - [ ] 18. Benchmark startup and scrolling with large calendars and photo libraries.
