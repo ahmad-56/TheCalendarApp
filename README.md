@@ -9,16 +9,19 @@ This is a development build for Android 8.0 and newer. Phones are the first rele
 1. Install the evaluation APK on a test phone or emulator using `adb install -r app/build/outputs/apk/debug/app-debug.apk`. An update requires the same signing certificate as the installed app. Keep a backup before changing installation or signing keys.
 2. Tap **Upcoming events** for Today and Tomorrow. Swipe across the agenda or use its tabs. Use **+** to add an event. A pinned countdown appears during the 20 minutes before the next timed event.
 3. Open **Settings → My calendars** to create calendars, hide them, or change default reminders. Individual events can have multiple alerts. Enable notifications when prompted.
-4. Tap the book in the header or swipe left across Calendar to open **Journal** on the selected date. Swipe right or use Back to return. Choose a date to add a picture. Tap a photo for the swipe viewer. **Written notes** preserves the earlier journal, including optional times and map pins.
-5. Tap the magnifier on Calendar or Journal to find events, photos and notes. Try a title, location, preparation note, caption or date such as `2028-02-29`. Calendar and starred filters apply to events.
+4. Tap the book or swipe left to open **Journal**. Tap a date to select it. Use **Add photo** for today or an earlier date. The **+** beside **Written notes** works on any date, including future ones.
+5. Tap a photo preview to open the viewer. Swipe the image or drag the thumbnail strip. Use the pencil for captions and replacements, or expand to see the uncropped photo. Swipe right from the Journal grid to return to Calendar.
+6. Tap the magnifier on Calendar or Journal to find events, photos and notes. Try a title, location, preparation note, caption or date such as `2028-02-29`. Calendar and starred filters apply to events.
 
 ## Screenshots
 
-Captured on the API 37 phone emulator in Citrus with sample photos and captions.
+Captured on an API 37 phone emulator in Citrus with sample photos, captions and notes. The Journal screens are from 0.2.2. Calendar, Search and Settings are from 0.2.1.
 
 | Calendar | Journal | Search | Settings |
 | --- | --- | --- | --- |
-| ![Month with illustrated cover](docs/screenshots/0.2.1/calendar.png) | ![Photo journal](docs/screenshots/0.2.1/journal.png) | ![Search and filters](docs/screenshots/0.2.1/search.png) | ![Settings sections](docs/screenshots/0.2.1/settings.png) |
+| ![Month with illustrated cover](docs/screenshots/0.2.1/calendar.png) | ![December photo grid with a note](docs/screenshots/0.2.2/journal.png) | ![Search and filters](docs/screenshots/0.2.1/search.png) | ![Settings sections](docs/screenshots/0.2.1/settings.png) |
+
+See the [4:5 photo viewer](docs/screenshots/0.2.2/viewer.png) and [note editor](docs/screenshots/0.2.2/notes.png).
 
 ## More in this build
 
@@ -26,7 +29,7 @@ Captured on the API 37 phone emulator in Citrus with sample photos and captions.
 - Calendar and event colors, starred events, preparation notes, locations, templates, deletion with Undo, and an optional evening agenda.
 - Date and agenda home screen widgets. Android settings control notification and widget visibility.
 - Calendar file import with duplicate preview. Peak reads ICS and ZIP files containing ICS. Export writes visible events to an ICS file.
-- Local photo replacement, removal and captions. Open **Settings → Journal** to export a ZIP or restore photos and choose how to handle matching dates.
+- Local photo replacement, removal and captions. Open **Settings → Journal** to export a ZIP or restore photos and choose how to handle matching dates. Restore skips future dates and reports how many were skipped.
 
 ## Data and backup limits
 

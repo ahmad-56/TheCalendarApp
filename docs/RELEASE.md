@@ -1,8 +1,24 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.1** (version code **3**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.2** (version code **4**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 13 December 2026
+
+### 0.2.2 · Journal
+
+- The debug APK at `build/evaluation/0.2.2/Peak-Calendar-0.2.2.apk` uses the same signing certificate as 0.2.1. SHA-256 is `1a0573a1cea236e0a4b5d1ad158e79500badd142d81d6d6be43389c5a154c953`.
+- Built from the app sources at `eda1f74`. All 29 unit tests and 30 Android instrumentation tests passed, including future photo rejection, writing a future note, activity recreation, thumbnail selection, frame proportions and archive filtering. Android lint reported 0 errors and 41 warnings.
+- Tested with a 720 × 1600 API 37 phone emulator in English, Citrus and 1.0 font scale. In the restore preview, nine photos were eligible and one future photo was skipped. Checked the Calendar swipe, date selection, saving a note, thumbnail scrolling, full photo expansion and the pencil menu. [Journal screenshots](screenshots/0.2.2/)
+- Repeat on physical phones and older Android versions before launch.
+
+#### Journal regression checks
+
+1. Tap tomorrow, add a written note and rotate the phone. Confirm the selected day and expanded notes survive. The photo picker should be unavailable until the phone reaches that date.
+2. Select an earlier date with a photo. Open its preview and move between portrait and landscape images by swiping and by dragging the thumbnail strip. Check that the first and last thumbnails center, the frame stays 4:5 and the date and caption follow the image.
+3. Expand a photo to see its full edges. Read a long caption, edit it from the pencil and replace the image. Confirm the caption stays with its date and deleting a photo requires confirmation.
+4. Restore a ZIP containing past, duplicate and future dates. Confirm the preview reports skipped photos, preserves existing data on cancellation and applies the chosen conflict policy only to eligible dates.
+
+### 0.2.1 · Navigation
 
 Version 0.2.1 is a local debug APK built from the working tree based on `3673e36`. It uses the same signing certificate as the 0.2.0 evaluation APK. The previous release bundle remains a separate build.
 

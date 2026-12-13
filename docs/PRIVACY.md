@@ -1,6 +1,6 @@
 # Peak Calendar privacy policy · draft for review
 
-**Scope** — Android build 0.2.1. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
+**Scope** — Android build 0.2.2. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
 
 ## What stays on the phone
 

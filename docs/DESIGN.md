@@ -20,7 +20,9 @@ Calendar opens first. Keep a single header with shortcuts for Journal and Search
 | Agenda | Shows every event whose date range includes the selected date, with all-day entries first. A date with events is underlined and announces the count. Clock faces show start times, and a sun marks all-day entries. |
 | Event editor | Supports timed and all-day events, start and end dates, five event colors, notes, and confirmation before deletion. Start-only imports retain their empty end time until the user sets one. |
 | Settings and import | Expandable groups cover Appearance, Calendar, My calendars, Notifications, Journal, Import and export, Privacy and About. Open one section at a time. Use an accent heading, a rotated chevron and a separate inset panel with dividers for related controls. Keep photo backup and restore in Settings → Journal. Only debug builds show Developer mode. Import previews new, duplicate, and skipped entries before saving. |
-| Journal | Month and year, previous/next controls, seven day columns, rounded photo tiles with date scrims, selected photo, optional caption and Written notes. Keep the date grid in place as months change and load images into their matching tiles. Tap a blank date to choose a photo. Tap an occupied date for the full-screen viewer. Swipe or use the arrows. Replace, edit caption and remove are separate actions. Preview ZIP conflicts before accepting a restore. |
+| Journal | A tap selects a date in the seven-column grid. Keep dates visible while images load. The month heading offers a shortcut to distant dates. Show Add photo only for today or earlier. Keep future days available for written notes. |
+| Photo viewer | Tap the preview. Fit a 4:5 frame to the screen and center-crop the display only. Place the weekday, date and caption over a shaded edge. Tap to see the uncropped image or read a longer caption. Swipe the photo or drag the thumbnail strip. The pencil menu groups Replace photo and Edit caption. Confirm removal separately. |
+| Written notes | The + beside Written notes opens a note for the selected day. Show the date as read-only text. Separate entries with light rules and keep optional time and location controls together. |
 | Search | Input and clear action, calendar/date/starred filters, recent queries stored locally, then Events and Journal grouped by date. Tap to open the event editor, note or viewer. Calendar and starred filters narrow results to events. With no query or filters, show recent searches or a short prompt. Show both sources together once the latest query completes. |
 
 ### Interaction standards
@@ -76,7 +78,7 @@ Aim for 16–20 dp screen margins, 20–24 dp between major sections and 14–16
 ### Storage boundaries
 
 - Event schema v5 assigns existing rows to Personal and migrates single reminders to rows keyed by event and minute offset. Keep stable IDs, dates, colors and per-offset delivery. New events copy their defaults once. Imported events receive no default alerts.
-- Journal schema v2 keeps the original entries table and indexes one private JPEG and thumbnail per date. Read image data off the UI thread. Validate archive paths, sizes, dates and collisions. Stage imports before one database transaction. Search history stays in private preferences.
+- Journal schema v2 keeps the original entries table and indexes one private JPEG and thumbnail per date. Read image data off the UI thread. Validate archive paths, sizes, dates and collisions. Stage imports before one database transaction. Report skipped future dates in the restore preview. Check the local date again before writing photos. Search history stays in private preferences.
 - Use the [Android photo picker](https://developer.android.com/training/data-storage/shared/photo-picker) on Android 13 and later and the system document picker as a fallback. Do not request broad gallery access.
 
 ## Build and verify
