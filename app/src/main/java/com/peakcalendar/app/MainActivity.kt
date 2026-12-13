@@ -300,6 +300,14 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         store.write(event.id, event, template = template)
     }
 
+    internal fun saveTestEvent(event: CalendarEvent) {
+        if (!BuildConfig.DEBUG) return
+        closeJournal()
+        navigate(CalendarPage(event.date))
+        findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
+        saveEvent(event)
+    }
+
     internal fun deleteEvent(id: String) = store.write(id, null)
 
     internal fun viewImportedDate(date: LocalDate) {
@@ -324,6 +332,11 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     internal fun pickPhoto(day: LocalDate) {
+        if (!day.canAddJournalPhoto()) return showError(R.string.photo_future)
+        AccessDialog.ask(fragmentManager, style, day)
+    }
+
+    internal fun openPhotoPicker(day: LocalDate) {
         if (!day.canAddJournalPhoto()) return showError(R.string.photo_future)
         pickingPhoto = day
         val documents = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")

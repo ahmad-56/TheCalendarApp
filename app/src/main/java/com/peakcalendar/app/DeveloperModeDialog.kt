@@ -30,10 +30,6 @@ class DeveloperModeDialog : DialogFragment() {
                     setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(14))
                 })
             }
-            addView(ctx.label(getString(R.string.preview_body), 15, style.ink).apply {
-                background = ctx.shape(style.tileOne, style.controlRadius)
-                setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
-            })
         }
         fun button(label: Int, primary: Boolean, click: () -> Unit) = Button(ctx).apply {
             setText(label)
@@ -45,6 +41,24 @@ class DeveloperModeDialog : DialogFragment() {
             onCalendarClick { click() }
             body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(8) })
         }
+        if (BuildConfig.DEBUG) {
+            body.below(ctx.label(getString(R.string.test_event_hint), 14, style.muted), 12)
+            button(R.string.test_event_action, false) {
+                val calendars = EventStore.get(ctx.application).calendars
+                val calendar = calendars.firstOrNull { it.visible && it.id == PERSONAL }
+                    ?: calendars.firstOrNull { it.visible }
+                if (calendar == null) ctx.showError(R.string.test_event_hidden)
+                else {
+                    val event = testEvent(getString(R.string.test_event), calendar, java.time.ZonedDateTime.now())
+                    (parentFragment as? CalendarSettingsDialog)?.dismiss()
+                    ctx.saveTestEvent(event)
+                }
+            }.id = R.id.test_event
+        }
+        body.below(ctx.label(getString(R.string.preview_body), 15, style.ink).apply {
+            background = ctx.shape(style.tileOne, style.controlRadius)
+            setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
+        }, 12)
         button(R.string.send_test_notification, true) {
             if (!askNotificationPermission(PREVIEW_PERMISSION)) sendPreview()
         }.id = R.id.test_notification
@@ -77,5 +91,13 @@ class DeveloperModeDialog : DialogFragment() {
         }
     }
 
-    companion object { private const val PREVIEW_PERMISSION = 42 }
+    companion object {
+        private const val PREVIEW_PERMISSION = 42
+
+        internal fun testEvent(title: String, calendar: PeakCalendar, now: java.time.ZonedDateTime): CalendarEvent {
+            val start = now.plusMinutes(20)
+            return CalendarEvent(java.util.UUID.randomUUID().toString(), title, start.toLocalDate(),
+                start.toLocalTime(), null, calendar.color, "", calendarId = calendar.id)
+        }
+    }
 }

@@ -108,4 +108,21 @@
     <string name="settings_hijri_help">Umm al-Qura · Display only. Adjust by up to two days.</string>
     <string name="calendar_hidden">Hidden</string>
     <string name="caption_saved">Caption saved</string>
+    <string name="test_event">Now bar test</string>
+    <string name="test_event_action">Add event in 20 minutes</string>
+    <string name="test_event_hint">Creates one editable event in a visible calendar. No notification is sent.</string>
+    <string name="test_event_hidden">Show a calendar in My calendars before adding a test event.</string>
+    <string name="permission_group">Permissions</string>
+    <string name="permission_summary">Photos, files, maps and reminders</string>
+    <string name="permission_photos">Choose a photo?</string>
+    <string name="permission_photo_help">Peak saves a private copy of the photo you select for this day. It cannot browse the rest of your gallery.</string>
+    <string name="permission_choose">Choose photo</string>
+    <string name="permission_map">Open online map?</string>
+    <string name="permission_map_help">OpenStreetMap receives your IP address and the map area you view. Peak does not request your GPS location.</string>
+    <string name="permission_open">Open map</string>
+    <string name="permission_info">You choose each photo and file in Android’s picker. Peak asks before loading online maps. Your journal works offline without a map.</string>
+    <string name="permission_alerts_on">Notifications · Allowed</string>
+    <string name="permission_alerts_off">Notifications · Allow or manage</string>
+    <string name="permission_alarms_on">Exact alarms · Allowed</string>
+    <string name="permission_alarms_off">Exact alarms · Allow precise reminders</string>
 </resources>

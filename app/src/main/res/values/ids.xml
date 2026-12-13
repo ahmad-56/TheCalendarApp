@@ -58,4 +58,7 @@
     <item type="id" name="memory_position" />
     <item type="id" name="memory_previous" />
     <item type="id" name="memory_next" />
+    <item type="id" name="test_event" />
+    <item type="id" name="permission_notifications" />
+    <item type="id" name="permission_exact" />
 </resources>

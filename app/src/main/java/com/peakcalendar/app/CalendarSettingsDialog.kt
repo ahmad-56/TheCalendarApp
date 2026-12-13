@@ -19,6 +19,14 @@ private fun weekdayLabel(day: DayOfWeek?, locale: Locale, defaultLabel: (String)
 
 @Suppress("DEPRECATION")
 class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
+    private lateinit var access: PermissionControls
+    override fun onResume() {
+        super.onResume()
+        access.refresh()
+        evening.isChecked = DailyAgenda.enabled(activity) && DailyAgenda.allowed(activity)
+        timeRow.visibility = if (evening.isChecked) View.VISIBLE else View.GONE
+    }
+
     private lateinit var evening: android.widget.Switch
     private lateinit var timeLabel: TextView
     private lateinit var timeRow: View
@@ -32,6 +40,11 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grants)
+        if (requestCode == PermissionControls.REQUEST) {
+            access.refresh()
+            if (grants.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                (activity as MainActivity).showError(R.string.preview_blocked)
+        }
         if (requestCode == 71) {
             setEvening(DailyAgenda.allowed(activity))
             if (!evening.isChecked) (activity as MainActivity).showError(R.string.enable_agenda_notifications)
@@ -222,6 +235,8 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
         content.addView(instructions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = host.dp(5) })
         updateHelp()
         content.addView(host.settingLink(style, getString(R.string.import_export_calendar)) { host.backupEvents() })
+        group(R.string.permission_group, getString(R.string.permission_summary))
+        access = PermissionControls(this, host, style, content)
         group(R.string.privacy_group, getString(R.string.privacy_detail))
         content.addView(host.settingLink(style, getString(R.string.policy)) {
             calendarPopup(host, style, getString(R.string.policy), host.stack(12).apply {
@@ -238,10 +253,6 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
             host.refreshSearch()
         }
         content.addView(clear)
-        content.addView(host.settingLink(style, getString(R.string.device_privacy)) {
-            startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:" + host.packageName)))
-        })
         group(R.string.about_group, getString(R.string.about_detail))
         content.below(host.label(getString(R.string.app_version, BuildConfig.VERSION_NAME), 16, style.ink, true))
         content.addView(host.settingLink(style, getString(R.string.licenses_peak)) {

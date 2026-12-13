@@ -161,7 +161,12 @@ class JournalEditorDialog : DialogFragment(), EventTimePicker.Listener {
 
     private fun chooseMap() {
         if (writing || childFragmentManager.findFragmentByTag("journal-map") != null) return
-        JournalMapDialog.new(style, pin).show(childFragmentManager, "journal-map")
+        AccessDialog.ask(childFragmentManager, style)
+    }
+
+    internal fun openApprovedMap() {
+        if (!writing && !childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag("journal-map") == null)
+            JournalMapDialog.new(style, pin).show(childFragmentManager, "journal-map")
     }
 
     override fun pickedTime(first: Boolean, value: LocalTime) = setTime(value)
