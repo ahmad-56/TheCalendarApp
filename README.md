@@ -4,7 +4,7 @@ Peak is an Android calendar with a photo journal. Open it to see the current mon
 
 | Month | Week | Year | Journal |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/0.2.6/today.png" alt="December with today’s and tomorrow’s events" width="190"> | <img src="docs/screenshots/0.2.7/week.png" alt="Weekly agenda with overlapping events" width="190"> | <img src="docs/screenshots/0.2.7/year.png" alt="Year progress and the next starred event" width="190"> | <img src="docs/screenshots/0.2.5/journal.png" alt="Daily photos in the journal" width="190"> |
+| <img src="docs/screenshots/0.2.8/calendar.png" alt="December with the fox and gondola above the calendar and two-day agenda" width="190"> | <img src="docs/screenshots/0.2.7/week.png" alt="Weekly agenda with overlapping events" width="190"> | <img src="docs/screenshots/0.2.7/year.png" alt="Year progress and the next starred event" width="190"> | <img src="docs/screenshots/0.2.5/journal.png" alt="Daily photos in the journal" width="190"> |
 
 Need an hour this week? **Find time** looks for gaps across your visible calendars. Tap a free slot to start an event, add a reminder, or jot down what to bring. Star an event to see it in **Year** under **Key dates**.
 

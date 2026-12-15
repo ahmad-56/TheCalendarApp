@@ -60,6 +60,7 @@ Aim for 16–20 dp screen margins, 20–24 dp between major sections and 14–16
 
 - Use `CalendarStyle.kt` as the source of palette colors, outlines, shadows, radii, and reusable view styling. Midnight follows device dark mode until the user chooses a palette.
 - Use DM Sans for interface text and Rubik for the month and week cover lettering. The bundled font and motion-reference licenses live under `app/src/main/assets/licenses/`.
+- A fox appears in all twelve Month scenes. See the full year in [Sorbet](screenshots/0.2.8/banners-sorbet.png), [Citrus](screenshots/0.2.8/banners-citrus.png) and [Midnight](screenshots/0.2.8/banners-midnight.png). Midnight replaces the sun with a crescent moon.
 - Keep the cover lettering in the reserved start-side area and mirror the composition for right-to-left layouts. The seasonal scene stays on a static drawing layer while the motifs animate separately. Motion pauses out of view and follows Android's animator settings.
 - Keep controls and event information legible across palettes, font scales, and screen widths. Use accessible control names, selected states, and date or time descriptions. Give primary touch targets a 48 dp minimum where space permits.
 - Put user-facing text and plural forms in Android resources. Format day names, dates, numbers, and times for the device locale and 12- or 24-hour setting.

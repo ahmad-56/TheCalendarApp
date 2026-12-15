@@ -1,8 +1,15 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.7** (version code **9**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.8** (version code **10**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 15 December 2026
+
+### 0.2.8 · Monthly banners
+
+- Each month has a new animated illustration. See [December in portrait](screenshots/0.2.8/calendar.png) and [January in landscape](screenshots/0.2.8/landscape.png) after crossing into 2027.
+- Android rendered all twelve scenes in [Sorbet](screenshots/0.2.8/banners-sorbet.png), [Citrus](screenshots/0.2.8/banners-citrus.png) and [Midnight](screenshots/0.2.8/banners-midnight.png). Run `MonthCoverTest` with `-e saveBanners yes` to save the three sheets to the app’s external files directory.
+- All 37 JVM tests and 45 instrumentation tests passed on this build. The API 37 emulator checks included compact layouts, large text, motion and the Journal slideshow. Lint reported 0 errors and 44 warnings. Physical phone, Android 8 and TalkBack checks remain open.
+- App source at `ff493b9`. The debug APK at `build/evaluation/0.2.8/Peak-Calendar-0.2.8.apk` matches the emulator install and uses the 0.2.7 signing certificate. SHA-256 is `3460adc233f7d175617c2f9779d20c528462da879169e2b20ac5e50ddf58885d`.
 
 ### 0.2.7 · Week and Year
 
