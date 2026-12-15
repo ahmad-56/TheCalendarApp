@@ -1,0 +1,27 @@
+<resources>
+    <item type="id" name="find_time" />
+    <item type="id" name="planner_scroll" />
+    <item type="id" name="week_list" />
+    <item type="id" name="week_overlap" />
+    <item type="id" name="week_slot" />
+    <string name="find_time">Find time</string>
+    <string name="find_another">Find another time</string>
+    <string name="plan_duration">Duration</string>
+    <string name="plan_part">Time of day</string>
+    <string name="plan_minutes">%1$d min</string>
+    <string name="plan_hour">1 hour</string>
+    <string name="plan_hours">%1$d hr</string>
+    <string name="plan_hm">%1$d hr %2$d min</string>
+    <string name="plan_range">%1$s – %2$s</string>
+    <string name="plan_gap">%1$s · %2$s free</string>
+    <string name="plan_open">%1$s open</string>
+    <string name="plan_others">Check other days</string>
+    <string name="plan_none">No matching openings</string>
+    <string name="end_unknown">End time unknown</string>
+    <string name="overlap_duration">%1$s overlap</string>
+    <string name="slot_changed">That time is no longer available.</string>
+    <string name="save_overlap">Schedule conflict</string>
+    <string name="overlap_message">This time overlaps with %1$s.</string>
+    <string name="save_anyway">Save anyway</string>
+    <string name="visible_scope">%1$s · Visible calendars</string>
+</resources>

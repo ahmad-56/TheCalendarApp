@@ -1,0 +1,52 @@
+<resources>
+    <attr name="peak_outline" format="color" />
+    <attr name="peak_cloud" format="color" />
+    <attr name="peak_snow" format="color" />
+    <attr name="peak_meadow" format="color" />
+    <attr name="peak_pine" format="color" />
+    <attr name="peak_ridge" format="color" />
+    <attr name="peak_peak" format="color" />
+    <attr name="peak_trail" format="color" />
+    <attr name="peak_hill" format="color" />
+    <attr name="peak_summit" format="color" />
+    <attr name="peak_flagPeak" format="color" />
+    <attr name="peak_shade" format="color" />
+    <attr name="peak_sun" format="float" />
+    <attr name="peak_moon" format="float" />
+    <style name="PlannerDay">
+        <item name="peak_outline">#43384a</item>
+        <item name="peak_cloud">#fff8e8</item>
+        <item name="peak_snow">#fff8e8</item>
+        <item name="peak_meadow">#89bf9f</item>
+        <item name="peak_pine">#478074</item>
+        <item name="peak_ridge">#a8afd5</item>
+        <item name="peak_peak">#9698c1</item>
+        <item name="peak_trail">#ffdf9a</item>
+        <item name="peak_hill">#aad69d</item>
+        <item name="peak_summit">#d39aa1</item>
+        <item name="peak_flagPeak">#aa93cf</item>
+        <item name="peak_shade">#8278a7</item>
+        <item name="peak_sun">1.0</item>
+        <item name="peak_moon">0.0</item>
+    </style>
+    <style name="PlannerNight">
+        <item name="peak_outline">#211d32</item>
+        <item name="peak_cloud">#8e80ae</item>
+        <item name="peak_snow">#ffdf9d</item>
+        <item name="peak_meadow">#35837f</item>
+        <item name="peak_pine">#24535a</item>
+        <item name="peak_ridge">#68638d</item>
+        <item name="peak_peak">#9187b5</item>
+        <item name="peak_trail">#ceb883</item>
+        <item name="peak_hill">#477673</item>
+        <item name="peak_summit">#68638d</item>
+        <item name="peak_flagPeak">#9386b7</item>
+        <item name="peak_shade">#56527d</item>
+        <item name="peak_sun">0.0</item>
+        <item name="peak_moon">1.0</item>
+    </style>
+    <style name="PlannerCitrus" parent="PlannerDay">
+        <item name="peak_meadow">#96bf69</item>
+        <item name="peak_pine">#619063</item>
+    </style>
+</resources>

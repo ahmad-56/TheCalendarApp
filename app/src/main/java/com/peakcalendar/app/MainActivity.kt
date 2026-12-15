@@ -81,6 +81,8 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         override fun onReceive(context: Context, intent: Intent) {
             refreshToday()
             screen.updateUpcoming(store.events)
+            screen.refreshPlannerTime()
+            (fragmentManager.findFragmentByTag(PlannerSheet.TAG) as? PlannerSheet)?.refreshTime()
             (fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as? DayAgendaDialog)?.refreshDate()
         }
     }
@@ -295,6 +297,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     private fun goToday() {
         refreshToday()
         findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
+        if (page.mode == CalendarMode.WEEK && today == page.date) screen.openAgenda()
         navigate(CalendarPage(today, if (page.mode == CalendarMode.WEEK) CalendarMode.WEEK else CalendarMode.MONTH))
     }
 

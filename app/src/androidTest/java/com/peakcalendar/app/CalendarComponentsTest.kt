@@ -163,7 +163,9 @@ class CalendarComponentsTest {
                 style, listOf(trip), WeekFields.ISO) { }
             val weekButtons = week.descendants().filterIsInstance<Button>()
             assertEquals(7, weekButtons.size)
-            assertFalse(weekButtons.any { it.paint.isUnderlineText })
+            val start = WeekFields.ISO.startOfWeek(today)
+            assertEquals((0L..6L).map { trip.occursOn(start.plusDays(it)) },
+                weekButtons.map { it.paint.isUnderlineText })
         }
     }
 
@@ -320,21 +322,28 @@ class CalendarComponentsTest {
                 fun labels(root: View) = root.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }
                 screen.display(week, day, CalendarStyle.CITRUS, events, WeekFields.ISO)
                 val agenda = body.findViewById<View>(R.id.agenda)
-                val relevant = setOf(host.calendarDate(day), "A", "Breakfast", "Overnight", host.calendarDate(day.plusDays(1)), "Next week")
-                assertEquals(listOf(host.calendarDate(day), "A", "Breakfast", "Overnight",
-                    host.calendarDate(day.plusDays(1)), "Overnight"), labels(agenda).filter { it in relevant })
-                val rows = agenda.descendants().filterIsInstance<AgendaEventRow>()
-                assertEquals(3, rows.count { it.isSelected })
                 val tomorrow = day.plusDays(1)
+                val relevant = setOf(host.planDate(day), "A", "Breakfast", "Overnight", host.planDate(tomorrow), "Next week")
+                assertEquals(listOf(host.planDate(day), "A", "Breakfast", "Overnight",
+                    host.planDate(tomorrow), "Overnight"), labels(agenda).filter { it in relevant })
+                fun headings() = agenda.descendants().filterIsInstance<android.widget.TextView>()
+                    .filter { it.contentDescription?.toString() in (0L..6).map { offset ->
+                        host.calendarDate(WeekFields.ISO.startOfWeek(day).plusDays(offset), year = true)
+                    } }
+                val rows = headings()
+                assertEquals(7, rows.size)
+                fun selected() = rows.single { (it.parent as View).isSelected }
+                assertEquals(host.planDate(day), selected().text)
+                assertNull(body.findViewById<View>(R.id.upcoming_events_button))
                 body.descendants().filterIsInstance<MonthGrid>().single().descendants()
                     .filterIsInstance<Button>().single { it.text == "1" }.performClick()
-                screen.updateEvents(requireNotNull(destination), day, events)
+                screen.display(requireNotNull(destination), day, CalendarStyle.CITRUS, events, WeekFields.ISO)
                 assertEquals(tomorrow, destination?.date)
-                assertEquals(rows, agenda.descendants().filterIsInstance<AgendaEventRow>())
-                assertEquals(tomorrow, rows.single { it.isSelected }.day)
-                val background = rows.single { it.isSelected }.background as android.graphics.drawable.RippleDrawable
-                val fill = background.getDrawable(0) as android.graphics.drawable.GradientDrawable
-                assertEquals(CalendarStyle.CITRUS.cover, fill.color!!.defaultColor)
+                assertSame(agenda, body.findViewById(R.id.agenda))
+                assertEquals(rows, headings())
+                assertEquals(host.planDate(tomorrow), selected().text)
+                val background = (selected().parent as View).background as android.graphics.drawable.ColorDrawable
+                assertEquals(CalendarStyle.CITRUS.tileOne, background.color)
                 val progress = host.getString(R.string.year_progress, "2026")
                 assertFalse(progress in labels(body))
                 assertFalse(host.getString(R.string.upcoming_event).uppercase() in labels(body))
@@ -375,13 +384,15 @@ class CalendarComponentsTest {
                     body.layout(0, 0, body.measuredWidth, body.measuredHeight)
                     val grid = bounds(body.descendants().filterIsInstance<MonthGrid>().single())
                     val agenda = bounds(body.findViewById(R.id.agenda))
-                    val upcoming = body.findViewById<View>(R.id.upcoming_events_button)
-                    assertTrue(bounds(upcoming).bottom <= agenda.top)
+                    val weekly = mode == CalendarMode.WEEK
+                    val upcoming = body.findViewById<View>(if (weekly) R.id.find_time else R.id.upcoming_events_button)
                     if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                         assertTrue(agenda.left >= grid.right)
                         assertTrue(grid.width() <= host.dp(config.smallestScreenWidthDp))
-                        assertTrue(agenda.top > bounds(upcoming).bottom)
+                        if (weekly) assertTrue(bounds(upcoming).right <= agenda.left)
+                        else assertTrue(agenda.top > bounds(upcoming).bottom)
                     } else {
+                        assertTrue(bounds(upcoming).bottom <= agenda.top)
                         assertTrue(agenda.top >= grid.bottom)
                         assertTrue(bounds(upcoming).top >= grid.bottom)
                     }

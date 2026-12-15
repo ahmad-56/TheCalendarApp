@@ -466,7 +466,9 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
 
     private var submitted = false
 
-    private fun save() {
+    private fun save() = saveChecked(false)
+
+    private fun saveChecked(confirmed: Boolean) {
         if (submitted) return
         val title = nameField.text.toString().trim()
         if (title.isEmpty()) {
@@ -500,6 +502,17 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             if (askNotificationPermission(SAVE_PERMISSION)) return
             if (!EventReminders.enabled(ctx)) {
                 showError(R.string.reminder_disabled)
+                return
+            }
+        }
+        if (arguments.getBoolean("planned") && !confirmed) {
+            val conflict = store.events.firstOrNull(event::conflictsWith)
+            val elapsed = timed && date.atTime(start) < java.time.LocalDateTime.now()
+            if (conflict != null || elapsed) {
+                val warning = if (conflict != null) getString(R.string.overlap_message, conflict.title)
+                    else getString(R.string.slot_changed)
+                calendarPopup(ctx, style, getString(R.string.save_overlap), ctx.label(warning, 15, style.ink),
+                    R.string.save_anyway) { saveChecked(true) }.show()
                 return
             }
         }
@@ -574,8 +587,9 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         private const val CHOOSE_PERMISSION = 40
         private const val SAVE_PERMISSION = 41
 
-        internal fun new(date: LocalDate, event: CalendarEvent?, style: CalendarStyle, fromTemplate: Boolean = false) = EventEditorDialog().apply {
-            val end = if (event?.start == null) LocalTime.of(10, 0) else event.end
+        internal fun new(date: LocalDate, event: CalendarEvent?, style: CalendarStyle, fromTemplate: Boolean = false,
+                         opening: Opening? = null) = EventEditorDialog().apply {
+            val end = opening?.end?.toLocalTime() ?: if (event?.start == null) LocalTime.of(10, 0) else event.end
             arguments = Bundle().apply {
                 event?.importedColor?.let { putInt("importedColor", it) }
                 val leads = event?.reminders.orEmpty().sorted()
@@ -594,7 +608,8 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
                 putBoolean("starred", event?.starred == true)
                 putString("prep", event?.prepNote.orEmpty())
                 putString("notes", event?.notes.orEmpty())
-                putString("start", (event?.start ?: LocalTime.of(9, 0)).toString())
+                putBoolean("planned", opening != null)
+                putString("start", (opening?.start?.toLocalTime() ?: event?.start ?: LocalTime.of(9, 0)).toString())
                 putString("end", end?.toString())
                 putString("color", (event?.color ?: EventColor.VIOLET).name)
                 putBoolean("allDay", event != null && event.start == null)

@@ -15,7 +15,7 @@ internal class AgendaPanel(
     private val content = FrameLayout(context)
     private val rowHeight = context.dp((64 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt())
     private var dateShown: LocalDate? = null
-    private var groups = emptyMap<LocalDate, List<CalendarEvent>>()
+    private var events = emptyList<CalendarEvent>()
     private val title = context.label("", 20, colors.ink, true)
     private val emptyLabel = context.label("", 15, colors.ink)
     private val list = LinearLayout(context).apply { orientation = VERTICAL }
@@ -58,41 +58,20 @@ internal class AgendaPanel(
         title.requestFocus()
     }
 
-    fun show(date: LocalDate, next: Map<LocalDate, List<CalendarEvent>>, weekly: Boolean) {
-        val days = next.keys
-        if (date == dateShown && next == groups) return
-        if (weekly && next == groups) {
-            dateShown = date
-            for (index in 0 until list.childCount) {
-                val row = list.getChildAt(index) as? AgendaEventRow ?: continue
-                row.highlight(row.day == date)
-            }
-            return
-        }
-        val animateChange = !weekly && dateShown != null && context.motionAllowed()
+    fun show(date: LocalDate, next: List<CalendarEvent>) {
+        if (date == dateShown && next == events) return
+        val animateChange = dateShown != null && context.motionAllowed()
         dateShown = date
-        groups = next
-        title.setText(if (!weekly) R.string.events else R.string.weekly_agenda)
-        dayLabel.swapText(if (!weekly) context.calendarDate(date) else
-            context.calendarDate(days.first(), weekday = false) + " – " + context.calendarDate(days.last(), weekday = false))
-        emptyLabel.setText(if (!weekly) R.string.no_events else R.string.no_week_events)
+        events = next
+        title.setText(R.string.events)
+        dayLabel.swapText(context.calendarDate(date))
+        emptyLabel.setText(R.string.no_events)
         list.removeAllViews()
-        for ((day, entries) in groups) {
-            if (entries.isEmpty()) continue
-            if (weekly) {
-                val heading = context.label(context.calendarDate(day), 15, colors.ink, true).apply {
-                    if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-                    setPadding(0, context.dp(if (list.childCount == 0) 2 else 12), 0, context.dp(5))
-                }
-                list.addView(heading)
+        events.forEachIndexed { index, event ->
+            val row = AgendaEventRow(context, colors, event, date).apply {
+                onCalendarClick { edit(event) }
             }
-            entries.forEachIndexed { index, event ->
-                val row = AgendaEventRow(context, colors, event, day).apply {
-                    highlight(weekly && day == date)
-                    onCalendarClick { edit(event) }
-                }
-                list.addView(row, LayoutParams(-1, -2).apply { if (index > 0) topMargin = context.dp(4) })
-            }
+            list.addView(row, LayoutParams(-1, -2).apply { if (index > 0) topMargin = context.dp(4) })
         }
         empty.visibility = if (list.childCount == 0) VISIBLE else GONE
         list.visibility = if (list.childCount == 0) GONE else VISIBLE
@@ -104,13 +83,11 @@ internal class AgendaEventRow(
     context: Context, private val colors: CalendarStyle, event: CalendarEvent, val day: LocalDate,
     showNotes: Boolean = false
 ) : LinearLayout(context) {
-    private val fill: Int
-
     init {
         val tint = android.graphics.Color.valueOf(event.displayColor)
         val paper = android.graphics.Color.valueOf(colors.surface)
         val strength = if (colors.dark) .24f else .14f
-        fill = if (event.starred) colors.cover else android.graphics.Color.rgb(
+        val fill = if (event.starred) colors.cover else android.graphics.Color.rgb(
             paper.red() + (tint.red() - paper.red()) * strength,
             paper.green() + (tint.green() - paper.green()) * strength,
             paper.blue() + (tint.blue() - paper.blue()) * strength
@@ -145,13 +122,6 @@ internal class AgendaEventRow(
         val details = resources.getString(R.string.event_details, event.title, time, resources.getString(colorLabel))
         contentDescription = listOf(details, if (event.starred) resources.getString(R.string.star_event) else "",
             event.location, event.prepNote, if (showNotes) event.notes else "").filter { it.isNotBlank() }.joinToString(", ")
-        highlight(false)
-    }
-
-    fun highlight(selected: Boolean) {
-        if (background != null && isSelected == selected) return
-        isSelected = selected
-        background = context.ripple(colors, if (selected) colors.cover else fill,
-            colors.controlRadius, if (selected) colors.edge else null)
+        background = context.ripple(colors, fill, colors.controlRadius)
     }
 }

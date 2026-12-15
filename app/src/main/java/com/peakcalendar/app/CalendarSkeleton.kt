@@ -9,8 +9,7 @@ import android.view.View
 
 internal fun android.content.res.Configuration.coverHeight(mode: CalendarMode, split: Boolean) = when {
     split -> (screenHeightDp / 4).coerceIn(76, 112)
-    mode == CalendarMode.MONTH -> (screenHeightDp / 8).coerceIn(86, 116)
-    else -> 148
+    else -> (screenHeightDp / 8).coerceIn(86, 116)
 }
 
 /** Draw all placeholder shapes in one view while the first local event query runs. */
@@ -66,7 +65,7 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
         }
         if (mode == CalendarMode.YEAR) {
             block(0f, gridTop, w, gridTop + 48f, palette.surface)
-            shortcuts(0f, gridTop + 60f, w)
+            block(0f, gridTop + 60f, w, gridTop + 114f, palette.rule)
             for (row in 0..1) for (col in 0..1) {
                 val x = col * (w + 8f) / 2
                 val y = gridTop + 124f + row * 116f
@@ -92,7 +91,7 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
                 block(available - 104f, y, available, y + 42f, palette.rule)
                 shortcuts(x, y + 56f, available, 110f)
             } else {
-                shortcuts(x, y, available)
+                block(x, y, available, y + 54f, palette.rule)
                 block(x, y + 62f, available, y + 158f, palette.surface, palette.radius.toFloat())
                 block(x + 14f, y + 76f, x + (available - x) * .38f, y + 88f, palette.rule)
                 block(x + 14f, y + 104f, available - 14f, y + 140f, palette.rule)

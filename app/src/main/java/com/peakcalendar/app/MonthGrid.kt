@@ -85,14 +85,14 @@ internal class MonthGrid(
         for ((date, button) in buttons) {
             val selected = date == page.date
             val fill = when {
-                selected && page.mode == CalendarMode.WEEK -> colors.cover
+                selected && page.mode == CalendarMode.WEEK -> colors.highlight
                 selected && date == today -> colors.highlight
                 selected && page.dayPicked -> colors.tileOne
                 date == today && page.mode != CalendarMode.WEEK -> colors.cover
                 else -> colors.paper
             }
             val ink = when {
-                selected && page.mode == CalendarMode.WEEK -> colors.ink
+                selected && page.mode == CalendarMode.WEEK -> colors.onHighlight
                 selected && date == today -> colors.onHighlight
                 date.month != page.month.month -> colors.muted
                 else -> colors.ink
@@ -106,7 +106,7 @@ internal class MonthGrid(
                 if (button.contentDescription != description) button.contentDescription = description
             }
             button.isSelected = selected
-            button.bind(fill, ink, selected || date == today, underline = page.mode == CalendarMode.MONTH && count > 0)
+            button.bind(fill, ink, selected || date == today, underline = count > 0)
         }
     }
 
