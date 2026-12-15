@@ -1,8 +1,15 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.6** (version code **8**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.7** (version code **9**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 15 December 2026
+
+### 0.2.7 · Week and Year
+
+- [Week](screenshots/0.2.7/week.png) shows seven daily agendas. [Find time](screenshots/0.2.7/find-time.png) starts an editable draft. [Overlap details](screenshots/0.2.7/overlap.png) show the shared interval.
+- [Year](screenshots/0.2.7/year.png) shows progress and the next starred event. [Key dates](screenshots/0.2.7/key-dates.png) lists the year’s stars in order. The screenshots use sample events in Sorbet.
+- App source at `4fb0140`. The debug APK at `build/evaluation/0.2.7/Peak-Calendar-0.2.7.apk` matches the emulator install and the signing certificate from 0.2.6. SHA-256 is `e15735623b9e2b684aa98dec23295eedc4c56f4649bf539e9c06539ec452bb08`.
+- Passed 37 JVM tests. All 43 instrumentation tests passed on an isolated API 37 phone before the final landscape spacing adjustment. The final APK passed 5 focused checks in landscape and 7 in portrait, including draft times, date selection, Back, and both home agenda cases. Lint reported 0 errors and 44 warnings. Test physical devices, Android 8 and TalkBack before release.
 
 ### 0.2.6 · Today icon
 

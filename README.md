@@ -13,7 +13,17 @@ This is a development build for Android 8.0 and newer. Phones are the first rele
 5. Tap a photo preview to open the viewer. Swipe the image or drag the thumbnail strip. Use the pencil for captions and replacements, or expand to see the uncropped photo. Swipe right from the Journal grid to return to Calendar.
 6. Tap the magnifier on Calendar or Journal to find events, photos and notes. Try a title, location, preparation note, caption or date such as `2028-02-29`. Calendar and starred filters apply to events.
 
-### Try the 0.2.5 update
+### Week and Year in 0.2.7
+
+| [Week](docs/screenshots/0.2.7/week.png) | [Find time](docs/screenshots/0.2.7/find-time.png) | [Year](docs/screenshots/0.2.7/year.png) | [Key dates](docs/screenshots/0.2.7/key-dates.png) |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/0.2.7/week.png" alt="Seven-day agenda" width="185"> | <img src="docs/screenshots/0.2.7/find-time.png" alt="Available times" width="185"> | <img src="docs/screenshots/0.2.7/year.png" alt="Year progress and next star" width="185"> | <img src="docs/screenshots/0.2.7/key-dates.png" alt="Starred events in order" width="185"> |
+
+- In **Week**, tap a date for its agenda or a warning for [overlapping plans](docs/screenshots/0.2.7/overlap.png). **Find time** checks visible calendars. Pick a duration and time range, then tap an opening to start an editable draft.
+- In **Year**, **Key dates** follows the events you star. **See all** opens the timeline. Tap a date to open the event in Month. After closing it, Back returns to Year.
+- See [Week and Year](docs/WEEK-YEAR.md) for scheduling rules and edge cases.
+
+### Month and Journal in 0.2.5
 
 | [Calendar](docs/screenshots/0.2.5/calendar.png) | [First use](docs/screenshots/0.2.5/empty.png) | [Journal](docs/screenshots/0.2.5/journal.png) |
 | --- | --- | --- |
