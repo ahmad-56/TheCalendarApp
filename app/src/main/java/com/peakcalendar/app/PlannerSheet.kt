@@ -46,10 +46,10 @@ internal fun Context.timeRange(range: Opening) =
     getString(R.string.plan_range, planTime(range.start.toLocalTime()), planTime(range.end.toLocalTime()))
 
 @Suppress("DEPRECATION")
-internal abstract class PlannerSheet : DialogFragment() {
+abstract class PlannerSheet : DialogFragment() {
     protected val host get() = activity as MainActivity
-    protected val store get() = EventStore.get(host.application)
-    protected lateinit var style: CalendarStyle
+    internal val store get() = EventStore.get(host.application)
+    internal lateinit var style: CalendarStyle
     protected lateinit var content: LinearLayout
     protected lateinit var scroll: ScrollView
     private lateinit var title: TextView
@@ -68,11 +68,13 @@ internal abstract class PlannerSheet : DialogFragment() {
         val grip = FrameLayout(host).apply {
             addView(View(host).apply { background = host.shape(style.muted, 3) },
                 FrameLayout.LayoutParams(host.dp(38), host.dp(4), Gravity.CENTER))
+            contentDescription = getString(R.string.done)
+            setOnClickListener { dismiss() }
             var down = 0f
-            setOnTouchListener { _, e ->
+            setOnTouchListener { gripView, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> down = e.rawY
-                    MotionEvent.ACTION_UP -> if (e.rawY - down > host.dp(36)) dismiss()
+                    MotionEvent.ACTION_UP -> if (e.rawY - down > host.dp(36)) gripView.performClick()
                 }
                 true
             }

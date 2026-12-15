@@ -146,7 +146,6 @@
     <string name="ongoing_event">Ongoing</string>
     <string name="day_event_preview">%1$s · %2$s</string>
     <string name="weekly_agenda">Weekly agenda</string>
-    <string name="no_week_events">No events this week</string>
     <string name="button_vibrations">Touch vibrations</string>
     <string name="event_deleted">Event deleted</string>
     <string name="undo_delete">Undo</string>

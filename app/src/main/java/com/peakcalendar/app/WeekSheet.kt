@@ -9,7 +9,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 @Suppress("DEPRECATION")
-internal class WeekSheet : PlannerSheet() {
+class WeekSheet : PlannerSheet() {
     private val first get() = LocalDate.ofEpochDay(arguments.getLong("first"))
     private val selected get() = LocalDate.ofEpochDay(arguments.getLong("selected"))
     private var duration = 60
@@ -115,7 +115,7 @@ internal class WeekSheet : PlannerSheet() {
                         id = R.id.week_slot
                         minimumHeight = host.dp(56)
                         setPadding(host.dp(12), host.dp(6), host.dp(10), host.dp(6))
-                        background = host.ripple(style, style.surface, 12)
+                        background = host.ripple(style, android.graphics.Color.TRANSPARENT, 12)
                         val range = host.timeRange(gap)
                         val size = getString(R.string.plan_open, host.durationText(gap.minutes))
                         val narrow = resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 360

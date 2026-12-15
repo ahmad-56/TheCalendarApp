@@ -63,7 +63,7 @@ internal class PlannerCover(
             id = R.id.period
             typeface = resources.getFont(R.font.rubik_bold)
             letterSpacing = -.035f
-            setSingleLine()
+            maxLines = 1
             setAutoSizeTextTypeUniformWithConfiguration(12, if (annual) 42 else 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -80,7 +80,7 @@ internal class PlannerCover(
         }
         addView(block, LayoutParams(-1, -2).apply {
             leftMargin = context.dp(15)
-            rightMargin = context.dp(if (annual) 155 else 105)
+            rightMargin = context.dp(if (annual) 155 else 135)
             topMargin = context.dp(if (annual) 10 else 15)
         })
     }

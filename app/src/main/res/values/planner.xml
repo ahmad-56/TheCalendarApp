@@ -15,7 +15,6 @@
     <string name="plan_range">%1$s – %2$s</string>
     <string name="plan_gap">%1$s · %2$s free</string>
     <string name="plan_open">%1$s open</string>
-    <string name="plan_others">Check other days</string>
     <string name="plan_none">No matching openings</string>
     <string name="end_unknown">End time unknown</string>
     <string name="overlap_duration">%1$s overlap</string>

@@ -62,7 +62,7 @@ internal class MonthGrid(
                     row.column(Space(context))
                     continue
                 }
-                val button = DateButton(context, colors, date.month != page.month.month).apply {
+                val button = DateButton(context, colors, page.mode == CalendarMode.MONTH && date.month != page.month.month).apply {
                     text = numbers.format(date.dayOfMonth)
                     onCalendarClick { select(date) }
                 }

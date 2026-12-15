@@ -20,7 +20,7 @@ internal fun Context.weekEntry(style: CalendarStyle, date: LocalDate, event: Cal
     line().apply {
         minimumHeight = dp(65)
         setPadding(dp(10), dp(10), dp(8), dp(10))
-        background = ripple(style, style.surface, 10)
+        background = ripple(style, Color.TRANSPARENT, 10)
         val start = when {
             event.start == null -> getString(R.string.all_day)
             event.date < date -> getString(R.string.ongoing_event)
@@ -136,13 +136,20 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
         val now = LocalDateTime.now()
         finder.visibility = if (plans.keys.last() < now.toLocalDate()) GONE else VISIBLE
         val plan = plans.getValue(day)
-        val gap = plan.openings(now).firstOrNull()
+        val gap = plan.openings(now).firstOrNull() ?: plans.values
+            .firstNotNullOfOrNull { if (it.day.year in 1..9999) it.openings(now).firstOrNull() else null }
         val text = when {
-            gap != null -> host.getString(R.string.plan_gap,
-                if (day == now.toLocalDate()) host.getString(R.string.today) else host.planDate(day, false),
-                host.timeRange(gap))
+            gap != null -> {
+                val date = gap.start.toLocalDate()
+                val name = when (date) {
+                    now.toLocalDate() -> host.getString(R.string.today)
+                    now.toLocalDate().plusDays(1) -> host.getString(R.string.tomorrow)
+                    else -> host.planDate(date, false)
+                }
+                host.getString(R.string.plan_gap, name, host.timeRange(gap))
+            }
             plan.unknownEnd -> host.getString(R.string.end_unknown)
-            else -> host.getString(R.string.plan_others)
+            else -> host.getString(R.string.plan_none)
         }
         if (text != hint.text) hint.text = text
         finder.contentDescription = host.getString(R.string.visible_scope, host.getString(R.string.find_time)) + ", " + text
@@ -177,9 +184,9 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
                         val warning = host.line().apply {
                             id = R.id.week_overlap
                             minimumHeight = host.dp(48)
-                            setPadding(host.dp(7), 0, host.dp(7), 0)
                             background = android.graphics.drawable.InsetDrawable(
                                 host.ripple(style, fill, 9), 0, host.dp(6), 0, host.dp(6))
+                            setPadding(host.dp(8), 0, host.dp(8), 0)
                             addView(host.planIcon(R.drawable.agenda_warning, 16, tint))
                             addView(host.label(host.overlapTitle(plan), 12, tint, true).apply {
                                 setPadding(host.dp(4), host.dp(9), 0, host.dp(9))
