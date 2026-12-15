@@ -1,6 +1,15 @@
 # Peak Calendar · Motion and interaction check
 
-Checked items are in the 0.2.4 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Checked items are in the 0.2.5 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+
+## Before Phase B · Finding the next action
+
+- [x] **Home**. Replace counts alone with two day lists. Show all-day and timed events from visible calendars, stars, colors and counts. Make the titles readable before a tap. Keep the full sheet a tap away for notes and locations.
+- [x] **Calendar navigation**. Keep the selected date, Week and Year views focused on their own content. Provide Today and Tomorrow shortcuts there. Let Today open the agenda when the current month is already on today.
+- [x] **Getting started**. Show Add event beside the heading and Import calendar when there are no visible events. Keep the import preview and system file picker.
+- [x] **Journal and Search**. Label Journal and New note. Keep Search as a magnifier and make the Journal date shortcut visible. Follow the finger between screens, restore the original page on cancellation and respect Reduce motion.
+- [x] **Event details and reminders**. Use the end time on the last day of an overnight appointment in the day lists, sheet, evening summary and agenda widget when known. Keep the Now bar pinned to Calendar.
+- [ ] **Phone review**. Check the swipe with TalkBack, oversized type, gesture navigation and a populated photo library. Check scrolling with a large imported calendar. Confirm people can find the import and event creation actions on first use.
 
 ## Phase A · Feedback for everyday actions
 

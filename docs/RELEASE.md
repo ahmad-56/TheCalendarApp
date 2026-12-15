@@ -1,6 +1,16 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.4** (version code **6**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.5** (version code **7**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+
+## Evaluation evidence · 15 December 2026
+
+### 0.2.5 · Two-day agenda and Journal navigation
+
+- App source at `259a1e1`. The evaluation file is `build/evaluation/0.2.5/Peak-Calendar-0.2.5.apk`. Its certificate matches 0.2.4 and its SHA-256 matches the installed APK on the test emulator. SHA-256 is `833fd1c34d10232ea423f092153df10259e200945e35aab7059d0c75d7777a37`.
+- Passed 30 JVM tests and 40 Android instrumentation tests on an isolated API 37 emulator. Lint reported 0 errors and 44 warnings. The three additional warnings concern two illustrations created in code and a layout that also hosts the dynamically added Now bar.
+- Opened a synthetic ICS file from [the empty calendar](screenshots/0.2.5/empty.png). Confirmed that [two events for today and three for tomorrow](screenshots/0.2.5/calendar.png) appeared in order with their original colors. At [630 × 1320](screenshots/0.2.5/compact.png) the first event title in each column was visible before scrolling.
+- Recorded entry into [Journal](screenshots/0.2.5/journal.png) and return by tap and [swipe](screenshots/0.2.5/swipe.png) at 720 × 1600. The local recording is `build/evaluation/0.2.5/Peak-Calendar-Journal.mp4`. Regression coverage includes cancelling partway, reducing motion, keeping the selected date and showing a long title on all three palettes.
+- Test physical phones, Android 8, large system text, TalkBack and right-to-left gestures before release. Check motion smoothness with a full month of real photo thumbnails.
 
 ## Evaluation evidence · 13 December 2026
 

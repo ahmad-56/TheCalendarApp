@@ -1,8 +1,10 @@
 # Peak Calendar privacy policy · draft for review
 
-**Scope** — Android build 0.2.4. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
+**Scope** — Android build 0.2.5. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
 
 ## What stays on the phone
+
+When the app opens on today, event titles and times for today and tomorrow are visible below the month. Hide calendars in Settings → My calendars to exclude their events from this view.
 
 In debug builds, you can choose to display your Journal photos in the calendar banner. Anyone who can see the open calendar can then see those images. The slideshow is off by default and uses local photos without additional gallery access.
 

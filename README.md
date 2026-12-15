@@ -7,13 +7,23 @@ Peak is an Android calendar for planning the next few days and remembering past 
 This is a development build for Android 8.0 and newer. Phones are the first release target. Other compatible devices can install it. Google Play publication is pending.
 
 1. Install the evaluation APK on a test phone or emulator using `adb install -r app/build/outputs/apk/debug/app-debug.apk`. An update requires the same signing certificate as the installed app. Keep a backup before changing installation or signing keys.
-2. Tap **Today** or **Tomorrow** below the grid to open that day's agenda. The badges count all events for each day on visible calendars. Swipe across the agenda or use its tabs. Use **+** to add an event. A pinned countdown appears during the 20 minutes before the next timed event.
+2. Read **Today** and **Tomorrow** side by side below the current month. Tap an event to edit it, or a day heading to see locations, preparation notes and the full agenda. **Add event** starts a new event for today. The pinned countdown appears 20 minutes before a timed event.
 3. Open **Settings → My calendars** to create calendars, hide them, or change default reminders. Individual events can have multiple alerts. Enable notifications when prompted.
-4. Tap the book or swipe left to open **Journal**. Tap a date to select it. Use **Add photo** for today or an earlier date. The **+** beside **Written notes** works on any date, including future ones.
+4. Tap **Journal** or swipe left to open it on the selected day. Tap a date to select it. Use **Add photo** for today or an earlier date. **New note** beside **Written notes** works on any date, including future ones.
 5. Tap a photo preview to open the viewer. Swipe the image or drag the thumbnail strip. Use the pencil for captions and replacements, or expand to see the uncropped photo. Swipe right from the Journal grid to return to Calendar.
 6. Tap the magnifier on Calendar or Journal to find events, photos and notes. Try a title, location, preparation note, caption or date such as `2028-02-29`. Calendar and starred filters apply to events.
 
-### Try the 0.2.4 update
+### Try the 0.2.5 update
+
+| [Calendar](docs/screenshots/0.2.5/calendar.png) | [First use](docs/screenshots/0.2.5/empty.png) | [Journal](docs/screenshots/0.2.5/journal.png) |
+| --- | --- | --- |
+| <img src="docs/screenshots/0.2.5/calendar.png" alt="Today and Tomorrow with five sample events" width="220"> | <img src="docs/screenshots/0.2.5/empty.png" alt="Two open days and Import calendar" width="220"> | <img src="docs/screenshots/0.2.5/journal.png" alt="Journal opens on the date selected in Calendar" width="220"> |
+
+- Try **Import calendar** on an empty calendar or use **Settings → Import and export**. Hidden calendars stay out of the day lists. Events spanning midnight appear on both days.
+- On [smaller phones](docs/screenshots/0.2.5/compact.png), scroll for later events. Very large text or narrow windows can move the cards into one column.
+- [Drag partway toward Journal](docs/screenshots/0.2.5/swipe.png) and release near the starting edge to cancel. Use Back to return to the calendar. **Reduce motion** skips page movement.
+
+### Permissions and developer tools in 0.2.4
 
 See [Permissions](docs/screenshots/0.2.4/permissions.png), [photo consent](docs/screenshots/0.2.4/photo-consent.png), [Developer mode](docs/screenshots/0.2.4/developer.png) and [the 20-minute countdown](docs/screenshots/0.2.4/now-bar.png) on a test phone in Sorbet.
 

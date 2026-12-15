@@ -6,29 +6,31 @@ Peak Calendar is a local-first Android calendar. Its neobrutalist design uses th
 
 Use soft neobrutalism. Keep bold outlines and a short offset shadow on key surfaces. Leave quieter text and space between groups so primary actions stand out. Keep the yellow launcher icon fixed. Inside Peak, use each palette’s matching icon.
 
-Calendar opens first. Keep a single header with shortcuts for Journal and Search, plus the palette selector and Settings. Tap the book or swipe left across Calendar to open Journal for the selected date. Back or a rightward swipe returns to the same Calendar page. Mirror these gestures in right-to-left layouts. Back from Search returns to the screen that opened it. Settings occupies a separate, scrollable full screen. In portrait, place the grid before its agenda. In landscape, put event information alongside the grid. On narrow screens let controls wrap before they clip.
+Calendar opens first. Keep a single header with shortcuts for Journal and Search, plus the palette selector and Settings. Tap Journal or swipe left across Calendar to open Journal for the selected date. Back or a rightward swipe returns to the same Calendar page. Mirror these gestures in right-to-left layouts. Back from Search returns to the screen that opened it. Settings occupies a separate, scrollable full screen. In portrait, place the grid before its agenda. In landscape, put event information alongside the grid. On narrow screens let controls wrap before they clip.
 
 ## Screens and behavior
 
 | Screen or control | Design and behavior |
 | --- | --- |
-| Masthead | Shows the Peak mark, app name, tinted book and magnifier buttons, palette picker and Settings. Keep icon buttons labeled for assistive technology. Shorten the brand to Peak where space is tight. |
+| Masthead | Keep the Peak mark, a labeled Journal button, a magnifier, the palette picker and Settings. Preserve the Journal label before the decorative book or brand text on small screens. Label icon buttons for assistive technology. |
 | Month | Shows five rows of dates. If the month extends into a sixth week, move those dates into the first row while retaining their weekday columns. Adjacent-month dates use muted ink. |
 | Week | Shows seven dates in the configured week order. Selecting a date updates the agenda. Previous and Next move a week at a time. |
 | Year | Shows year progress and twelve month tiles built from the same compact month rows. A tile opens its month. |
 | Month banner | Keep seasonal artwork by default. The debug slideshow uses the displayed year and month. Center-crop the photo inside the existing frame. Shade the text edge for contrast. Crossfade every six seconds while visible. Tap to advance. When motion is off, advance only on tap. Week and Year keep their artwork. |
-| Today and Tomorrow | The top Today button returns to the current date and preserves Week mode. The two agenda shortcuts below the grid open the corresponding tabs without changing calendar selection. Each badge includes all visible events for that day. Use two palette colors and stack the shortcuts if the labels need more space. |
+| Today and Tomorrow | On [home](screenshots/0.2.5/calendar.png), show both days and their events together. Pair Today with a sun and Tomorrow with a folded paper plane. Use colored edges, text times and a star where applicable. Stack the cards if the headings and counts need more space. Offer Add event and show Import calendar on an [empty calendar](screenshots/0.2.5/empty.png). |
+| Day navigation | Tap either day heading for the full sheet or an event to edit it. Other selected dates, Week and Year keep the compact shortcuts. Today returns to the current date and preserves Week mode. On the current day in Month mode it opens the sheet. |
 | Now bar | Keep it pinned for the 20 minutes before the next timed event. Show the countdown, open the sheet on tap or upward swipe, and re-evaluate when the event starts. |
 | Agenda | Shows every event whose date range includes the selected date, with all-day entries first. A date with events is underlined and announces the count. Clock faces show start times, and a sun marks all-day entries. |
 | Event editor | Supports timed and all-day events, start and end dates, five event colors, notes, and confirmation before deletion. Start-only imports retain their empty end time until the user sets one. |
 | Settings and import | Expandable groups cover Appearance, Calendar, My calendars, Notifications, Journal, Import and export, Permissions, Privacy and About. Open one section at a time. Use an accent heading, a rotated chevron and a separate inset panel with dividers for related controls. Keep photo backup and restore in Settings → Journal. Only debug builds show Developer mode. Import previews new, duplicate, and skipped entries before saving. |
 | Journal | A tap selects a date in the seven-column grid. Keep dates visible while images load. The month heading offers a shortcut to distant dates. Show Add photo only for today or earlier. Keep future days available for written notes. |
 | Photo viewer | Tap the preview. Fit a 4:5 frame to the screen and center-crop the display only. Place the weekday, date and caption over a shaded edge. Tap to see the uncropped image or read a longer caption. Swipe the photo or drag the thumbnail strip. The pencil menu groups Replace photo and Edit caption. Confirm removal separately. |
-| Written notes | The + beside Written notes opens a note for the selected day. Show the date as read-only text. Separate entries with light rules and keep optional time and location controls together. |
+| Written notes | New note beside Written notes opens a note for the selected day. Show the date as read-only text. Separate entries with light rules and keep optional time and location controls together. |
 | Search | Query with a search or clear icon, separate filter reset, calendar/date/starred filters, recent queries stored locally, then Events and Journal grouped by date. Tap to open the event editor, note or viewer. Calendar and starred filters narrow results to events. With no query or filters, show recent searches or a short prompt. Show both sources together once the latest query completes. |
 
 ### Interaction standards
 
+- Slide Calendar and Journal together under the header as the finger moves. Keep the calendar selection and scroll position intact. Let short or interrupted drags settle back. Reverse the slide for Back. Leave edge gestures and vertical scrolling to Android. When motion is disabled, switch instantly on release or tap.
 - The agenda sheet opens on Today or Tomorrow, switches by tab or horizontal swipe, and dismisses on downward swipe. Show time, location, star, preparation and notes in chronological order.
 - The editor flows from title to calendar/color, all-day toggle, date and time pair, location, star, preparation and reminders. Disclosure reveals notes and template controls. Keep Cancel and Save reachable above the keyboard and place destructive actions away from Save.
 - Ask before opening the photo picker or requesting online map tiles. Let the system picker grant access to the chosen file. Keep notification prompts tied to a user action. Refresh permission status on return from Android settings.
@@ -44,7 +46,7 @@ Calendar opens first. Keep a single header with shortcuts for Journal and Search
 | --- | --- | --- |
 | Cover | Rubik Bold, fitted to the month name | 36–44 sp target |
 | Screen / section | DM Sans Bold | 24 / 20 sp |
-| Event title | DM Sans Medium | 16–18 sp |
+| Event title | DM Sans Medium or Bold | 15 sp on home, 16–18 sp in detail |
 | Body / supporting | DM Sans | 15–16 / 13–14 sp |
 
 Aim for 16–20 dp screen margins, 20–24 dp between major sections and 14–16 dp card padding. Use 16 dp cards, 10 dp controls and 48 dp touch targets. Verify dense seven-column grids, larger system fonts and landscape controls on a small phone. The [release checklist](RELEASE.md) tracks remaining accessibility validation.
@@ -67,7 +69,7 @@ Aim for 16–20 dp screen margins, 20–24 dp between major sections and 14–16
 | Area | Files and responsibilities |
 | --- | --- |
 | Navigation and preferences | `MainActivity.kt` owns the current date, selected page, and independent palette and weekday preferences. `CalendarPage.kt` and `CalendarMonth.kt` implement date and period calculations. |
-| Rendering | `CalendarScreen.kt` builds the screen. `MonthGrid.kt` and `AgendaPanel.kt` render date cells and event rows. `MonthCover.kt`, `SeasonIllustration.kt`, `SeasonShapes.kt`, and `PeakArtwork.kt` own the illustrations. |
+| Rendering | `CalendarScreen.kt` builds the screen. `CalendarSwipeLayout.kt` moves between the two live pages. `HomeAgenda.kt` and `AgendaArtwork.kt` build the day cards. `MonthGrid.kt` and `AgendaPanel.kt` render date cells and event rows. `MonthCover.kt`, `SeasonIllustration.kt`, `SeasonShapes.kt`, and `PeakArtwork.kt` own the illustrations. |
 | Shared dialogs | `CalendarPopup.kt` supplies popup styling and actions. `PickerWheel.kt` is shared by the date, time, and week-start controls. |
 | Events | `CalendarEvent.kt` defines the model and date-range operations. `EventStore.kt` serializes SQLite reads and writes on one worker and publishes state on the main thread. |
 | Import | `CalendarImport.kt` parses text iCalendar files and ZIPs containing them. `CalendarImportDialog.kt` presents preview, progress, errors, and results. |
