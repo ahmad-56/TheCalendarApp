@@ -39,6 +39,8 @@ signing.properties
 !/.vscode/extensions.json
 
 # Local AI tooling and one-off assistant scripts
+/AGENTS.md
+/context/
 /.codex/
 /.agents/
 /.claude/
