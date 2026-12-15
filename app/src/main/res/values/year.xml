@@ -1,0 +1,23 @@
+<resources>
+    <item type="id" name="key_dates" />
+    <item type="id" name="key_event" />
+    <string name="key_dates">Key dates</string>
+    <string name="see_all_keys">See all</string>
+    <string name="no_stars">No starred events</string>
+    <string name="planner_progress">Year progress</string>
+    <string name="year_complete">Year complete</string>
+    <string name="earlier_today">Earlier today</string>
+    <string name="yesterday_key">Yesterday</string>
+    <plurals name="days_until">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <plurals name="days_since">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+</resources>

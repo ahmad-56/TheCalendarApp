@@ -47,6 +47,7 @@ internal class CalendarScreen(
     }
     private lateinit var shortcuts: AgendaShortcuts
     private lateinit var agendaSlot: FrameLayout
+    private var keys: KeyDates? = null
     private var week: WeeklyAgenda? = null
     private var home: HomeAgenda? = null
     private lateinit var gridCard: LinearLayout
@@ -140,7 +141,7 @@ internal class CalendarScreen(
             }
             body.addView(columns, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, if (weekly) 1f else 0f))
         }
-        val banner = cover(page, compact = split)
+        val banner = cover(page, today, compact = split)
         calendar.addView(banner)
         if (previous != null && !samePeriod) {
             val direction = page.date.compareTo(previous.date)
@@ -161,7 +162,8 @@ internal class CalendarScreen(
         calendar.gap(if (config.screenHeightDp < 780) 9 else 12)
         home = null
         week = null
-        if (!weekly) shortcuts = AgendaShortcuts(host, colors)
+        keys = null
+        if (page.mode == CalendarMode.MONTH) shortcuts = AgendaShortcuts(host, colors)
         if (page.yearView) {
             agendaEntries = null
             val year = page.month.year
@@ -169,8 +171,7 @@ internal class CalendarScreen(
                 YearProgress(previous.date.year, previousToday).fraction else null
             body.addView(progressCard(year, today, priorProgress))
             body.gap(12)
-            body.addView(shortcuts)
-            body.gap(10)
+            body.addView(KeyDates(host, colors).also { keys = it })
             body.addView(yearGrid(year, today))
         } else {
             gridCard = column().apply {
@@ -200,7 +201,7 @@ internal class CalendarScreen(
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
         updateUpcoming(events)
         if (page.yearView) {
-            shortcuts.bind(today, events)
+            keys?.bind(page.date.year, events)
             return
         }
         val showHome = page.mode == CalendarMode.MONTH && page.date == today
@@ -242,6 +243,7 @@ internal class CalendarScreen(
 
     fun refreshPlannerTime() {
         week?.refreshTime()
+        keys?.refreshTime()
     }
 
     fun openAgenda() {
@@ -360,11 +362,11 @@ internal class CalendarScreen(
         action(R.id.settings, R.string.settings, R.drawable.settings, colors.surface, openSettings)
     }
 
-    private fun cover(page: CalendarPage, compact: Boolean): FrameLayout {
+    private fun cover(page: CalendarPage, today: LocalDate, compact: Boolean): FrameLayout {
         val shell = FrameLayout(host)
         shell.background = host.panel(colors, colors.cover, colors.radius, 4)
         shell.setPadding(dp(2), dp(2), dp(6), dp(6))
-        val coverHeight = config.coverHeight(page.mode, compact)
+        val coverHeight = config.coverHeight(compact)
         val height = dp((coverHeight * config.fontScale.coerceAtLeast(1f)).toInt())
         if (page.mode == CalendarMode.WEEK) {
             val first = weekFields.startOfWeek(page.date)
@@ -382,32 +384,15 @@ internal class CalendarScreen(
             shell.addView(face, MATCH_PARENT, height)
             return shell
         }
-        val face = PeakArtwork(host, colors).apply {
-            background = host.shape(colors.cover, colors.radius - 2)
-            clipToOutline = true
+        val year = page.date.year
+        val progress = YearProgress(year, today)
+        val remaining = progress.total - progress.elapsed
+        val caption = when {
+            year > today.year -> host.resources.getQuantityString(R.plurals.days_in_year, progress.total, progress.total)
+            year < today.year -> string(R.string.year_complete)
+            else -> host.resources.getQuantityString(R.plurals.days_left, remaining, remaining)
         }
-        shell.addView(face, MATCH_PARENT, height)
-        val block = column().apply { setPadding(dp(15), dp(18), dp(10), dp(45)) }
-        val days = page.month.lengthOfYear()
-        val badge = host.resources.getQuantityString(R.plurals.days_in_year, days, days)
-        block.addView(host.label(badge, 13, colors.ink, true).apply {
-            background = host.shape(colors.surface, 20, colors.edge)
-            inset(10, 4)
-        }, WRAP_CONTENT, WRAP_CONTENT)
-        block.gap(6)
-        val title = unitNumber.format(page.month.year)
-        val size = if (narrow) 30 else 36
-        val heading = host.label(title, size, colors.ink, true).apply {
-            id = R.id.period
-            typeface = host.resources.getFont(R.font.dm_sans_display)
-            letterSpacing = -.025f
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        block.addView(heading)
-        face.addView(block, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { marginEnd = dp(60) })
+        shell.addView(PlannerCover(host, colors, true, unitNumber.format(year), caption), MATCH_PARENT, height)
         return shell
     }
 
@@ -511,24 +496,34 @@ internal class CalendarScreen(
 
     private fun progressCard(year: Int, today: LocalDate, previous: Double?): LinearLayout {
         val progress = YearProgress(year, today)
-        val amount = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 1 }.format(progress.fraction)
-        return column().apply {
-            background = host.panel(colors, colors.tileTwo, colors.radius)
-            setPadding(dp(13), dp(8), dp(16), dp(12))
-            addView(row().apply {
-                flex(host.label(string(R.string.year_progress, unitNumber.format(year)), 14, colors.ink, true))
-                addView(host.label(amount, 16, colors.ink, true).apply {
-                    if (previous != null && previous != progress.fraction) popIn()
-                })
-            })
-            gap(5)
+        val amount = NumberFormat.getPercentInstance(locale).format(progress.fraction)
+        return row().apply {
+            background = host.panel(colors, colors.surface, colors.radius)
+            minimumHeight = dp(58)
+            setPadding(dp(14), dp(10), dp(17), dp(13))
+            val label = host.label(string(R.string.planner_progress), 14, colors.ink, true)
             val track = LinearLayout(host).apply {
-                background = host.shape(colors.surface, 5)
+                background = host.shape(colors.paper, 8, colors.edge)
+                setPadding(dp(2), dp(2), dp(2), dp(2))
                 weightSum = 1f
-                addView(View(host).apply { background = host.shape(colors.highlight, 5) },
+                addView(View(host).apply { background = host.shape(colors.highlight, 6) },
                     LinearLayout.LayoutParams(0, MATCH_PARENT, progress.fraction.toFloat()))
             }
-            addView(track, MATCH_PARENT, dp(6))
+            val number = host.label(amount, 16, colors.ink, true).apply {
+                if (previous != null && previous != progress.fraction) popIn()
+            }
+            if (narrow) {
+                orientation = LinearLayout.VERTICAL
+                addView(row().apply { flex(label); addView(number) })
+                gap(6)
+                addView(track, MATCH_PARENT, dp(13))
+            } else {
+                addView(label)
+                gap(12)
+                addView(track, LinearLayout.LayoutParams(0, dp(13), 1f))
+                gap(12)
+                addView(number)
+            }
             contentDescription = string(R.string.year_progress, unitNumber.format(year)) + ", " + amount + ", " +
                 host.resources.getQuantityString(R.plurals.day_fraction, progress.total, progress.elapsed, progress.total)
         }

@@ -344,7 +344,7 @@ class CalendarComponentsTest {
                 assertEquals(host.planDate(tomorrow), selected().text)
                 val background = (selected().parent as View).background as android.graphics.drawable.ColorDrawable
                 assertEquals(CalendarStyle.CITRUS.tileOne, background.color)
-                val progress = host.getString(R.string.year_progress, "2026")
+                val progress = host.getString(R.string.planner_progress)
                 assertFalse(progress in labels(body))
                 assertFalse(host.getString(R.string.upcoming_event).uppercase() in labels(body))
                 val year = week.copy(mode = CalendarMode.YEAR)

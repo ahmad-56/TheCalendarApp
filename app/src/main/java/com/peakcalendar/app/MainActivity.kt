@@ -27,11 +27,13 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     private lateinit var screen: CalendarScreen
     private val journalScreen by lazy { JournalScreen(this, journalStore, ::chooseJournalDay, ::editJournalEntry) }
     private var searching = false
+    private var yearOrigin: CalendarPage? = null
+    private var yearOffset = 0
     private var searchOrigin: LocalDate? = null
     private lateinit var searchScreen: SearchScreen
     private var pickingPhoto: LocalDate? = null
     private var journalDay: LocalDate? = null
-    private var unregisterJournalBack: (() -> Unit)? = null
+    private var unregisterPageBack: (() -> Unit)? = null
     internal val journalStore by lazy { JournalStore.get(application) }
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val store by lazy { EventStore.get(application) }
@@ -107,6 +109,11 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         firstDay = DayOfWeek.entries.find { it.name == savedFirstDay }
         screen = CalendarScreen(this, ::navigate, ::goToday, ::editEvent, ::applyPalette, ::openSettings, ::toggleJournal)
         searchScreen = SearchScreen(this, store)
+        savedInstanceState?.getString("yearOrigin")?.let {
+            yearOrigin = CalendarPage(LocalDate.parse(it), CalendarMode.YEAR, savedInstanceState.getBoolean("yearPicked"))
+            yearOffset = savedInstanceState.getInt("yearOffset")
+            registerBack()
+        }
         render()
         if (savedInstanceState == null && intent.action == DailyAgenda.OPEN) agendaToOpen = page.date
         pickingPhoto = savedInstanceState?.getString("pickingPhoto")?.let(LocalDate::parse)
@@ -166,17 +173,35 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         searchScreen.show(style)
     }
 
+    internal fun openKeyDate(event: CalendarEvent) {
+        if (page.yearView) {
+            yearOrigin = page
+            yearOffset = findViewById<ScrollView>(R.id.calendar_scroll).scrollY
+            registerBack()
+        }
+        navigate(CalendarPage.today(today).pick(event.date, today))
+        editEventOn(event.date, event)
+    }
+
     internal fun returnFromPage() {
+        val year = yearOrigin
+        if (!searching && journalDay == null && year != null) {
+            navigate(year)
+            val scroll = findViewById<ScrollView>(R.id.calendar_scroll)
+            val offset = yearOffset
+            scroll.post { if (page == year) scroll.scrollTo(0, offset) }
+            return
+        }
         val origin = searchOrigin
         if (searching && origin != null) openJournal(origin) else closeJournal()
     }
 
     private fun registerBack() {
-        if (unregisterJournalBack == null && Build.VERSION.SDK_INT >= 33) {
+        if (unregisterPageBack == null && Build.VERSION.SDK_INT >= 33) {
             val dispatcher = onBackInvokedDispatcher
             val callback = OnBackInvokedCallback { returnFromPage() }
             dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-            unregisterJournalBack = { dispatcher.unregisterOnBackInvokedCallback(callback) }
+            unregisterPageBack = { dispatcher.unregisterOnBackInvokedCallback(callback) }
         }
     }
 
@@ -209,17 +234,23 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         searching = false
         searchOrigin = null
         if (journalDay != null) journalScreen.pause()
-        unregisterJournalBack?.invoke()
-        unregisterJournalBack = null
         journalDay = null
+        updateBackHandler()
         screen.selectTab(0)
+    }
+
+    private fun updateBackHandler() {
+        if (yearOrigin == null && !searching && journalDay == null) {
+            unregisterPageBack?.invoke()
+            unregisterPageBack = null
+        }
     }
 
     // The window callback handles Android 13 and later.
     @SuppressLint("GestureBackNavigation")
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (Build.VERSION.SDK_INT < 33 && (journalDay != null || searching)) returnFromPage() else super.onBackPressed()
+        if (Build.VERSION.SDK_INT < 33 && (journalDay != null || searching || yearOrigin != null)) returnFromPage() else super.onBackPressed()
     }
 
     @Suppress("DEPRECATION")
@@ -287,6 +318,10 @@ class MainActivity : Activity(), EventDatePicker.Listener {
 
     private fun navigate(destination: CalendarPage) {
         if (destination == page) return
+        if (destination.mode != CalendarMode.MONTH && yearOrigin != null) {
+            yearOrigin = null
+            updateBackHandler()
+        }
         if (destination.month != page.month || destination.mode != page.mode) {
             findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
         }
@@ -506,6 +541,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         store.observe(eventsChanged)
         refreshToday()
         eventsChanged()
+        screen.refreshPlannerTime()
         registerReceiver(dateChanges, IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -526,6 +562,11 @@ class MainActivity : Activity(), EventDatePicker.Listener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        yearOrigin?.let {
+            outState.putString("yearOrigin", it.date.toString())
+            outState.putBoolean("yearPicked", it.dayPicked)
+            outState.putInt("yearOffset", yearOffset)
+        }
         outState.putString("month", page.month.toString())
         outState.putString("date", page.date.toString())
         outState.putBoolean("dayPicked", page.dayPicked)
