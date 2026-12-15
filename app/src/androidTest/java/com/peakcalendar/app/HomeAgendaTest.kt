@@ -23,6 +23,22 @@ class HomeAgendaTest {
         layout(0, 0, measuredWidth, measuredHeight)
     }
 
+    @Test fun todayIllustrationFollowsTheAgendaAcrossMidnight() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                val home = HomeAgenda(host, CalendarStyle.MIDNIGHT) {}
+                val marker = home.findViewById<View>(R.id.upcoming_events_button)
+                    .tree().filterIsInstance<DayIllustration>().single()
+                val numbers = java.text.NumberFormat.getIntegerInstance(host.resources.configuration.locales[0])
+                val last = LocalDate.of(2026, 12, 31)
+                home.bind(last, emptyList())
+                assertEquals(numbers.format(31), marker.dayNumber)
+                home.bind(last.plusDays(1), emptyList())
+                assertEquals(numbers.format(1), marker.dayNumber)
+            }
+        }
+    }
+
     @Test fun calendarOpensWithBothTimelinesAndUpdatesWithoutAnotherTap() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->

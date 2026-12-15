@@ -1,8 +1,14 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.5** (version code **7**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.6** (version code **8**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 15 December 2026
+
+### 0.2.6 · Today icon
+
+- The [Today card](screenshots/0.2.6/today.png) uses a miniature calendar with the local day number. The Tomorrow illustration and the event counts are unchanged.
+- Passed 30 JVM tests and both HomeAgendaTest cases on API 37, including December 31 to January 1 with no events. Lint reported 0 errors and 44 warnings. The full instrumentation suite was last run for 0.2.5.
+- The evaluation APK at `build/evaluation/0.2.6/Peak-Calendar-0.2.6.apk` uses the same signing certificate as 0.2.5. SHA-256 is `1c0ff5a169e93041945414c11f493a9bb2e7321dff6ff1c436c7c20e3d49c2eb`.
 
 ### 0.2.5 · Two-day agenda and Journal navigation
 

@@ -161,6 +161,7 @@ internal class HomeAgenda(
             if (date == day && items == entries) return
             date = day
             items = entries
+            if (!next) marker.dayNumber = counts.format(day.dayOfMonth)
             badge.swapText(counts.format(entries.size), number = true)
             header.contentDescription = host.getString(R.string.day_agenda_count, title.text,
                 resources.getQuantityString(R.plurals.event_count, entries.size, entries.size))

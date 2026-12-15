@@ -6,8 +6,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** A small, non-interactive illustration for each day. The adjacent heading carries its meaning. */
 internal class DayIllustration(context: Context, private val tomorrow: Boolean) : View(context) {
@@ -27,9 +25,21 @@ internal class DayIllustration(context: Context, private val tomorrow: Boolean) 
     private val fold = Path().apply {
         moveTo(10f, 16f); lineTo(30f, 3f); lineTo(14f, 21f); lineTo(9f, 26f); close()
     }
-    private val smile = Path().apply { moveTo(13f, 18f); quadTo(16f, 22f, 19f, 18f) }
+    var dayNumber = ""
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (!tomorrow) {
+            fill.typeface = resources.getFont(R.font.dm_sans_display)
+            fill.textSize = 16f
+            fill.textAlign = Paint.Align.CENTER
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         canvas.scale(width / 32f, height / 32f)
@@ -42,17 +52,19 @@ internal class DayIllustration(context: Context, private val tomorrow: Boolean) 
             canvas.drawPath(fold, stroke)
             canvas.drawLine(15f, 20f, 21f, 29f, stroke)
         } else {
-            for (ray in 0..7) {
-                val dx = cos(ray * Math.PI / 4).toFloat()
-                val dy = sin(ray * Math.PI / 4).toFloat()
-                canvas.drawLine(16 + 12 * dx, 16 + 12 * dy, 16 + 15 * dx, 16 + 15 * dy, stroke)
-            }
+            fill.color = ink
+            canvas.drawRoundRect(4f, 6f, 31f, 31f, 5f, 5f, fill)
             fill.color = Color.rgb(255, 204, 77)
-            canvas.drawCircle(16f, 16f, 9.3f, fill)
-            canvas.drawCircle(16f, 16f, 9.3f, stroke)
-            canvas.drawLine(13f, 14f, 13f, 15f, stroke)
-            canvas.drawLine(19f, 14f, 19f, 15f, stroke)
-            canvas.drawPath(smile, stroke)
+            canvas.drawRoundRect(2f, 4f, 29f, 29f, 5f, 5f, fill)
+            fill.color = Color.rgb(255, 253, 246)
+            canvas.drawRoundRect(2f, 12f, 29f, 29f, 5f, 5f, fill)
+            canvas.drawRect(2f, 12f, 29f, 17f, fill)
+            canvas.drawRoundRect(2f, 4f, 29f, 29f, 5f, 5f, stroke)
+            canvas.drawLine(2f, 12f, 29f, 12f, stroke)
+            canvas.drawLine(9f, 1.5f, 9f, 7f, stroke)
+            canvas.drawLine(22f, 1.5f, 22f, 7f, stroke)
+            fill.color = ink
+            canvas.drawText(dayNumber, 15.5f, 26f, fill)
         }
     }
 }
