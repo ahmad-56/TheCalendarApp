@@ -156,10 +156,12 @@ internal class CalendarScreen(
                 gravity = Gravity.CENTER
             })
         }
-        calendar.gap(if (config.screenHeightDp < 780) 9 else 12)
+        val compactWeek = split && weekly
+        val space = if (compactWeek) 6 else if (config.screenHeightDp < 780) 9 else 12
+        calendar.gap(space)
         calendar.addView(controls(page, calendarWidth))
         updateControls(page, today)
-        calendar.gap(if (config.screenHeightDp < 780) 9 else 12)
+        calendar.gap(space)
         home = null
         week = null
         keys = null
@@ -176,13 +178,14 @@ internal class CalendarScreen(
         } else {
             gridCard = column().apply {
                 background = host.panel(colors, colors.surface, colors.radius)
-                setPadding(dp(6), dp(5), dp(9), dp(9))
+                if (compactWeek) setPadding(dp(6), dp(2), dp(9), dp(5))
+                else setPadding(dp(6), dp(5), dp(9), dp(9))
             }
             calendar.addView(gridCard)
             if (weekly) {
                 val planner = WeeklyAgenda(host, colors, edit)
                 week = planner
-                calendar.below(planner.finder, 12)
+                calendar.below(planner.finder, if (split) 6 else 12)
                 if (!split) details.gap(8)
                 details.addView(planner, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
             } else {
@@ -366,7 +369,7 @@ internal class CalendarScreen(
         val shell = FrameLayout(host)
         shell.background = host.panel(colors, colors.cover, colors.radius, 4)
         shell.setPadding(dp(2), dp(2), dp(6), dp(6))
-        val coverHeight = config.coverHeight(compact)
+        val coverHeight = config.coverHeight(compact, page.mode)
         val height = dp((coverHeight * config.fontScale.coerceAtLeast(1f)).toInt())
         if (page.mode == CalendarMode.WEEK) {
             val first = weekFields.startOfWeek(page.date)

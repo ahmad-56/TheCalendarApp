@@ -35,6 +35,7 @@ internal fun Context.weekRange(first: LocalDate): String {
 internal class PlannerCover(
     context: Context, private val theme: CalendarStyle, annual: Boolean, title: String, caption: String
 ) : FrameLayout(context) {
+    private val compact = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     private val dark = theme.dark
     private val citrus = theme == CalendarStyle.CITRUS
     init {
@@ -52,19 +53,39 @@ internal class PlannerCover(
             CalendarStyle.SORBET -> R.style.PlannerDay
         }
         val themed = android.view.ContextThemeWrapper(context, palette)
-        addView(android.widget.ImageView(themed).apply {
-            scaleType = android.widget.ImageView.ScaleType.FIT_XY
-            setImageResource(if (annual) R.drawable.year_landscape else R.drawable.week_landscape)
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        addView(object : View(themed) {
+            private val art = requireNotNull(themed.getDrawable(
+                if (annual) R.drawable.year_landscape else R.drawable.week_landscape))
+
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                // Extend only the quiet foreground at the left edge on wide screens.
+                val w = minOf(width, height * 372 / 111).coerceAtLeast(1)
+                val extra = width - w
+                art.setBounds(0, 0, w, height)
+                val edge = maxOf(1, w / 10)
+                if (extra > 0) {
+                    canvas.save()
+                    canvas.clipRect(0, 0, extra + edge, height)
+                    canvas.scale((extra + edge).toFloat() / edge, 1f)
+                    art.draw(canvas)
+                    canvas.restore()
+                }
+                canvas.save()
+                if (extra > 0) canvas.clipRect(extra + edge, 0, width, height)
+                canvas.translate(extra.toFloat(), 0f)
+                art.draw(canvas)
+                canvas.restore()
+            }
         }, -1, -1)
         val ink = if (dark) theme.ink else 0xff2c2532.toInt()
         val block = context.stack()
-        val period = context.label(title, if (annual) 42 else 34, ink, true).apply {
+        val size = if (annual) (if (compact) 35 else 42) else (if (compact) 26 else 34)
+        val period = context.label(title, size, ink, true).apply {
             id = R.id.period
             typeface = resources.getFont(R.font.rubik_bold)
             letterSpacing = -.035f
             maxLines = 1
-            setAutoSizeTextTypeUniformWithConfiguration(12, if (annual) 42 else 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            setAutoSizeTextTypeUniformWithConfiguration(12, size, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -78,10 +99,19 @@ internal class PlannerCover(
             block.addView(detail)
             block.addView(period)
         }
-        addView(block, LayoutParams(-1, -2).apply {
+        val textArea = context.line().apply {
+            layoutDirection = LAYOUT_DIRECTION_LTR
+            weightSum = 1f
+            addView(block, android.widget.LinearLayout.LayoutParams(0, -2, if (compact) .64f else .55f))
+        }
+        addView(textArea, LayoutParams(-1, -2).apply {
             leftMargin = context.dp(15)
-            rightMargin = context.dp(if (annual) 155 else 135)
-            topMargin = context.dp(if (annual) 10 else 15)
+            topMargin = context.dp(when {
+                compact && !annual -> 2
+                compact -> 6
+                annual -> 10
+                else -> 15
+            })
         })
     }
 }

@@ -86,11 +86,13 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
         id = R.id.find_time
         background = host.panel(style, style.tileTwo, style.radius)
         foreground = host.ripple(style, Color.TRANSPARENT, style.radius)
-        minimumHeight = host.dp(74)
-        setPadding(host.dp(13), host.dp(10), host.dp(14), host.dp(13))
-        addView(host.planIcon(R.drawable.find_clock, 42))
+        val compact = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val pad = if (compact) 4 else 10
+        minimumHeight = host.dp(if (compact) 55 else 74)
+        setPadding(host.dp(13), host.dp(pad), host.dp(14), host.dp(pad + 3))
+        addView(host.planIcon(R.drawable.find_clock, if (compact) 34 else 42))
         grow(host.stack().apply {
-            addView(host.label(host.getString(R.string.find_time), 18, style.ink, true))
+            addView(host.label(host.getString(R.string.find_time), if (compact) 16 else 18, style.ink, true))
             below(hint, 2)
         }, 10)
         addView(host.planIcon(R.drawable.month_next, 18, style.ink))

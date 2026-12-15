@@ -7,7 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
 
-internal fun android.content.res.Configuration.coverHeight(split: Boolean) = when {
+internal fun android.content.res.Configuration.coverHeight(split: Boolean, mode: CalendarMode) = when {
+    split && mode == CalendarMode.WEEK -> (screenHeightDp / 6).coerceIn(66, 108)
     split -> (screenHeightDp / 4).coerceIn(76, 112)
     else -> (screenHeightDp / 8).coerceIn(86, 116)
 }
@@ -19,7 +20,7 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
     private val fontScale = resources.configuration.fontScale.coerceAtLeast(1f)
     private val split = mode != CalendarMode.YEAR &&
         resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    private val coverHeight = resources.configuration.coverHeight(split) * fontScale
+    private val coverHeight = resources.configuration.coverHeight(split, mode) * fontScale
     private val rows = if (mode == CalendarMode.WEEK) 1 else 5
     private val gridTop = coverHeight + 72f
     private val gridHeight = if (mode == CalendarMode.YEAR) 226f else 40f + rows * 48f * fontScale
