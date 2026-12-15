@@ -1,6 +1,6 @@
 # Peak Calendar · Motion and interaction check
 
-Checked items are in the 0.2.5 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Checked items are in the 0.2.6 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
 
 ## Before Phase B · Finding the next action
 
@@ -23,6 +23,17 @@ Checked items are in the 0.2.5 evaluation build. Open boxes are follow-up work. 
 8. [x] **Field-level error feedback** for a missing title, an invalid end date or time and an invalid reminder. Keep the reason readable and bring the affected field into view.
 
 ## Phase B · Additional polish
+
+**On hold until requested.** Review the [Week and Year proposal](../docs/WEEK-YEAR.md) first. Keep Month as the reference for both tabs.
+
+| Order when resumed | Scope |
+| --- | --- |
+| B1 · Journal | Expand the preview into the 4:5 viewer. Follow the finger between memories, preload adjacent images and return to the right tile. |
+| B2 · Controls | Preview checkbox checks, the color menu, reminder rows and switch transitions. Verify native accessibility behavior before replacing controls. |
+| B3 · Calendar | Try subtle directional seasonal transitions and a Now bar exit that stops accepting taps immediately. |
+| B4 · Verification | Check interrupted gestures, rotation, accessibility, reduced motion, performance and all three palettes. |
+
+Preview major visual changes before implementation. Share a tested APK and update the checklist after each approved milestone.
 
 - [x] Replace the star switch with an outline and filled star. Respect the vibration preference on selection.
 - [x] Fade the old query when clearing text. Preserve the active filters. Offer **Reset filters** separately.
