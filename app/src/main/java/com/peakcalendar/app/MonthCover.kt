@@ -23,16 +23,16 @@ import kotlin.math.roundToInt
 
 /** The scenery and lettering keep their display lists while the small motif layer animates. */
 internal class MonthCover(
-    context: Context, style: CalendarStyle, month: YearMonth, year: String, period: String, weekly: Boolean
+    context: Context, style: CalendarStyle, month: YearMonth, year: String, period: String
 ) : FrameLayout(context) {
-    private val scene = SeasonIllustration(style, month.month)
+    private val scene = SeasonIllustration(context, style, month.month)
     private val motion = MonthMotion(context, scene)
     private var showingPhoto = false
     val yearLabel = context.label(year, 13, scene.yearInk).apply {
         typeface = resources.getFont(R.font.rubik_medium)
         letterSpacing = .10f
     }
-    private val titleLabel = context.label(period, if (weekly) 31 else 44, scene.titleInk).apply {
+    private val titleLabel = context.label(period, 34, scene.titleInk).apply {
         id = R.id.period
         typeface = resources.getFont(R.font.rubik_bold)
         letterSpacing = -.015f
@@ -61,7 +61,7 @@ internal class MonthCover(
         }
         addView(landscape, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(motion, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val slides = if (BuildConfig.DEBUG && !weekly && context is MainActivity &&
+        val slides = if (BuildConfig.DEBUG && context is MainActivity &&
             context.getSharedPreferences("appearance", 0).getBoolean(MonthSlideshow.PREF, false)) {
             MonthSlideshow(context, month) { photo, canAdvance ->
                 showingPhoto = photo != null
@@ -94,13 +94,15 @@ internal class MonthCover(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
-        val inset = (min(height / 156f, width / 384f) * 20f).roundToInt()
+        val inset = (min(height / 120f, width / 384f) * 15f).roundToInt()
         val available = (width * LABEL_END - inset).coerceAtLeast(1f)
         fun sizeLabel(label: TextView, preferredSize: Float, bounds: Rect) {
             val paint = label.paint
             val currentSize = paint.textSize
             val widthInEm = Layout.getDesiredWidth(label.text, paint) / currentSize
-            val size = min(preferredSize, (available - 2f) / widthInEm.coerceAtLeast(.01f)).coerceAtLeast(1f)
+            val limit = if (label === titleLabel) .31f else .125f
+            val size = minOf(preferredSize, height * limit,
+                (available - 2f) / widthInEm.coerceAtLeast(.01f)).coerceAtLeast(1f)
             if (label.textSize != size) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
             paint.getTextBounds(label.text.toString(), 0, label.text.length, bounds)
             val params = label.layoutParams as LayoutParams
@@ -113,9 +115,9 @@ internal class MonthCover(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        val unit = min(height / 156f, width / 384f)
-        val gutter = (20f * unit).roundToInt()
-        val titleBaseline = (height * .535f).roundToInt()
+        val unit = min(height / 120f, width / 384f)
+        val gutter = (15f * unit).roundToInt()
+        val titleBaseline = (height * .509f).roundToInt()
         val yearBaseline = titleBaseline + titleBounds.top - (8f * unit).roundToInt() - yearBounds.bottom
         fun align(label: TextView, bounds: Rect, baseline: Int) {
             // Align the ink, including the different side bearings of "1", "J", "O", etc.
@@ -132,19 +134,22 @@ internal class MonthCover(
 
     companion object {
         // All scenes reserve the upper start edge of the card for the date.
-        const val LABEL_END = .58f
+        const val LABEL_END = .535f
     }
 }
 
 private inline fun View.inScene(canvas: Canvas, draw: (Float) -> Unit) {
-    val scale = height / 156f
+    // Extend the sky on tall covers so linked parts stay together at large font scales.
+    val scale = min(height / 120f, width / 384f)
+    if (scale <= 0f) return
     canvas.save()
+    canvas.translate(0f, height - 120f * scale)
     if (layoutDirection == View.LAYOUT_DIRECTION_RTL) {
         canvas.translate(width.toFloat(), 0f)
         canvas.scale(-1f, 1f)
     }
     canvas.scale(scale, scale)
-    draw(width / scale)
+    draw(maxOf(384f, width / scale))
     canvas.restore()
 }
 
@@ -187,7 +192,7 @@ private class MonthMotion(context: Context, private val scene: SeasonIllustratio
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        if (w > 0 && h > 0) scene.prepareMotifs(min(h / 156f, w / 384f) * 1.25f)
+        if (w > 0 && h > 0) scene.prepareMotifs(min(h / 120f, w / 384f) * 1.25f)
         updatePlayback()
     }
     override fun onScrollChanged() = updatePlayback()

@@ -383,7 +383,7 @@ internal class CalendarScreen(
         if (!page.yearView) {
             val period = page.month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
             val face = MonthCover(host, colors, page.month, unitNumber.format(page.date.year),
-                period.uppercase(locale), false)
+                period.uppercase(locale))
             shell.addView(face, MATCH_PARENT, height)
             return shell
         }
