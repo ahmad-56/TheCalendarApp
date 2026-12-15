@@ -7,6 +7,12 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
 
+internal fun android.content.res.Configuration.coverHeight(mode: CalendarMode, split: Boolean) = when {
+    split -> (screenHeightDp / 4).coerceIn(76, 112)
+    mode == CalendarMode.MONTH -> (screenHeightDp / 8).coerceIn(86, 116)
+    else -> 148
+}
+
 /** Draw all placeholder shapes in one view while the first local event query runs. */
 internal class CalendarSkeleton(context: Context, private val palette: CalendarStyle, private val mode: CalendarMode) : View(context) {
     private val brush = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -14,8 +20,7 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
     private val fontScale = resources.configuration.fontScale.coerceAtLeast(1f)
     private val split = mode != CalendarMode.YEAR &&
         resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    private val coverHeight = if (split) (resources.configuration.screenHeightDp / 4f).coerceIn(76f, 112f) * fontScale
-        else 148f * fontScale
+    private val coverHeight = resources.configuration.coverHeight(mode, split) * fontScale
     private val rows = if (mode == CalendarMode.WEEK) 1 else 5
     private val gridTop = coverHeight + 72f
     private val gridHeight = if (mode == CalendarMode.YEAR) 226f else 40f + rows * 48f * fontScale
@@ -54,10 +59,10 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
         block(16f, 47f, w * .55f, 75f, palette.surface)
         block(0f, coverHeight + 12f, w * .48f, gridTop - 12f, palette.rule, 18f)
         block(w * .64f, coverHeight + 12f, w, gridTop - 12f, palette.rule, 18f)
-        fun shortcuts(left: Float, top: Float, right: Float) {
+        fun shortcuts(left: Float, top: Float, right: Float, height: Float = 54f) {
             val center = (left + right) / 2
-            block(left, top, center - 4f, top + 54f, palette.rule)
-            block(center + 4f, top, right, top + 54f, palette.rule)
+            block(left, top, center - 4f, top + height, palette.rule)
+            block(center + 4f, top, right, top + height, palette.rule)
         }
         if (mode == CalendarMode.YEAR) {
             block(0f, gridTop, w, gridTop + 48f, palette.surface)
@@ -82,10 +87,16 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
         if (mode != CalendarMode.YEAR) {
             val x = if (split) w + 14f else 0f
             val y = if (split) 0f else gridTop + gridHeight + 10f
-            shortcuts(x, y, available)
-            block(x, y + 62f, available, y + 158f, palette.surface, palette.radius.toFloat())
-            block(x + 14f, y + 76f, x + (available - x) * .38f, y + 88f, palette.rule)
-            block(x + 14f, y + 104f, available - 14f, y + 140f, palette.rule)
+            if (mode == CalendarMode.MONTH) {
+                block(x, y + 14f, x + (available - x) * .38f, y + 30f, palette.rule)
+                block(available - 104f, y, available, y + 42f, palette.rule)
+                shortcuts(x, y + 56f, available, 110f)
+            } else {
+                shortcuts(x, y, available)
+                block(x, y + 62f, available, y + 158f, palette.surface, palette.radius.toFloat())
+                block(x + 14f, y + 76f, x + (available - x) * .38f, y + 88f, palette.rule)
+                block(x + 14f, y + 104f, available - 14f, y + 140f, palette.rule)
+            }
         }
         canvas.restoreToCount(save)
     }

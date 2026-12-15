@@ -33,6 +33,24 @@ class EventChangesTest {
         assertEquals(listOf(allDay, event), listOf(other, event, allDay).onDate(day))
     }
 
+    @Test fun twoDayScheduleKeepsEveryEventAndRollsOverAtMidnight() {
+        val last = LocalDate.of(2026, 12, 31)
+        val next = last.plusDays(1)
+        val trip = event.copy(id = "trip", date = last, endDate = next, start = LocalTime.of(22, 0))
+        val allDay = event.copy(id = "holiday", date = next, endDate = next, start = null, end = null)
+        val meetings = (8..18).map { hour ->
+            event.copy(id = "m$hour", date = next, endDate = next, start = LocalTime.of(hour, 0), end = null)
+        }
+        val events = meetings.reversed() + listOf(event, trip, allDay)
+        val agenda = events.byDay(last, next)
+        assertEquals(listOf(trip), agenda[last])
+        assertEquals(listOf(allDay, trip) + meetings, agenda[next])
+        assertEquals(events.onDate(next), agenda[next])
+        val afterMidnight = events.byDay(next, next.plusDays(1))
+        assertEquals(agenda[next], afterMidnight[next])
+        assertEquals(emptyList<CalendarEvent>(), afterMidnight[next.plusDays(1)])
+    }
+
     @Test fun compactAgendaReservesRoomForALaterStarInTimeOrder() {
         val first = event.copy(start = LocalTime.of(8, 0))
         val second = event.copy(id = "two", start = LocalTime.of(9, 0))

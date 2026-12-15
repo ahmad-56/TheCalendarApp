@@ -39,14 +39,17 @@ internal class CalendarScreen(
     private val root = host.findViewById<CalendarSwipeLayout>(R.id.outer)
     private val head = host.findViewById<LinearLayout>(R.id.masthead)
     private val body = host.findViewById<LinearLayout>(R.id.calendar_content)
-    private val calendarScroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
-    private val journalScroll = host.findViewById<ScrollView>(R.id.journal_scroll)
+    private val pages = host.findViewById<FrameLayout>(R.id.pages)
     private var tab = 0
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
-    private val nowBar = NowBar(host).also { root.addView(it) }
+    private val nowBar = NowBar(host).also {
+        host.findViewById<LinearLayout>(R.id.calendar_page).addView(it)
+    }
     private lateinit var shortcuts: AgendaShortcuts
+    private lateinit var agendaSlot: FrameLayout
+    private var home: HomeAgenda? = null
     private lateinit var gridCard: LinearLayout
     private lateinit var agenda: AgendaPanel
     private lateinit var shownPage: CalendarPage
@@ -85,29 +88,20 @@ internal class CalendarScreen(
         host.window.applyCalendarBars(colors)
         val maxWidth = if (config.screenWidthDp > 780) dp(780) else MATCH_PARENT
         head.layoutParams.width = maxWidth
-        calendarScroll.layoutParams.width = maxWidth
-        journalScroll.layoutParams.width = maxWidth
+        pages.layoutParams.width = maxWidth
         head.inset(16, 8)
         masthead()
     }
 
     fun selectTab(index: Int) {
         if (index == tab) return
+        val turnPage = tab != 2 && index != 2
         tab = index
-        calendarScroll.visibility = if (index == 0) View.VISIBLE else View.GONE
-        journalScroll.visibility = if (index != 0) View.VISIBLE else View.GONE
-        if (index != 0) {
-            nowBar.pause()
-            nowBar.visibility = View.GONE
-        } else if (host is MainActivity) updateUpcoming(EventStore.get(host.application).events)
+        if (index != 0) nowBar.pause()
+        else if (host is MainActivity) updateUpcoming(EventStore.get(host.application).events)
         masthead()
-        val target = if (index == 0) calendarScroll else journalScroll
-        target.animate().cancel()
-        if (root.isLaidOut && host.motionAllowed()) {
-            target.translationX = dp(12) * (if (index == 0) -1f else 1f) *
-                (if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1)
-            target.animate().translationX(0f).setDuration(145).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        } else target.translationX = 0f
+        root.selectPage(index != 0, turnPage)
+        if (turnPage && root.isLaidOut) head.fadeIn()
     }
 
     fun resetPeriod() { shownToday = null }
@@ -158,10 +152,11 @@ internal class CalendarScreen(
                 gravity = Gravity.CENTER
             })
         }
-        calendar.gap(12)
+        calendar.gap(if (config.screenHeightDp < 780) 9 else 12)
         calendar.addView(controls(page, calendarWidth))
         updateControls(page, today)
-        calendar.gap(12)
+        calendar.gap(if (config.screenHeightDp < 780) 9 else 12)
+        home = null
         shortcuts = AgendaShortcuts(host, colors)
         if (page.yearView) {
             agendaEntries = null
@@ -181,7 +176,8 @@ internal class CalendarScreen(
             calendar.addView(gridCard)
             if (!split) details.gap(10)
             agenda = AgendaPanel(host, colors, edit)
-            details.addView(shortcuts)
+            agendaSlot = FrameLayout(host)
+            details.addView(agendaSlot)
             details.gap(8)
             details.addView(agenda)
         }
@@ -191,8 +187,23 @@ internal class CalendarScreen(
 
     fun updateEvents(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
         updateUpcoming(events)
-        shortcuts.bind(today, events)
-        if (page.yearView) return
+        if (page.yearView) {
+            shortcuts.bind(today, events)
+            return
+        }
+        val showHome = page.mode == CalendarMode.MONTH && page.date == today
+        val summary = if (showHome) {
+            val overview = home ?: HomeAgenda(host, colors, edit).also { home = it }
+            overview.bind(today, events)
+            overview
+        } else {
+            shortcuts.bind(today, events)
+            shortcuts
+        }
+        if (agendaSlot.getChildAt(0) !== summary) {
+            agendaSlot.removeAllViews()
+            agendaSlot.addView(summary, MATCH_PARENT, WRAP_CONTENT)
+        }
         host.findViewById<android.widget.TextView>(R.id.hijri_caption)?.text = host.hijriDate(page.date)
         val grid = gridCard.getChildAt(0) as? MonthGrid
         if (grid == null) {
@@ -203,9 +214,8 @@ internal class CalendarScreen(
             })
         } else grid.update(page, today, events)
         val weekly = page.mode == CalendarMode.WEEK
-        val inlineAgenda = weekly || page.date != today
-        agenda.visibility = if (inlineAgenda) View.VISIBLE else View.GONE
-        if (!inlineAgenda) return
+        agenda.visibility = if (showHome) View.GONE else View.VISIBLE
+        if (showHome) return
         val first = if (weekly) weekFields.startOfWeek(page.date) else page.date
         val last = if (weekly) first.plusDays(6) else first
         val entries = agendaEntries?.takeIf { it.first == first && it.last == last && it.events === events }?.days
@@ -247,7 +257,8 @@ internal class CalendarScreen(
 
     private fun masthead() {
         head.removeAllViews()
-        root.journalOpen = tab == 1
+        root.prepareJournal = { (host as? MainActivity)?.prepareJournalSwipe() }
+        root.cancelPreview = { (host as? MainActivity)?.cancelJournalSwipe() }
         root.swipe = when (tab) {
             0 -> toggleJournal
             1 -> ({ (host as? MainActivity)?.switchTab(0) })
@@ -276,20 +287,40 @@ internal class CalendarScreen(
             (host as? MainActivity)?.returnFromPage()
         }
         head.gap(6)
-        val title = if (tab == 1) R.string.journal else R.string.app_name
-        head.flex(host.label(string(title), if (tab == 1 || config.screenWidthDp >= 408) 21 else 17, colors.ink, true).apply {
-            letterSpacing = -.03f
+        val title = when (tab) {
+            1 -> R.string.journal
+            2 -> R.string.find_in_peak
+            else -> R.string.short_brand
+        }
+        val compact = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 390
+        val label = host.label(string(title), if (compact) 19 else 24, colors.ink, true).apply {
+            letterSpacing = -.035f
             if (tab == 1) {
                 id = R.id.journal
                 isSelected = true
-                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             }
-            if (tab != 1 && config.screenWidthDp / config.fontScale < 370) {
-                text = string(R.string.short_brand)
-                contentDescription = string(R.string.app_name)
-            }
-        })
-        if (tab != 1) action(R.id.journal, R.string.journal, R.drawable.journal_book, colors.tileOne, toggleJournal)
+            if (tab == 0) contentDescription = string(R.string.app_name)
+            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        }
+        if (tab != 1 && (narrow || config.fontScale > 1.3f)) {
+            head.flex(Space(host))
+        } else head.flex(label)
+        if (tab != 1) {
+            val includeIcon = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) >= 375
+            head.addView(host.peakButton(colors, string(R.string.journal), click = toggleJournal).apply {
+                id = R.id.journal
+                typeface = host.resources.getFont(R.font.dm_sans_display)
+                textSize = 15f
+                background = android.graphics.drawable.InsetDrawable(
+                    host.ripple(colors, colors.cover, 12, colors.edge), dp(2))
+                if (includeIcon) {
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.journal_book, 0, 0, 0)
+                    compoundDrawableTintList = android.content.res.ColorStateList.valueOf(colors.ink)
+                    compoundDrawablePadding = dp(5)
+                }
+                inset(if (includeIcon) 12 else 10, 6)
+            }, WRAP_CONTENT, WRAP_CONTENT)
+        }
         if (tab != 2) action(R.id.open_search, R.string.nav_search, R.drawable.search_lens, colors.tileTwo) {
             (host as? MainActivity)?.switchTab(2)
         }
@@ -311,7 +342,7 @@ internal class CalendarScreen(
         val shell = FrameLayout(host)
         shell.background = host.panel(colors, colors.cover, colors.radius, 4)
         shell.setPadding(dp(2), dp(2), dp(6), dp(6))
-        val coverHeight = if (compact) (config.screenHeightDp / 4).coerceIn(76, 112) else 148
+        val coverHeight = config.coverHeight(page.mode, compact)
         val height = dp((coverHeight * config.fontScale.coerceAtLeast(1f)).toInt())
         if (!page.yearView) {
             val weekly = page.mode == CalendarMode.WEEK
@@ -389,9 +420,16 @@ internal class CalendarScreen(
             tab.inset(4, 5)
             tabs.addView(tab, dp((50 * config.fontScale.coerceAtLeast(1f)).toInt()), WRAP_CONTENT)
         }
+        val tight = width < 350
         val actions = row()
-        actions.addView(button(string(R.string.today), false, goToday).apply { id = R.id.go_today })
-        actions.gap(5)
+        actions.addView(button(string(R.string.today), false) {
+            if (shownPage.mode == CalendarMode.MONTH && shownPage.date == shownToday) openAgenda()
+            else goToday()
+        }.apply {
+            id = R.id.go_today
+            if (tight) inset(7, 5)
+        })
+        actions.gap(if (tight) 3 else 5)
         for (step in listOf(-1, 1)) {
             val backward = step == -1
             val arrow = ImageButton(host).apply {
@@ -409,7 +447,10 @@ internal class CalendarScreen(
             actions.addView(arrow, dp(48), dp(48))
             if (backward) actions.gap(4)
         }
-        return if (width / config.fontScale.coerceAtLeast(1f) < 350) column().apply {
+        // Keep the first appointments in view when both groups fit at the current text size.
+        tabs.measure(0, 0)
+        actions.measure(0, 0)
+        return if (tabs.measuredWidth + actions.measuredWidth + dp(6) > dp(width)) column().apply {
             addView(tabs, WRAP_CONTENT, WRAP_CONTENT)
             gap(6)
             addView(actions, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
@@ -424,6 +465,8 @@ internal class CalendarScreen(
         val active = page.date == today && !page.yearView
         body.findViewById<Button>(R.id.go_today).apply {
             isSelected = active
+            contentDescription = string(if (active && page.mode == CalendarMode.MONTH)
+                R.string.today_agenda else R.string.go_to_today)
             setTextColor(if (active) colors.onHighlight else colors.ink)
             background = host.ripple(colors, if (active) colors.highlight else colors.tileTwo, colors.controlRadius, colors.edge)
         }

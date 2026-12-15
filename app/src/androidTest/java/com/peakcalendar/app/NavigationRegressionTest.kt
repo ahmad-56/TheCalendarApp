@@ -68,6 +68,54 @@ class NavigationRegressionTest {
         }
     }
 
+    @Test fun interruptedSwipeReturnsToCalendarAndReducedMotionDisablesSliding() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val runner = InstrumentationRegistry.getInstrumentation()
+            runner.waitForIdleSync()
+            scenario.onActivity { host ->
+                val root = host.findViewById<View>(R.id.outer)
+                val page = host.findViewById<View>(R.id.calendar_page)
+                val journal = host.findViewById<View>(R.id.journal_scroll)
+                val prefs = host.getSharedPreferences("appearance", 0)
+                val original = prefs.getBoolean("reduceMotion", false)
+                val down = SystemClock.uptimeMillis()
+                fun send(action: Int, fraction: Float) {
+                    val direction = if (root.layoutDirection == View.LAYOUT_DIRECTION_LTR) fraction else 1f - fraction
+                    val touch = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                        root.width * direction, root.height * .47f, 0)
+                    try { root.dispatchTouchEvent(touch) } finally { touch.recycle() }
+                }
+                try {
+                    prefs.edit().putBoolean("reduceMotion", false).apply()
+                    send(MotionEvent.ACTION_DOWN, .85f)
+                    send(MotionEvent.ACTION_MOVE, .65f)
+                    send(MotionEvent.ACTION_MOVE, .48f)
+                    if (host.motionAllowed()) {
+                        assertTrue(journal.isShown)
+                        assertTrue(kotlin.math.abs(page.translationX) > root.width * .3f)
+                        assertTrue(page.translationX * journal.translationX < 0)
+                    }
+                    send(MotionEvent.ACTION_CANCEL, .48f)
+                    send(MotionEvent.ACTION_DOWN, .85f)
+                    send(MotionEvent.ACTION_CANCEL, .85f)
+                    assertTrue(page.isShown)
+                    assertFalse(journal.isShown)
+                    assertEquals(0f, page.translationX, 0f)
+                    prefs.edit().putBoolean("reduceMotion", true).apply()
+                    host.findViewById<View>(R.id.journal).performClick()
+                    assertTrue(journal.isShown)
+                    assertFalse(page.isShown)
+                    assertEquals(0f, journal.translationX, 0f)
+                    host.findViewById<View>(R.id.page_back).performClick()
+                    assertTrue(page.isShown)
+                    assertFalse(journal.isShown)
+                } finally {
+                    prefs.edit().putBoolean("reduceMotion", original).apply()
+                }
+            }
+        }
+    }
+
     @Test fun swipingBothWaysKeepsTheMainCalendarAndIconShortcuts() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val runner = InstrumentationRegistry.getInstrumentation()
@@ -79,7 +127,9 @@ class NavigationRegressionTest {
             runner.waitForIdleSync()
             scenario.onActivity { host ->
                 val root = host.findViewById<View>(R.id.outer)
-                assertTrue(root.findViewById<View>(R.id.journal) is ImageButton)
+                val journal = root.findViewById<TextView>(R.id.journal)
+                assertTrue(journal.isClickable && journal.isShown)
+                assertEquals(host.getString(R.string.journal), journal.text.toString())
                 assertTrue(root.findViewById<View>(R.id.open_search) is ImageButton)
                 assertFalse(root.descendants().filterIsInstance<TextView>().any { it.text == host.getString(R.string.nav_search) })
                 val month = root.descendants().filterIsInstance<MonthGrid>().single()
@@ -97,9 +147,17 @@ class NavigationRegressionTest {
                 val root = host.findViewById<View>(R.id.outer)
                 drag(root, root.layoutDirection != View.LAYOUT_DIRECTION_LTR)
                 assertTrue(root.findViewById<View>(R.id.calendar_scroll).isShown)
-                assertFalse(root.findViewById<View>(R.id.journal_scroll).isShown)
                 assertTrue(selected.isShown && selected.isSelected)
             }
+            var settled = false
+            val deadline = SystemClock.elapsedRealtime() + 5000
+            while (!settled && SystemClock.elapsedRealtime() < deadline) {
+                scenario.onActivity { host ->
+                    settled = !host.findViewById<View>(R.id.journal_scroll).isShown
+                }
+                if (!settled) SystemClock.sleep(40)
+            }
+            assertTrue(settled)
         }
     }
 

@@ -13,11 +13,13 @@ internal fun List<CalendarEvent>.compactAgenda(): List<CalendarEvent> {
     return listOf(first(), star)
 }
 
-internal fun Context.agendaLine(event: CalendarEvent, day: LocalDate): String {
-    val time = when {
-        event.start == null -> getString(R.string.all_day)
-        event.date < day -> getString(R.string.ongoing_event)
-        else -> timeLabel(event.start)
-    }
-    return "$time · ${event.agendaTitle}"
+/** A multi-day event has one start time, even when it appears in several agendas. */
+internal fun Context.agendaTime(event: CalendarEvent, day: LocalDate): String = when {
+    event.start == null -> getString(R.string.all_day)
+    event.date == day -> timeLabel(event.start)
+    event.endDate == day && event.end != null -> getString(R.string.agenda_ends_at, timeLabel(event.end))
+    else -> getString(R.string.ongoing_event)
 }
+
+internal fun Context.agendaLine(event: CalendarEvent, day: LocalDate) =
+    "${agendaTime(event, day)} · ${event.agendaTitle}"

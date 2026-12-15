@@ -35,19 +35,7 @@ internal class AgendaPanel(
             addView(title)
             addView(dayLabel)
         }, LayoutParams(0, -2, 1f))
-        heading.addView(Button(context).apply {
-            id = R.id.add_event
-            text = "+"
-            contentDescription = resources.getString(R.string.add_event)
-            textSize = 25f
-            typeface = resources.getFont(R.font.dm_sans)
-            includeFontPadding = false
-            setPadding(0, 0, 0, 0)
-            setTextColor(colors.onHighlight)
-            background = context.ripple(colors, colors.highlight, 24)
-            useAgendaPress()
-            onCalendarClick { edit(null) }
-        }, context.dp(48), context.dp(48))
+        heading.addView(context.addEventAction(colors) { edit(null) })
         addView(heading)
         empty.apply {
             gravity = Gravity.CENTER

@@ -127,4 +127,7 @@
     <string name="permission_alarms_on">Exact alarms · Allowed</string>
     <string name="permission_alarms_off">Exact alarms · Allow precise reminders</string>
     <string name="reduce_motion">Reduce motion</string>
+    <string name="find_in_peak">Find</string>
+    <string name="today_agenda">Open today’s agenda</string>
+    <string name="go_to_today">Go to today</string>
 </resources>

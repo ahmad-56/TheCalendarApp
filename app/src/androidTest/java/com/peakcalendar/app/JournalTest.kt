@@ -30,7 +30,10 @@ class JournalTest {
                 scenario.onActivity { host ->
                     host.findViewById<View>(R.id.journal).performClick()
                     assertTrue(host.findViewById<View>(R.id.journal).isSelected)
-                    assertFalse(host.findViewById<View>(R.id.calendar_scroll).isShown)
+                    // Both pages are drawn during the transition. Only Journal is interactive.
+                    assertTrue(host.findViewById<View>(R.id.journal_scroll).isShown)
+                    assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                        host.findViewById<View>(R.id.calendar_page).importantForAccessibility)
                     host.findViewById<View>(R.id.journal_date).performClick()
                     host.fragmentManager.executePendingTransactions()
                     val picker = host.fragmentManager.findFragmentByTag("journal-date") as EventDatePicker

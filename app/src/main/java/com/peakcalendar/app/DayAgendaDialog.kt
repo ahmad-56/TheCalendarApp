@@ -53,7 +53,7 @@ class DayAgendaDialog : DialogFragment() {
         shell.addView(LinearLayout(host).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(host.label(getString(R.string.your_agenda), 23, style.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(action("+", R.string.add_event) { edit(null) })
+            addView(host.addEventAction(style) { edit(null) })
             addView(action("×", R.string.done, ::dismiss))
         })
         tabs = emptyList()
@@ -143,11 +143,7 @@ class DayAgendaDialog : DialogFragment() {
             return
         }
         entries.forEach { event ->
-            val time = when {
-                event.start == null -> getString(R.string.all_day)
-                event.date < date -> getString(R.string.ongoing_event)
-                else -> host.timeLabel(event.start)
-            }
+            val time = host.agendaTime(event, date)
             val row = LinearLayout(host).apply {
                 gravity = Gravity.TOP
                 minimumHeight = host.dp(52)

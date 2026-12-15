@@ -86,6 +86,8 @@ internal class JournalScreen(
         page.setPadding(dp(16), dp(4), dp(16), dp(24))
         heading = label("", 24, style.ink, true).apply {
             id = R.id.journal_date
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.section_down, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.ink)
             minimumHeight = dp(48)
             gravity = Gravity.CENTER_VERTICAL
             isFocusable = true
@@ -142,9 +144,12 @@ internal class JournalScreen(
         }
         page.below(line().apply {
             grow(notesToggle)
-            addView(journalIcon(style, R.drawable.note_plus, R.string.journal_new, style.tileOne) {
-                edit(null)
-            }.apply { id = R.id.journal_new }, dp(48), dp(48))
+            addView(peakButton(style, getString(R.string.journal_new)) { edit(null) }.apply {
+                id = R.id.journal_new
+                setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.note_plus, 0, 0, 0)
+                compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.ink)
+                background = ripple(style, style.tileOne, style.controlRadius, style.edge)
+            })
         }, 16)
         entries = column().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         page.below(entries, 4)

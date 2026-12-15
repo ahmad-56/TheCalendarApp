@@ -178,13 +178,26 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         }
     }
 
+    private var previewDay: LocalDate? = null
+
+    internal fun prepareJournalSwipe() {
+        previewDay = page.date
+        journalScreen.show(page.date, style)
+    }
+
+    internal fun cancelJournalSwipe() {
+        if (previewDay != null) journalScreen.pause()
+        previewDay = null
+    }
+
     internal fun openJournal(day: LocalDate) {
         registerBack()
         if (searching) searchScreen.pause()
         searching = false
         searchOrigin = null
         journalDay = day
-        journalScreen.show(day, style)
+        if (previewDay != day) journalScreen.show(day, style)
+        previewDay = null
         screen.selectTab(1)
     }
 
