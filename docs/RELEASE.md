@@ -1,6 +1,16 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.8** (version code **10**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.9** (version code **11**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+
+## Evaluation evidence · 16 December 2026
+
+### 0.2.9 · Event sheets and agenda
+
+- Every month shows cards for the selected date and the next day. The [agenda](screenshots/0.2.9/agenda.png) uses the Key dates sheet design and opens [event details](screenshots/0.2.9/summary.png) before editing. [Week](screenshots/0.2.9/scroll.png) scrolls as one page.
+- The [compact editor](screenshots/0.2.9/editor.png) keeps Save visible. More options reveals location, color, notes, preparation, extra reminders and templates. The [star](screenshots/0.2.9/star.png) fills on tap. Reduce motion skips the bounce and brief [gold sweep](screenshots/0.2.9/shimmer.png) behind the title. Both the star and × have 48 dp touch targets.
+- App source at `3e0e9a9`. The APK at `build/evaluation/0.2.9/Peak-Calendar-0.2.9.apk` matches the isolated emulator install and uses the same signing certificate as 0.2.8. SHA-256 is `eb48ee96739960e4314782013e25b1977e75770c5d5005e5379dca45ada0a745`.
+- [Month](screenshots/0.2.9/gold.png) marks starred dates in gold. [Journal](screenshots/0.2.9/journal.png) and [Search](screenshots/0.2.9/search.png) carry a beta label.
+- The final build passed 37 unit tests and all 48 Android tests in one run on API 37. Lint reported 0 errors and 38 warnings. Cold start took 2.66 seconds after an earlier timeout during compilation. Check launch time on physical phones before release.
 
 ## Evaluation evidence · 15 December 2026
 

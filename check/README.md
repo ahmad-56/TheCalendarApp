@@ -1,11 +1,11 @@
 # Peak Calendar · Motion and interaction check
 
-Checked items are in the 0.2.8 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Checked items are in the 0.2.9 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
 
 ## Before Phase B · Finding the next action
 
 - [x] **Home**. Replace counts alone with two day lists. Show all-day and timed events from visible calendars, stars, colors and counts. Make the titles readable before a tap. Keep the full sheet a tap away for notes and locations.
-- [x] **Calendar navigation**. Preserve the selected date across modes. Keep Today and Tomorrow in Month. Let Today open the agenda when the current month is already on today.
+- [x] **Calendar navigation**. Preserve the selected date across modes. Show the selected day and the next day side by side in every month. Let Today open the agenda when the current month is already on today.
 - [x] **Getting started**. Show Add event beside the heading and Import calendar when there are no visible events. Keep the import preview and system file picker.
 - [x] **Journal and Search**. Label Journal and New note. Keep Search as a magnifier and make the Journal date shortcut visible. Follow the finger between screens, restore the original page on cancellation and respect Reduce motion.
 - [x] **Event details and reminders**. Use the end time on the last day of an overnight appointment in the day lists, sheet, evening summary and agenda widget when known. Keep the Now bar pinned to Calendar.
@@ -19,13 +19,13 @@ Checked items are in the 0.2.8 evaluation build. Open boxes are follow-up work. 
 3. [x] **Expanding sections** for Settings, file import help, Written notes and extra event fields. Rotate the disclosure arrow and update the expanded state for screen readers.
 4. [x] **Drawn check** for successful saves and completed imports. Keep different symbols for errors, deletion and work in progress.
 5. [x] **Toast transitions** for entry, replacement and dismissal. Keep one message, the red deletion treatment, Undo and accessible timeouts.
-6. [x] **Icon changes** for open sections, search or clear, and the starred event state. Settings switches keep their standard checked semantics.
+6. [x] **Icon changes** for open sections, search or clear, and the starred event state. The borderless star fills immediately and bounces once. Sweep gold behind the title for 620 ms when starred. Month marks starred dates in gold. Cancel the previous animation on repeat taps. Settings switches keep their standard checked semantics.
 7. [x] **Loading and reveal** for the calendar, private Journal thumbnails and slower searches. Show placeholders only when there is work to wait for.
 8. [x] **Field-level error feedback** for a missing title, an invalid end date or time and an invalid reminder. Keep the reason readable and bring the affected field into view.
 
 ## Week and Year
 
-- [x] **Week** shows seven daily groups and marks event dates with an underline. Tap a date to scroll or a conflict to inspect its times.
+- [x] **Week** shows seven daily groups and marks event dates with an underline. Tap a date to scroll the page to it or a conflict to inspect its times.
 - [x] **Find time** checks visible calendars and opens a draft for 30, 60 or 90 minutes. Conflicts are rechecked before saving.
 - [x] **Year** follows the displayed year and lists starred events in Key dates. Back restores the previous Year position.
 - [x] **Sheets** use short headings and controls. Calendar scope is available to screen readers.

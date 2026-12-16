@@ -12,7 +12,7 @@ Today and Tomorrow stay in Month. Week and Year each have one main action. Keep 
 
 ## Week
 
-Keep the illustrated landscape and show the full week range, including both months or years when needed. Use the chosen first weekday. Underline dates with events in the seven-day strip. A tap highlights that day and scrolls to it. Keep the other six days reachable, including empty ones.
+Keep the illustrated landscape and show the full week range, including both months or years when needed. Use the chosen first weekday. Underline dates with events in the seven-day strip. A tap highlights that day and scrolls the whole page to its card. The week heading and all seven days share one scroll area. Keep the other six days reachable, including empty ones.
 
 **Find time** shows the first matching opening on the selected day. When none fits, the card shows the first remaining opening in the displayed week and names the day. The card disappears for past weeks.
 
@@ -48,4 +48,4 @@ Retain the year illustration, progress bar and all twelve equal-sized month tile
 
 Use the [Month design](DESIGN.md) as the reference. Keep DM Sans, Rubik headings, the dotted paper background, 16 dp cards, 10 dp controls and crisp offset shadows. A trail and cabin distinguish Week. A summit flag distinguishes Year. Carry Sorbet, Citrus and Midnight through both. Use the same themed sheets and respect reduced motion and vibration settings.
 
-Keep date navigation within reach as the weekly agenda scrolls. In [landscape](screenshots/0.2.7/landscape.png), the week strip and Find time sit on the left and the agenda on the right. Let the year grid gain columns as space allows. Prioritize 48 dp targets, readable wrapping and spoken labels for the selected day, conflicts, duration and countdowns.
+Scroll back to the week strip to select another date. In [landscape](screenshots/0.2.7/landscape.png), the week strip and Find time sit on the left and the agenda on the right. Let the year grid gain columns as space allows. Prioritize 48 dp targets, readable wrapping and spoken labels for the selected day, conflicts, duration and countdowns.
