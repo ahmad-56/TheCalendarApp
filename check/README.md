@@ -69,6 +69,7 @@ Preview major visual changes before implementation. Share a tested APK and updat
 
 ## Ideas on hold
 
+- **Widget fonts and alignment** — Try drawing DM Sans and Rubik Bold alongside the artwork on Android Canvas at the size each launcher provides. Compare pinned widgets with the previews on Pixel Launcher and Samsung One UI. Keep the live date fields until the prototype passes midnight, reboot and time zone checks and TalkBack reads the full date.
 - Confetti is reserved for a possible meaningful Journal milestone. Keep normal saves quiet.
 - Revisit avatar groups when calendar sharing exists. Use tap interactions on phones.
 - Leave out card stack hover, Learn more hover, animated text reveals, shimmer text and organic shimmer. They compete with dates and event titles.
