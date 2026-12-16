@@ -48,7 +48,15 @@ class MotionRegressionTest {
     @Test fun clearTextAndResetFiltersAreIndependent() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->
+                host.openJournal(LocalDate.now())
+                fun checkBadge() {
+                    val scroll = host.findViewById<android.widget.ScrollView>(R.id.journal_scroll)
+                    val page = scroll.getChildAt(0) as android.view.ViewGroup
+                    assertEquals("Beta Version", (page.getChildAt(0) as TextView).text.toString())
+                }
+                checkBadge()
                 host.findViewById<View>(R.id.open_search).performClick()
+                checkBadge()
                 host.findViewById<EditText>(R.id.search_input).setText("Birthday")
                 host.pickedDate(true, LocalDate.now())
                 val reset = host.findViewById<View>(R.id.reset_filters)
@@ -83,6 +91,12 @@ class MotionRegressionTest {
                 assertTrue(star.isChecked)
                 assertNull(star.background)
                 assertNotSame(outline, star.foreground)
+                val row = star.parent as EventTitleRow
+                assertEquals(host.motionAllowed(), row.isShimmering)
+                star.performClick()
+                assertFalse(row.isShimmering)
+                star.performClick()
+                assertTrue(star.isChecked)
             }
             scenario.recreate()
             scenario.onActivity { host ->

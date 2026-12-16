@@ -37,6 +37,7 @@ internal class MonthGrid(
     private val firstEpochDay = firstDay.toEpochDay()
     private val buttons = mutableMapOf<LocalDate, DateButton>()
     private var counts = IntArray(0)
+    private var stars = IntArray(0)
     private var indexedEvents: List<CalendarEvent>? = null
     private var describedToday: LocalDate? = null
     private val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
@@ -80,11 +81,16 @@ internal class MonthGrid(
         if (eventsChanged) {
             indexedEvents = events
             counts = events.countsByDay(firstDay, lastDay)
+            if (page.mode == CalendarMode.MONTH) stars = events.countsByDay(firstDay, lastDay, starredOnly = true)
         }
         describedToday = today
         for ((date, button) in buttons) {
             val selected = date == page.date
+            val index = (date.toEpochDay() - firstEpochDay).toInt()
+            val starred = page.mode == CalendarMode.MONTH && stars[index] > 0
             val fill = when {
+                starred && date.month != page.month.month -> if (colors.dark) 0xff685436.toInt() else 0xffffebba.toInt()
+                starred -> STAR_GOLD
                 selected && page.mode == CalendarMode.WEEK -> colors.highlight
                 selected && date == today -> colors.highlight
                 selected && page.dayPicked -> colors.tileOne
@@ -92,22 +98,31 @@ internal class MonthGrid(
                 else -> colors.paper
             }
             val ink = when {
+                starred && date.month == page.month.month -> STAR_INK
+                starred -> if (colors.dark) 0xffffe6aa.toInt() else 0xff6c5631.toInt()
                 selected && page.mode == CalendarMode.WEEK -> colors.onHighlight
                 selected && date == today -> colors.onHighlight
                 date.month != page.month.month -> colors.muted
                 else -> colors.ink
             }
-            val count = counts[(date.toEpochDay() - firstEpochDay).toInt()]
+            val count = counts[index]
             if (refreshDescriptions) {
                 val full = date.format(format)
                 val name = if (date == today) resources.getString(R.string.today_date, full) else full
-                val description = if (count == 0) name else
+                val summary = if (count == 0) name else
                     name + ", " + resources.getQuantityString(R.plurals.event_count, count, count)
+                val description = if (starred) summary + ", " + resources.getString(R.string.has_starred_event) else summary
                 if (button.contentDescription != description) button.contentDescription = description
             }
             button.isSelected = selected
-            button.bind(fill, ink, selected || date == today, underline = count > 0)
+            button.bind(fill, ink, selected || date == today, underline = count > 0,
+                selectedStar = starred && selected)
         }
+    }
+
+    companion object {
+        val STAR_GOLD = 0xffffcc53.toInt()
+        private val STAR_INK = 0xff282117.toInt()
     }
 
     private fun cell(text: String, size: Int, ink: Int) = context.label(text, size, ink).apply {
@@ -124,14 +139,20 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
     private val depth = context.dp(2)
     private var fill = palette.paper
     private var emphasized = false
+    private var selectedStar = false
 
     private fun face(pressed: Boolean = false, focused: Boolean = false): LayerDrawable {
         val offset = if (pressed) depth else 0
         val x = context.dp(2)
         val y = context.dp(3)
         val radius = palette.controlRadius
-        val outline = when { focused || emphasized -> palette.edge; adjacent -> palette.rule; else -> palette.muted }
-        val thickness = when { focused -> 3; emphasized -> 2; else -> 1 }
+        val outline = when {
+            selectedStar -> 0xff442d0f.toInt()
+            focused || emphasized -> palette.edge
+            adjacent -> palette.rule
+            else -> palette.muted
+        }
+        val thickness = when { focused || selectedStar -> 3; emphasized -> 2; else -> 1 }
         val front = context.shape(fill, radius).apply { setStroke(context.dp(thickness), outline) }
         val shadow = context.shape(if (adjacent) palette.rule else palette.shadow, radius)
         return LayerDrawable(arrayOf(shadow, front)).apply {
@@ -141,8 +162,9 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
         }
     }
 
-    fun bind(color: Int, ink: Int, strong: Boolean, underline: Boolean) {
-        if (background !is StateListDrawable || fill != color || emphasized != strong) {
+    fun bind(color: Int, ink: Int, strong: Boolean, underline: Boolean, selectedStar: Boolean) {
+        if (background !is StateListDrawable || fill != color || emphasized != strong || this.selectedStar != selectedStar) {
+            this.selectedStar = selectedStar
             fill = color
             emphasized = strong
             typeface = Typeface.create(resources.getFont(R.font.dm_sans_medium), if (strong) Typeface.BOLD else Typeface.NORMAL)

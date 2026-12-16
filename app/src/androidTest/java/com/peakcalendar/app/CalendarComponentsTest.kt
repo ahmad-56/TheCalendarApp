@@ -82,7 +82,9 @@ class CalendarComponentsTest {
                 assertTrue(views.filterIsInstance<android.widget.TextView>().any { it.text == host.timeLabel(java.time.LocalTime.of(7, 30)) })
                 views.filterIsInstance<Button>().single { it.text == host.getString(R.string.done) }.performClick()
                 editor.childFragmentManager.executePendingTransactions()
-                assertEquals(host.getString(R.string.reminder_choice, ReminderPickerDialog.label(host, 90)), field.text.toString())
+                val lead = ReminderPickerDialog.label(host, 90)
+                assertEquals(lead, field.text.toString())
+                assertEquals(host.getString(R.string.reminder_choice, lead), field.contentDescription)
                 assertEquals(66, picker().dialog.findViewById<android.widget.SeekBar>(R.id.reminder_slider).progress)
             }
         }
@@ -157,6 +159,16 @@ class CalendarComponentsTest {
                 .getQuantityString(R.plurals.event_count, 2, 2)))
             month.update(CalendarPage(today), today, listOf(meeting))
             assertEquals(listOf(selected), buttons.filter { it.paint.isUnderlineText })
+            val star = meeting.copy(starred = true, endDate = today.plusDays(1))
+            month.update(CalendarPage(today), today, listOf(star))
+            selected.draw(Canvas(bitmap))
+            assertEquals(MonthGrid.STAR_GOLD, bitmap.getPixel(size / 4, size / 3))
+            val label = instrumentation.targetContext.getString(R.string.has_starred_event)
+            assertEquals(2, buttons.count { it.contentDescription.contains(label) })
+            month.update(CalendarPage(today), today, listOf(meeting))
+            selected.draw(Canvas(bitmap))
+            assertEquals(style.highlight, bitmap.getPixel(size / 4, size / 3))
+            assertTrue(selected.paint.isUnderlineText)
             month.update(CalendarPage(today), today, emptyList())
             assertFalse(buttons.any { it.paint.isUnderlineText })
             val week = MonthGrid(instrumentation.targetContext, CalendarPage(today, CalendarMode.WEEK), today,

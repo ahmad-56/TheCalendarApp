@@ -1,5 +1,7 @@
 <resources>
     <string name="nav_calendar">Calendar</string>
+    <string name="beta_version">Beta Version</string>
+    <string name="has_starred_event">Starred event</string>
     <string name="short_brand">Peak</string>
     <string name="preferences_title">Preferences</string>
     <string name="section_expanded">Expanded</string>

@@ -12,6 +12,11 @@ internal fun Context.stack(pad: Int = 0) = LinearLayout(this).apply {
     setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
 }
 
+internal fun LinearLayout.addBetaLabel(style: CalendarStyle) {
+    val label = context.planTag(style, context.getString(R.string.beta_version), style.tileTwo)
+    addView(label, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = context.dp(8) })
+}
+
 internal fun Context.line() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
 internal fun LinearLayout.grow(view: View, gap: Int = 0) = addView(view,
     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = context.dp(gap) })

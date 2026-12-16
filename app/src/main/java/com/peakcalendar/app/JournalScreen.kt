@@ -84,6 +84,7 @@ internal class JournalScreen(
     private fun buildPage() = with(host) {
         page = column()
         page.setPadding(dp(16), dp(4), dp(16), dp(24))
+        page.addBetaLabel(style)
         heading = label("", 24, style.ink, true).apply {
             id = R.id.journal_date
             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.section_down, 0)

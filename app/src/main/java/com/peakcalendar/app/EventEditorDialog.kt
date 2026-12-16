@@ -128,9 +128,9 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             id = R.id.event_title_field
             hint = getString(R.string.event_title)
         }
-        starField = starToggle(data.getBoolean("starred"))
-        fields.addView(row().apply {
-            flex(nameField)
+        val titleRow = EventTitleRow(ctx, style, nameField)
+        starField = starToggle(data.getBoolean("starred"), titleRow)
+        fields.addView(titleRow.apply {
             gap(8)
             addView(starField, dp(48), dp(48))
         })
@@ -270,7 +270,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    private fun starToggle(checked: Boolean) = CheckBox(ctx).apply {
+    private fun starToggle(checked: Boolean, titleRow: EventTitleRow) = CheckBox(ctx).apply {
         id = R.id.star_event
         contentDescription = getString(R.string.star_event)
         buttonDrawable = null
@@ -288,6 +288,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         setOnCheckedChangeListener { _, on ->
             calendarHaptic()
             sync()
+            titleRow.onStarChanged(on)
             bounce?.cancel()
             scaleX = 1f
             scaleY = 1f

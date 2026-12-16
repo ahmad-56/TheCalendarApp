@@ -125,6 +125,8 @@ internal class SearchScreen(private val host: MainActivity, private val store: E
         val scroll = findViewById<ScrollView>(R.id.journal_scroll)
         scroll.removeAllViews()
         val page = stack(16)
+        page.setPadding(dp(16), dp(4), dp(16), dp(24))
+        page.addBetaLabel(style)
         scroll.addView(page)
         val action = ImageButton(host).apply {
             id = R.id.search_action

@@ -60,11 +60,12 @@ internal fun List<CalendarEvent>.byDay(first: LocalDate, last: LocalDate): Map<L
     return groups
 }
 
-internal fun List<CalendarEvent>.countsByDay(first: LocalDate, last: LocalDate): IntArray {
+internal fun List<CalendarEvent>.countsByDay(first: LocalDate, last: LocalDate, starredOnly: Boolean = false): IntArray {
     val firstDay = first.toEpochDay()
     val lastDay = last.toEpochDay()
     val changes = IntArray((lastDay - firstDay).toInt() + 2)
     for (event in this) {
+        if (starredOnly && !event.starred) continue
         val start = maxOf(firstDay, event.date.toEpochDay())
         val end = minOf(lastDay, event.endDate.toEpochDay())
         if (start <= end) {
