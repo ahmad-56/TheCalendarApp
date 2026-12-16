@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The square paper sets the bounds. The three rows follow the face of the folded page. -->
+    <!-- The square paper sets the bounds. All three lines share the center of the page, excluding its shadow. -->
     <RelativeLayout android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants">
         <ImageView android:id="@+id/widget_art"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -9,38 +9,23 @@
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_alignStart="@id/widget_art" android:layout_alignEnd="@id/widget_art"
             android:layout_alignTop="@id/widget_art" android:layout_alignBottom="@id/widget_art"
-            android:layoutDirection="ltr" android:orientation="vertical" android:weightSum="200">
-            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="42" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-                android:layout_weight="24" android:weightSum="200">
-                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="31" />
+            android:layoutDirection="ltr" android:baselineAligned="false" android:weightSum="200">
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="16" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="164" android:orientation="vertical" android:weightSum="200">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="35" />
                 <TextClock android:id="@+id/widget_weekday" style="@style/WidgetDateLettering"
-                    android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="116"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="31"
                     android:textDirection="locale" android:format12Hour="?attr/widgetWeekdayPattern" android:format24Hour="?attr/widgetWeekdayPattern" />
-            </LinearLayout>
-            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-                android:layout_weight="82" android:weightSum="200">
-                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="19" />
-                <!-- Enlarge the visible digits within their line box to match the printed calendar face. -->
                 <TextClock android:id="@+id/widget_number" style="@style/WidgetDateLettering"
-                    android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="118"
-                    android:scaleX="1.49" android:scaleY="1.34"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="90"
+                    android:fontFamily="@font/rubik_bold"
                     android:textDirection="locale" android:format12Hour="dd" android:format24Hour="dd" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-                android:layout_weight="22" android:weightSum="200">
-                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="16" />
                 <TextClock android:id="@+id/widget_month" style="@style/WidgetDateLettering"
-                    android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="112"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="26"
                     android:textDirection="locale" android:format12Hour="?attr/widgetMonthPattern" android:format24Hour="?attr/widgetMonthPattern" />
             </LinearLayout>
         </LinearLayout>
     </RelativeLayout>
-    <!-- One live, full-date label is also the tap target for opening Today. -->
-    <TextClock android:id="@+id/widget_card"
-        android:layout_width="match_parent" android:layout_height="match_parent"
-        android:format12Hour="EEEE, d MMMM yyyy" android:format24Hour="EEEE, d MMMM yyyy"
-        android:gravity="center" android:textColor="@android:color/transparent"
-        android:importantForAccessibility="yes" />
+    <include layout="@layout/widget_open_today" />
 </merge>

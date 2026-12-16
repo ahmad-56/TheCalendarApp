@@ -299,6 +299,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         style = palette
         preferences.edit().putString("palette", palette.name).apply()
         DateWidget.refresh(this)
+        DailyAgendaWidget.refresh(this)
         render()
         journalDay?.let { journalScreen.show(it, style) }
         if (searching) searchScreen.show(style)

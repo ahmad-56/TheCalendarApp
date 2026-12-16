@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.*
 import android.net.Uri
 import android.os.Build
+import android.view.Gravity
+import android.view.View
 import android.widget.RemoteViews
 import java.time.*
 
@@ -102,15 +104,41 @@ class DailyAgendaWidget : AppWidgetProvider() {
         internal fun render(c: Context, day: LocalDate, events: List<CalendarEvent>) {
             val widgets = ids(c)
             if (widgets.isEmpty()) return
-            val views = RemoteViews(c.packageName, R.layout.agenda_widget)
+            AppWidgetManager.getInstance(c).updateAppWidget(widgets, views(c, day, events))
+        }
+
+        internal fun views(
+            c: Context, day: LocalDate, events: List<CalendarEvent>, style: CalendarStyle = c.currentCalendarStyle()
+        ) = RemoteViews(c.packageName, R.layout.agenda_widget).apply {
+            setInt(R.id.widget_shadow, "setColorFilter", style.shadow)
+            setInt(R.id.widget_outline, "setColorFilter", style.edge)
+            setInt(R.id.widget_surface, "setColorFilter", style.surface)
+            setInt(R.id.widget_badge, "setColorFilter", style.cover)
+            setTextColor(R.id.widget_heading, style.ink)
+            setTextColor(R.id.widget_empty, style.muted)
+            setTextColor(R.id.widget_count, style.ink)
+            setTextViewText(R.id.widget_count, events.size.toString())
             val count = c.resources.getQuantityString(R.plurals.event_count, events.size, events.size)
-            views.setTextViewText(R.id.widget_heading, c.getString(R.string.tomorrow) + " · " + count)
-            val lines = events.compactAgenda().joinToString("\n") { event ->
-                listOf(c.agendaLine(event, day).take(180), event.prepNote.take(150)).filter { it.isNotBlank() }.joinToString("\n")
+            setContentDescription(R.id.widget_count, count)
+            setViewVisibility(R.id.widget_empty, if (events.isEmpty()) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.widget_rows, if (events.isEmpty()) View.GONE else View.VISIBLE)
+            removeAllViews(R.id.widget_rows)
+            for (event in events.compactAgenda()) {
+                addView(R.id.widget_rows, RemoteViews(c.packageName, R.layout.agenda_widget_row).apply {
+                    setTextViewText(R.id.widget_time, c.agendaTime(event, day))
+                    setTextColor(R.id.widget_time, style.ink)
+                    setInt(R.id.widget_event_color, "setColorFilter", event.displayColor)
+                    setTextViewText(R.id.widget_event_title, event.agendaTitle.take(180))
+                    setTextColor(R.id.widget_event_title, style.ink)
+                    val hasNote = event.prepNote.isNotBlank()
+                    val gravity = if (hasNote) Gravity.BOTTOM else Gravity.CENTER_VERTICAL
+                    setInt(R.id.widget_event_title, "setGravity", Gravity.START or gravity)
+                    setTextViewText(R.id.widget_prep, event.prepNote.take(150))
+                    setTextColor(R.id.widget_prep, style.muted)
+                    setViewVisibility(R.id.widget_prep, if (hasNote) View.VISIBLE else View.GONE)
+                })
             }
-            views.setTextViewText(R.id.widget_events, lines.ifEmpty { c.getString(R.string.no_events) })
-            views.setOnClickPendingIntent(R.id.widget_agenda, DailyAgenda.open(c, day, true))
-            AppWidgetManager.getInstance(c).updateAppWidget(widgets, views)
+            setOnClickPendingIntent(R.id.widget_agenda, DailyAgenda.open(c, day, true))
         }
     }
 }

@@ -4,8 +4,6 @@
     <attr name="widgetShadow" format="color" />
     <attr name="widgetSheet" format="color" />
     <attr name="widgetBand" format="color" />
-    <attr name="widgetSide" format="color" />
-    <attr name="widgetFold" format="color" />
     <attr name="widgetRingEdge" format="color" />
     <attr name="widgetWeekdayPattern" format="string" />
     <attr name="widgetMonthPattern" format="string" />
@@ -15,8 +13,6 @@
         <item name="widgetShadow">#28242C</item>
         <item name="widgetSheet">#FFF9E7</item>
         <item name="widgetBand">#FFDD78</item>
-        <item name="widgetSide">#FF975C</item>
-        <item name="widgetFold">#B2CE6F</item>
         <item name="widgetRingEdge">#2B2016</item>
     </style>
     <style name="DateWidgetPaper.Citrus">
@@ -28,8 +24,6 @@
         <item name="widgetShadow">#08070D</item>
         <item name="widgetSheet">#26242F</item>
         <item name="widgetBand">#F8D98F</item>
-        <item name="widgetSide">#7667A1</item>
-        <item name="widgetFold">#4D8480</item>
         <item name="widgetRingEdge">#A9A1B6</item>
     </style>
     <style name="DateWidgetPaper.Compact">
@@ -55,5 +49,24 @@
         <item name="android:autoSizeMaxTextSize">90dp</item>
         <item name="android:autoSizeStepGranularity">1dp</item>
         <item name="android:textAllCaps">true</item>
+    </style>
+
+    <style name="WidgetPanel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:src">@drawable/agenda_widget_paper</item>
+        <item name="android:scaleType">fitXY</item>
+    </style>
+    <style name="WidgetAgendaText">
+        <item name="android:fontFamily">@font/dm_sans_display</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textColor">#211F26</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9dp</item>
+        <item name="android:autoSizeMaxTextSize">15sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
     </style>
 </resources>

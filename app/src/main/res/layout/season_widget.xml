@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Anchor both clocks to the clear sky of the art, even on nonstandard launcher grids. -->
+    <RelativeLayout android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants">
+        <ImageView android:id="@+id/widget_art"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_centerInParent="true" android:contentDescription="@null"
+            android:adjustViewBounds="true" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_alignStart="@id/widget_art" android:layout_alignEnd="@id/widget_art"
+            android:layout_alignTop="@id/widget_art" android:layout_alignBottom="@id/widget_art"
+            android:layoutDirection="ltr" android:baselineAligned="false" android:weightSum="384">
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="17" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="157" android:orientation="vertical" android:weightSum="136">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="13" />
+                <TextClock android:id="@+id/widget_weekday" style="@style/WidgetDateLettering"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="23"
+                    android:gravity="start|center_vertical" android:textAllCaps="false" android:textDirection="locale"
+                    android:format12Hour="EEEE" android:format24Hour="EEEE" />
+                <TextClock android:id="@+id/widget_number" style="@style/WidgetDateLettering"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="47"
+                    android:gravity="start|center_vertical" android:textAllCaps="false" android:textDirection="locale"
+                    android:fontFamily="@font/rubik_bold" android:format12Hour="d MMM" android:format24Hour="d MMM" />
+            </LinearLayout>
+        </LinearLayout>
+    </RelativeLayout>
+    <include layout="@layout/widget_open_today" />
+</FrameLayout>

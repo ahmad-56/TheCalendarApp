@@ -1,8 +1,33 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_agenda" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/agenda_widget_paper" android:orientation="vertical" android:padding="12dp">
-    <TextView android:id="@+id/widget_heading" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/agenda_widget_name" android:textColor="#332945" android:textSize="16sp" android:fontFamily="@font/dm_sans_medium"/>
-    <TextView android:id="@+id/widget_events" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:layout_marginTop="4dp" android:ellipsize="end" android:textColor="#28242C" android:textSize="14sp" android:fontFamily="@font/dm_sans"/>
-</LinearLayout>
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_agenda"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_shadow" style="@style/WidgetPanel" android:contentDescription="@null"
+        android:layout_marginStart="3dp" android:layout_marginTop="3dp" android:tint="#28242C" />
+    <ImageView android:id="@+id/widget_outline" style="@style/WidgetPanel" android:contentDescription="@null"
+        android:layout_marginEnd="3dp" android:layout_marginBottom="3dp" android:tint="#28242C" />
+    <ImageView android:id="@+id/widget_surface" style="@style/WidgetPanel" android:contentDescription="@null"
+        android:layout_marginStart="2dp" android:layout_marginTop="2dp"
+        android:layout_marginEnd="5dp" android:layout_marginBottom="5dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:paddingStart="12dp" android:paddingEnd="15dp" android:paddingTop="8dp" android:paddingBottom="11dp"
+        android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="22dp"
+            android:layout_marginBottom="3dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/widget_heading" style="@style/WidgetAgendaText"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                android:text="@string/tomorrow" android:autoSizeMaxTextSize="17sp" />
+            <FrameLayout android:layout_width="wrap_content" android:layout_height="match_parent">
+                <ImageView android:id="@+id/widget_badge" style="@style/WidgetPanel" android:contentDescription="@null" android:tint="#DCCBFA" />
+                <TextView android:id="@+id/widget_count" style="@style/WidgetAgendaText"
+                    android:layout_width="32dp" android:layout_height="match_parent"
+                    android:gravity="center" android:paddingHorizontal="3dp" android:autoSizeMaxTextSize="14sp" />
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_rows" android:orientation="vertical" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <TextView android:id="@+id/widget_empty" style="@style/WidgetAgendaText"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:text="@string/open_day" android:fontFamily="@font/dm_sans_medium" />
+    </LinearLayout>
+</FrameLayout>

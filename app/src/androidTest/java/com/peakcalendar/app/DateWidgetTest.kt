@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DateWidgetTest {
-    @Test fun launcherReceivesLiveDatesForBothProviders() {
+    @Test fun launcherReceivesLiveDatesForAllDateProviders() {
         val test = InstrumentationRegistry.getInstrumentation()
         val context = test.targetContext
         val manager = AppWidgetManager.getInstance(context)
@@ -36,19 +36,22 @@ class DateWidgetTest {
                     host.startListening()
                     widgets = LinearLayout(activity).apply {
                         orientation = LinearLayout.VERTICAL
-                        val providers = listOf(CompactDateWidget::class.java, LargeDateWidget::class.java)
-                        for ((index, provider) in providers.withIndex()) {
-                            val size = index + 1
+                        val providers = listOf(
+                            Triple(CompactDateWidget::class.java, 1, 1),
+                            Triple(LargeDateWidget::class.java, 2, 2),
+                            Triple(SeasonWidget::class.java, 4, 2)
+                        )
+                        for ((provider, columns, rows) in providers) {
                             val id = host.allocateAppWidgetId()
                             assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, provider)))
                             val info = manager.getAppWidgetInfo(id)
                             assertNotNull("A static preview is available to launchers", info.loadPreviewImage(context, 0))
                             if (Build.VERSION.SDK_INT >= 31) {
-                                assertEquals(size, info.targetCellWidth)
-                                assertEquals(size, info.targetCellHeight)
-                                assertEquals(info.initialLayout, info.previewLayout)
+                                assertEquals(columns, info.targetCellWidth)
+                                assertEquals(rows, info.targetCellHeight)
+                                if (provider != SeasonWidget::class.java) assertEquals(info.initialLayout, info.previewLayout)
                             }
-                            addView(host.createView(context, id, info), context.dp(72 * size), context.dp(72 * size))
+                            addView(host.createView(context, id, info), context.dp(72 * columns), context.dp(72 * rows))
                         }
                     }
                     activity.addContentView(widgets, FrameLayout.LayoutParams(-1, -1))
@@ -60,14 +63,17 @@ class DateWidgetTest {
                         bound = (0 until widgets.childCount).all { i ->
                             val view = widgets.getChildAt(i)
                             val card = view.findViewById<TextClock>(R.id.widget_card)
+                            val date = view.findViewById<TextClock>(R.id.widget_number)
                             card?.hasOnClickListeners() == true &&
                                 card.text == DateFormat.format(card.format12Hour, Calendar.getInstance()) &&
-                                view.findViewById<TextClock>(R.id.widget_number).text == DateFormat.format("dd", Calendar.getInstance())
+                                date != null && (i == 2 || date.format12Hour.toString() == "dd") &&
+                                date.text == DateFormat.format(date.format12Hour, Calendar.getInstance()) &&
+                                view.findViewById<ImageView>(R.id.widget_art)?.drawable != null
                         }
                     }
                     if (!bound) SystemClock.sleep(50)
                 } while (!bound && SystemClock.elapsedRealtime() < deadline)
-                assertTrue("Both sizes received a clickable, current date", bound)
+                assertTrue("All three widgets received a clickable, current date", bound)
             }
         } finally {
             host.stopListening()
@@ -101,6 +107,15 @@ class DateWidgetTest {
                             assertEquals(art.right, face.right)
                             assertEquals(art.top, face.top)
                             assertEquals(art.bottom, face.bottom)
+                            val number = widget.findViewById<TextClock>(R.id.widget_number)
+                            for (id in listOf(R.id.widget_weekday, R.id.widget_month)) {
+                                val label = widget.findViewById<TextClock>(id)
+                                assertEquals(number.left, label.left)
+                                assertEquals(number.right, label.right)
+                                assertEquals(1f, label.scaleX, 0f)
+                            }
+                            assertEquals(1f, number.scaleX, 0f)
+                            assertEquals(1f, number.scaleY, 0f)
                         }
                         val clockFields = listOf(
                             R.id.widget_weekday to if (compact) "EEE" else "EEEE",

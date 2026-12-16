@@ -54,7 +54,7 @@ class DailyAgendaTest {
                 var visible = false
                 do {
                     scenario.onActivity {
-                        visible = widget.findViewById<TextView>(R.id.widget_events)?.text?.contains(entry.prepNote) == true
+                        visible = widget.findViewById<TextView>(R.id.widget_prep)?.text?.contains(entry.prepNote) == true
                     }
                     if (!visible) SystemClock.sleep(100)
                 } while (!visible && SystemClock.elapsedRealtime() < deadline)

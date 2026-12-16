@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="widget_seasons">Peak Seasons</string>
+    <string name="widget_seasons_description">Today’s date with a new illustration each month. Tap to open Today.</string>
     <string name="widget_small">Today · 1×1</string>
     <string name="widget_large">Today · 2×2</string>
     <string name="widget_description">Today’s weekday and date. Tap to open the calendar.</string>

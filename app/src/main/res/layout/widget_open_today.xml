@@ -1,0 +1,7 @@
+<!-- One live, full-date label is also the tap target for opening Today. -->
+<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_card"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:format12Hour="EEEE, d MMMM yyyy" android:format24Hour="EEEE, d MMMM yyyy"
+    android:gravity="center" android:textColor="@android:color/transparent"
+    android:importantForAccessibility="yes" />

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    android:gravity="center_vertical" android:paddingVertical="1dp" android:baselineAligned="false">
+    <TextView android:id="@+id/widget_time" style="@style/WidgetAgendaText"
+        android:layout_width="0dp" android:layout_weight="30" android:layout_height="match_parent"
+        android:layout_marginEnd="6dp" android:maxLines="2" android:autoSizeMaxTextSize="13sp" />
+    <ImageView android:id="@+id/widget_event_color" style="@style/WidgetPanel" android:contentDescription="@null"
+        android:layout_width="4dp" android:layout_height="24dp" android:layout_marginEnd="7dp" />
+    <LinearLayout android:layout_width="0dp" android:layout_weight="70" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_event_title" style="@style/WidgetAgendaText"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="11" />
+        <TextView android:id="@+id/widget_prep" style="@style/WidgetAgendaText"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="10"
+            android:gravity="start|top" android:autoSizeMaxTextSize="12sp" android:fontFamily="@font/dm_sans_medium" />
+    </LinearLayout>
+</LinearLayout>
