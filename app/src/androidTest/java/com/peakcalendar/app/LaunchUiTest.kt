@@ -51,7 +51,11 @@ class LaunchUiTest {
                     val root = fragment.dialog.findViewById<View>(android.R.id.content)
                     root.findViewById<EditText>(R.id.event_title_field).setText(name)
                     assertTrue(root.findViewById<Button>(R.id.event_reminder).text.contains("15"))
-                    root.tree().filterIsInstance<Button>().single { it.text == host.getString(R.string.more_alert) }.performClick()
+                    val more = root.tree().filterIsInstance<Button>().single { it.text == host.getString(R.string.more_alert) }
+                    assertFalse(more.isShown)
+                    root.findViewById<View>(R.id.more_options).performClick()
+                    assertTrue(more.isShown)
+                    more.performClick()
                     host.fragmentManager.executePendingTransactions()
                     fragment.pickedReminder(30)
                     (fragment.childFragmentManager.findFragmentByTag("reminder") as? ReminderPickerDialog)?.dismiss()

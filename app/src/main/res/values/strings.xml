@@ -68,7 +68,6 @@
     <string name="week_tab">Week</string>
     <string name="previous_week">Previous week</string>
     <string name="next_week">Next week</string>
-    <string name="events">Events</string>
     <string name="add_event">Add event</string>
     <string name="new_event">New event</string>
     <string name="edit_event">Edit event</string>
@@ -86,11 +85,9 @@
     <string name="delete_event">Delete event</string>
     <string name="title_required">Enter an event title.</string>
     <string name="no_events">No events for this day</string>
-    <string name="event_details">%1$s, %2$s, %3$s</string>
     <string name="load_failed">Couldn’t load events from this device.</string>
     <string name="save_failed">Couldn’t save this change. Your previous events have been restored.</string>
     <string name="upcoming_event">Upcoming event</string>
-    <string name="no_upcoming">Nothing scheduled</string>
     <string name="event_saved">Event saved</string>
     <string name="calendar_loading">Loading calendar</string>
     <string name="starts">Starts</string>
@@ -142,9 +139,7 @@
         <item>None</item><item>At event start</item><item>5 minutes before</item>
         <item>15 minutes before</item><item>30 minutes before</item><item>1 hour before</item><item>1 day before</item>
     </string-array>
-    <string name="view_day_agenda">View day’s agenda</string>
     <string name="ongoing_event">Ongoing</string>
-    <string name="day_event_preview">%1$s · %2$s</string>
     <string name="weekly_agenda">Weekly agenda</string>
     <string name="button_vibrations">Touch vibrations</string>
     <string name="event_deleted">Event deleted</string>

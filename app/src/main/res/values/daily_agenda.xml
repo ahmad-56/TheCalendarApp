@@ -1,7 +1,6 @@
 <resources>
     <string name="tomorrow">Tomorrow</string>
     <string name="prep_note">Prep note</string>
-    <string name="prep_hint">What do you need to bring or do?</string>
     <string name="star_event">Star event</string>
     <string name="evening_agenda">Evening agenda notification</string>
     <string name="agenda_time">Notify me at</string>

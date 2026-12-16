@@ -53,7 +53,9 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private lateinit var calendar: PeakCalendar
     private val store get() = EventStore.get(activity.application)
     private lateinit var dial: EventDial
+    private lateinit var selector: Button
     private lateinit var reminderButton: Button
+    private lateinit var advanced: LinearLayout
     private val dates = mutableListOf<TextView>()
     private val times = mutableListOf<TextView>()
     private val dialogTheme get() = if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight
@@ -63,7 +65,6 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private fun row() = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
     private fun LinearLayout.gap(n: Int) = addView(Space(ctx), dp(n), dp(n))
     private fun LinearLayout.flex(view: View, weight: Float = 1f) = addView(view, LinearLayout.LayoutParams(0, -2, weight))
-    private fun caption(id: Int) = ctx.label(getString(id), 13, style.ink, true)
 
     override fun onCreateDialog(saved: Bundle?): Dialog {
         val data = saved ?: arguments
@@ -91,25 +92,23 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             useDefaults()
         }
         val shell = column().apply {
-            background = ctx.shape(style.surface, style.radius, style.edge)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = ctx.shape(style.paper, 22, style.edge)
+            setPadding(dp(16), dp(5), dp(16), dp(12))
             isFocusableInTouchMode = true
+            addView(sheetGrip(ctx, style, ::dismiss), -1, dp(18))
         }
         dial = EventDial(ctx)
         shell.addView(row().apply {
-            background = ctx.shape(if (editing) style.tileOne else style.cover, style.controlRadius)
-            setPadding(dp(14), dp(8), dp(10), dp(8))
-            flex(ctx.label(getString(if (editing) R.string.edit_event else R.string.new_event), 24, style.ink, true).apply {
+            addView(dial, dp(34), dp(34))
+            gap(8)
+            flex(ctx.label(getString(if (editing) R.string.edit_event else R.string.new_event), 23, style.ink, true).apply {
                 typeface = resources.getFont(R.font.dm_sans_display)
                 letterSpacing = -.035f
             })
-            addView(dial, dp(48), dp(48))
-            if (editing) {
-                gap(6)
-                addView(ctx.trashAction(style, ::confirmDelete), dp(48), dp(48))
-            }
+            if (editing) addView(ctx.trashAction(style, ::confirmDelete), dp(48), dp(48))
+            else addView(ctx.closeSheetButton(style, ::dismiss), dp(48), dp(48))
         })
-        val fields = column().apply { setPadding(dp(4), dp(12), dp(4), dp(4)) }
+        val fields = column().apply { setPadding(0, dp(10), 0, 0) }
         fun input(value: String?, multiline: Boolean) = EditText(ctx).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 (if (multiline) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
@@ -120,19 +119,19 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             setHintTextColor(style.muted)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             minHeight = dp(48)
-            background = ctx.shape(style.paper, style.controlRadius, style.rule)
+            background = ctx.shape(style.surface, style.controlRadius, style.rule)
             setText(value)
         }
         nameField = input(data.getString("title"), false).apply {
             id = R.id.event_title_field
             hint = getString(R.string.event_title)
         }
-        if (!editing && store.templates.isNotEmpty()) {
-            fields.addView(ctx.peakButton(style, getString(R.string.use_template)) { templateChooser() })
-            fields.gap(8)
-        }
-        fields.addView(nameField)
-        fields.gap(10)
+        starField = starToggle(data.getBoolean("starred"))
+        fields.addView(row().apply {
+            flex(nameField)
+            gap(8)
+            addView(starField, dp(48), dp(48))
+        })
         allDay = Switch(ctx).apply {
             id = R.id.all_day_control
             text = getString(R.string.all_day)
@@ -143,13 +142,11 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             minimumHeight = dp(48)
             isChecked = data.getBoolean("allDay")
         }
-        val options = row()
         val colors = colorDropdown()
-        lateinit var selector: Button
-        selector = ctx.peakButton(style, getString(R.string.calendar_choice, calendar.name)) {
+        selector = ctx.peakButton(style, calendar.name) {
             ctx.choices(style, R.string.pick_calendar, calendars.map { it.name }, calendars.indexOf(calendar)) {
                 calendar = calendars[it]
-                selector.text = getString(R.string.calendar_choice, calendar.name)
+                selector.text = calendar.name
                 selector.contentDescription = getString(R.string.pick_calendar) + ", " + calendar.name
                 if (!editing && !overrideDefaults) useDefaults()
                 if (importedColor == null) colors.setSelection(calendar.color.ordinal)
@@ -157,79 +154,55 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             }
         }
         selector.contentDescription = getString(R.string.pick_calendar) + ", " + calendar.name
-        options.flex(selector)
-        options.gap(8)
-        options.flex(colors)
-        fields.addView(options)
         fields.addView(allDay)
-        fields.gap(8)
         fields.addView(scheduleRow(true))
         fields.gap(7)
         fields.addView(scheduleRow(false))
-        fields.gap(10)
+        reminderButton = ctx.peakButton(style, "") {
+            if (childFragmentManager.findFragmentByTag("reminder") == null) {
+                adding = false
+                ReminderPickerDialog.new(style, reminderMinutes, date, start.takeUnless { allDay.isChecked })
+                    .show(childFragmentManager, "reminder")
+            }
+        }.apply {
+            id = R.id.event_reminder
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.month_next, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.ink)
+        }
+        fields.addView(row().apply {
+            val stacked = resources.configuration.fontScale > 1.25f || resources.configuration.screenWidthDp < 340
+            if (stacked) orientation = LinearLayout.VERTICAL
+            for (button in listOf(selector, reminderButton)) {
+                button.apply {
+                    textSize = 14f
+                    background = ctx.ripple(style, Color.TRANSPARENT, style.controlRadius)
+                    gravity = Gravity.CENTER_VERTICAL or if (this === selector || stacked) Gravity.START else Gravity.END
+                    compoundDrawablePadding = dp(6)
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                }
+                if (stacked) addView(button, -1, -2) else flex(button, if (button === selector) .42f else .58f)
+            }
+        })
+        fields.addView(View(ctx).apply { setBackgroundColor(style.rule) }, -1, dp(1))
+        advanced = column()
+        reminderRows = column()
+        advanced.addView(reminderRows)
+        advanced.below(row().apply {
+            flex(ctx.label(getString(R.string.event_color), 15, style.ink, true))
+            flex(colors, 1.35f)
+        }, 4)
         locationField = input(data.getString("location"), false).apply {
+            id = R.id.event_location_field
             setHint(R.string.journal_location)
             textSize = 16f
         }
-        fields.addView(locationField)
-        reminderButton = Button(ctx).apply {
-            id = R.id.event_reminder
-            isAllCaps = false
-            typeface = resources.getFont(R.font.dm_sans_medium)
-            setTextColor(style.ink)
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            minimumHeight = dp(48)
-            background = ctx.ripple(style, style.paper, style.controlRadius, style.edge)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.reminder_icon, 0, R.drawable.month_next, 0)
-            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.ink)
-            compoundDrawablePadding = dp(10)
-            onCalendarClick {
-                if (childFragmentManager.findFragmentByTag("reminder") == null) {
-                    adding = false
-                    ReminderPickerDialog.new(style, reminderMinutes, date, start.takeUnless { allDay.isChecked })
-                        .show(childFragmentManager, "reminder")
-                }
-            }
+        advanced.below(locationField)
+        prepField = input(data.getString("prep"), true).apply {
+            id = R.id.event_prep_field
+            setHint(R.string.prep_note)
         }
-        val star = ImageView(ctx).apply {
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            setColorFilter(style.ink)
-        }
-        starField = CheckBox(ctx).apply {
-            id = R.id.star_event
-            setText(R.string.star_event)
-            setTextColor(style.ink)
-            typeface = resources.getFont(R.font.dm_sans_medium)
-            minimumHeight = dp(48)
-            isChecked = data.getBoolean("starred")
-            buttonDrawable = null
-            setPadding(dp(4), 0, dp(42), 0)
-            fun syncStar() {
-                star.setImageResource(if (isChecked) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off)
-            }
-            syncStar()
-            setOnCheckedChangeListener { _, _ ->
-                calendarHaptic()
-                syncStar()
-                star.popIn()
-            }
-        }
-        fields.addView(FrameLayout(ctx).apply {
-            addView(starField, -1, -2)
-            addView(star, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER_VERTICAL or Gravity.END).apply {
-                marginEnd = dp(8)
-            })
-        })
-        fields.addView(caption(R.string.prep_note))
-        prepField = input(data.getString("prep"), true).apply { setHint(R.string.prep_hint) }
-        fields.addView(prepField)
-        fields.gap(10)
-        fields.addView(reminderButton)
-        reminderRows = column()
-        fields.addView(reminderRows)
-        val advanced = column()
-        notesField = input(data.getString("notes"), true).apply { setHint(R.string.notes) }
+        advanced.below(prepField)
+        notesField = input(data.getString("notes"), true).apply { id = R.id.event_notes_field; setHint(R.string.notes) }
         advanced.below(notesField)
         saveTemplate = CheckBox(ctx).apply {
             setText(R.string.create_template)
@@ -239,15 +212,19 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             minimumHeight = dp(48)
         }
         advanced.addView(saveTemplate)
-        advanced.visibility = if (data.getBoolean("expanded", notesField.text.isNotEmpty())) View.VISIBLE else View.GONE
+        if (!editing && store.templates.isNotEmpty()) {
+            advanced.addView(ctx.peakButton(style, getString(R.string.use_template)) { templateChooser() })
+        }
+        advanced.visibility = if (data.getBoolean("expanded")) View.VISIBLE else View.GONE
         val arrow = ImageView(ctx).apply {
             setImageResource(R.drawable.section_down)
             setColorFilter(style.ink)
         }
         val toggle = row().apply {
             minimumHeight = dp(48)
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            background = ctx.ripple(style, style.paper, style.controlRadius, style.edge)
+            id = R.id.more_options
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = ctx.ripple(style, Color.TRANSPARENT, style.controlRadius)
             isFocusable = true
             flex(ctx.label(getString(R.string.extra_fields), 15, style.ink, true))
             addView(arrow, dp(22), dp(22))
@@ -264,10 +241,10 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             showExtras(advanced.visibility != View.VISIBLE)
             if (advanced.visibility == View.VISIBLE) advanced.post {
                 if (advanced.isShown) advanced.requestRectangleOnScreen(
-                    android.graphics.Rect(0, 0, advanced.width, advanced.height), !ctx.motionAllowed())
+                    android.graphics.Rect(0, 0, advanced.width, minOf(advanced.height, dp(150))), !ctx.motionAllowed())
             }
         }
-        fields.below(toggle)
+        fields.addView(toggle)
         fields.addView(advanced)
         shell.addView(ScrollView(ctx).apply { addView(fields) }, LinearLayout.LayoutParams(-1, -2, 1f))
         allDay.setOnCheckedChangeListener { control, _ -> control.calendarHaptic(); refresh() }
@@ -279,6 +256,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             window?.apply {
                 setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
                 setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setWindowAnimations(if (ctx.motionAllowed()) R.style.AgendaSheetMotion else 0)
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
             }
         }
@@ -286,8 +264,33 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
 
     override fun onStart() {
         super.onStart()
-        val width = minOf(resources.displayMetrics.widthPixels - dp(12), dp(560))
+        val width = minOf(resources.displayMetrics.widthPixels, dp(560))
         dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun starToggle(checked: Boolean) = CheckBox(ctx).apply {
+        id = R.id.star_event
+        contentDescription = getString(R.string.star_event)
+        buttonDrawable = null
+        backgroundTintList = null
+        stateListAnimator = null
+        setPadding(0, 0, 0, 0)
+        isChecked = checked
+        fun sync() {
+            val icon = ctx.getDrawable(if (isChecked) R.drawable.key_star else R.drawable.star_outline)!!.mutate()
+            if (!isChecked) icon.setTint(style.ink)
+            // Keep the whole checkable target on the star, including keyboard and touch feedback.
+            background = android.graphics.drawable.LayerDrawable(arrayOf(
+                ctx.ripple(style, if (isChecked) style.tileTwo else style.surface, style.controlRadius, style.edge),
+                android.graphics.drawable.InsetDrawable(icon, dp(11))
+            ))
+        }
+        sync()
+        setOnCheckedChangeListener { _, _ ->
+            calendarHaptic()
+            sync()
+            popIn()
+        }
     }
 
     private fun colorDropdown(): Spinner {
@@ -334,12 +337,14 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private fun scheduleRow(first: Boolean): LinearLayout {
         val block = row().apply {
             background = ctx.shape(if (first) style.tileOne else style.tileTwo, style.controlRadius)
-            setPadding(dp(10), dp(7), dp(8), dp(7))
+            setPadding(dp(10), dp(5), dp(7), dp(5))
         }
         val dateText = ctx.label("", 15, style.ink, true)
         dates += dateText
         val captionId = if (first) R.string.starts else R.string.ends
-        block.flex(column().apply {
+        val stacked = resources.configuration.fontScale > 1.3f || resources.configuration.screenWidthDp < 340
+        if (stacked) block.orientation = LinearLayout.VERTICAL
+        val day = column().apply {
             id = if (first) R.id.start_date else R.id.end_date
             background = ctx.ripple(style, Color.TRANSPARENT, style.controlRadius)
             minimumHeight = dp(48)
@@ -348,9 +353,9 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             addView(dateText)
             isFocusable = true
             onCalendarClick { pickDate(first) }
-        })
-        block.gap(6)
-        val time = ctx.label("", 22, style.ink, true).apply {
+        }
+        if (stacked) block.addView(day, -1, -2) else block.flex(day)
+        val time = ctx.label("", 19, style.ink, true).apply {
             id = if (first) R.id.start_time_control else R.id.end_time_control
             typeface = resources.getFont(R.font.dm_sans_display)
             fontFeatureSettings = "tnum"
@@ -368,7 +373,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             }
         }
         times += time
-        block.addView(time)
+        if (stacked) block.addView(time, -1, -2) else block.addView(time)
         return block
     }
 
@@ -401,15 +406,25 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
     private fun refresh() {
         if (!::reminderButton.isInitialized || dates.size != 2) return
         val label = ReminderPickerDialog.label(ctx, reminderMinutes)
-        reminderButton.text = getString(R.string.reminder_choice, label)
+        val dot = ctx.shape(importedColor ?: color.argb, 9).apply { setBounds(0, 0, dp(14), dp(14)) }
+        selector.setCompoundDrawablesRelative(dot, null, null, null)
+        reminderButton.text = when {
+            reminderMinutes == null -> getString(R.string.reminder_off)
+            additional.isEmpty() -> label
+            else -> getString(R.string.reminder_summary, label, additional.size)
+        }
+        reminderButton.contentDescription = getString(R.string.reminder_choice, reminderButton.text)
         reminderRows.removeAllViews()
         for (value in additional.sorted()) {
             val text = ReminderPickerDialog.label(ctx, value)
-            reminderRows.below(ctx.peakButton(style, "$text    ×") {
-                additional.remove(value)
-                overrideDefaults = true
-                refresh()
-            }.apply { contentDescription = getString(R.string.remove_alert, text) })
+            reminderRows.addView(row().apply {
+                flex(ctx.label(text, 15, style.ink))
+                addView(ctx.closeSheetButton(style) {
+                    additional.remove(value)
+                    overrideDefaults = true
+                    refresh()
+                }.apply { contentDescription = getString(R.string.remove_alert, text) }, dp(48), dp(48))
+            })
         }
         if (reminderMinutes != null) reminderRows.below(ctx.peakButton(style, getString(R.string.more_alert)) {
             if (childFragmentManager.findFragmentByTag("reminder") == null) {
@@ -566,7 +581,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         out.putString("calendar", calendar.id)
         out.putBoolean("override", overrideDefaults)
         out.putBoolean("template", saveTemplate.isChecked)
-        out.putBoolean("expanded", (saveTemplate.parent as View).visibility == View.VISIBLE)
+        out.putBoolean("expanded", advanced.visibility == View.VISIBLE)
         out.putIntArray("additional", additional.toIntArray())
         out.putBoolean("adding", adding)
         out.putString("date", date.toString())

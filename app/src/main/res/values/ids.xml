@@ -63,6 +63,11 @@
     <item type="id" name="permission_exact" />
     <item type="id" name="validation_motion" />
     <item type="id" name="star_event" />
+    <item type="id" name="edit_summary" />
+    <item type="id" name="more_options" />
+    <item type="id" name="event_prep_field" />
+    <item type="id" name="event_notes_field" />
+    <item type="id" name="event_location_field" />
     <item type="id" name="search_action" />
     <item type="id" name="reset_filters" />
 </resources>

@@ -283,7 +283,7 @@ internal class SearchScreen(private val host: MainActivity, private val store: E
                     .filter { it.isNotBlank() }.joinToString(" · "), item.displayColor) {
                     if (current()) {
                         remember()
-                        editEventOn(item.date, item)
+                        showEvent(item)
                     }
                 }
             }

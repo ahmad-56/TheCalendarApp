@@ -102,7 +102,7 @@ class CalendarComponentsTest {
                 body.measure(View.MeasureSpec.makeMeasureSpec(host.dp(400), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 body.layout(0, 0, body.measuredWidth, body.measuredHeight)
-                val agenda = body.findViewById<View>(R.id.agenda)
+                val agenda = body.findViewById<View>(R.id.home_agenda)
                 val rows = agenda.descendants().filter { it.contentDescription?.startsWith(title) == true }
                 assertEquals(8, rows.size)
                 assertTrue(agenda.height >= rows.sumOf { it.height })
@@ -169,13 +169,13 @@ class CalendarComponentsTest {
         }
     }
 
-    @Test fun agendaShortcutsUseEqualWidthsWhenStackedAndSideBySide() {
+    @Test fun agendaCardsUseEqualWidthsWhenStackedAndSideBySide() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->
-                val shortcuts = AgendaShortcuts(host, CalendarStyle.CITRUS)
+                val shortcuts = HomeAgenda(host, CalendarStyle.CITRUS) {}
                 shortcuts.bind(LocalDate.now(), emptyList())
-                val today = shortcuts.findViewById<View>(R.id.upcoming_events_button)
-                val tomorrow = shortcuts.findViewById<View>(R.id.tomorrow_events_button)
+                val today = shortcuts.findViewById<View>(R.id.upcoming_events_button).parent.parent as View
+                val tomorrow = shortcuts.findViewById<View>(R.id.tomorrow_events_button).parent.parent as View
                 for (size in listOf(192, 600, 192)) {
                     val width = host.dp(size)
                     shortcuts.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -206,7 +206,7 @@ class CalendarComponentsTest {
                     start.toLocalTime(), null, EventColor.LEAF, "")
                 val page = CalendarPage(day)
                 screen.display(page, day, CalendarStyle.MIDNIGHT, emptyList(), WeekFields.ISO)
-                assertEquals(View.GONE, host.findViewById<View>(R.id.agenda).visibility)
+                assertTrue(host.findViewById<View>(R.id.home_agenda).isShown)
                 val bar = host.findViewById<View>(R.id.now_bar)
                 assertEquals(View.GONE, bar.visibility)
                 host.findViewById<View>(R.id.upcoming_events_button).performClick()
@@ -383,16 +383,17 @@ class CalendarComponentsTest {
                         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                     body.layout(0, 0, body.measuredWidth, body.measuredHeight)
                     val grid = bounds(body.descendants().filterIsInstance<MonthGrid>().single())
-                    val agenda = bounds(body.findViewById(R.id.agenda))
                     val weekly = mode == CalendarMode.WEEK
+                    val agenda = bounds(body.findViewById(if (weekly) R.id.agenda else R.id.home_agenda))
                     val upcoming = body.findViewById<View>(if (weekly) R.id.find_time else R.id.upcoming_events_button)
                     if (config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                         assertTrue(agenda.left >= grid.right)
                         assertTrue(grid.width() <= host.dp(config.smallestScreenWidthDp))
                         if (weekly) assertTrue(bounds(upcoming).right <= agenda.left)
-                        else assertTrue(agenda.top > bounds(upcoming).bottom)
+                        else assertTrue(agenda.contains(bounds(upcoming)))
                     } else {
-                        assertTrue(bounds(upcoming).bottom <= agenda.top)
+                        if (weekly) assertTrue(bounds(upcoming).bottom <= agenda.top)
+                        else assertTrue(agenda.contains(bounds(upcoming)))
                         assertTrue(agenda.top >= grid.bottom)
                         assertTrue(bounds(upcoming).top >= grid.bottom)
                     }

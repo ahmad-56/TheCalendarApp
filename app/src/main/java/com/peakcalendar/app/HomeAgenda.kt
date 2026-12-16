@@ -8,7 +8,13 @@ import android.widget.LinearLayout
 import java.text.NumberFormat
 import java.time.LocalDate
 
-/** The current month opens with both real days. Selecting a different date uses AgendaPanel. */
+internal fun android.content.Context.agendaDayName(day: LocalDate, today: LocalDate) = when (day) {
+    today -> getString(R.string.today)
+    today.plusDays(1) -> getString(R.string.tomorrow)
+    else -> planDate(day, false)
+}
+
+/** Both cards follow the selection, including across month and year boundaries. */
 @android.annotation.SuppressLint("ViewConstructor")
 internal class HomeAgenda(
     private val host: Activity, private val style: CalendarStyle, private val edit: (CalendarEvent?) -> Unit
@@ -28,6 +34,7 @@ internal class HomeAgenda(
         compoundDrawablePadding = host.dp(8)
     }
     private var currentDay: LocalDate? = null
+    private var referenceDay: LocalDate? = null
     private var previous: List<CalendarEvent>? = null
 
     init {
@@ -60,14 +67,16 @@ internal class HomeAgenda(
         })
     }
 
-    fun bind(date: LocalDate, events: List<CalendarEvent>) {
-        if (currentDay == date && previous === events) return
+    fun bind(date: LocalDate, events: List<CalendarEvent>, reference: LocalDate = date) {
+        if (currentDay == date && referenceDay == reference && previous === events) return
+        referenceDay = reference
         val next = date.plusDays(1)
         val entries = events.byDay(date, next)
         currentDay = date
         previous = events
-        today.bind(date, entries.getValue(date))
-        tomorrow.bind(next, entries.getValue(next))
+        today.bind(date, entries.getValue(date), reference)
+        tomorrow.visibility = if (next.year > 9999) GONE else VISIBLE
+        if (next.year <= 9999) tomorrow.bind(next, entries.getValue(next), reference)
         importAction.visibility = if (events.isEmpty()) VISIBLE else GONE
     }
 
@@ -121,7 +130,7 @@ internal class HomeAgenda(
             grow(android.widget.Space(host))
             addView(arrow, host.dp(16), host.dp(16))
             for (i in 0 until childCount) getChildAt(i).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            onCalendarClick { date?.let { DayAgendaDialog.open(host, it, style) } }
+            onCalendarClick { date?.let { DayAgendaDialog.open(host, it, style, currentDay ?: it) } }
         }
         private val rows = host.stack()
 
@@ -157,14 +166,16 @@ internal class HomeAgenda(
             marker.visibility = if (width >= needed - host.dp(26)) VISIBLE else GONE
         }
 
-        fun bind(day: LocalDate, entries: List<CalendarEvent>) {
+        fun bind(day: LocalDate, entries: List<CalendarEvent>, reference: LocalDate) {
+            val name = host.agendaDayName(day, reference)
+            if (title.text != name) title.text = name
+            header.contentDescription = host.getString(R.string.day_agenda_count, name,
+                resources.getQuantityString(R.plurals.event_count, entries.size, entries.size))
             if (date == day && items == entries) return
             date = day
             items = entries
             if (!next) marker.dayNumber = counts.format(day.dayOfMonth)
             badge.swapText(counts.format(entries.size), number = true)
-            header.contentDescription = host.getString(R.string.day_agenda_count, title.text,
-                resources.getQuantityString(R.plurals.event_count, entries.size, entries.size))
             rows.removeAllViews()
             if (entries.isEmpty()) {
                 rows.addView(host.label(host.getString(R.string.open_day), 14, style.ink, true).apply {

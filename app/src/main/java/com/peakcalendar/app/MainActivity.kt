@@ -337,7 +337,16 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     @Suppress("DEPRECATION")
-    private fun editEvent(event: CalendarEvent?) = editEventOn(page.date, event)
+    private fun editEvent(event: CalendarEvent?) {
+        if (event == null) editEventOn(page.date, null) else showEvent(event)
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun showEvent(event: CalendarEvent) {
+        if (!fragmentManager.isStateSaved && fragmentManager.findFragmentByTag(EventDetailsSheet.TAG) == null) {
+            fragmentManager.beginTransaction().add(EventDetailsSheet.new(event.id), EventDetailsSheet.TAG).commitNow()
+        }
+    }
 
     @Suppress("DEPRECATION")
     internal fun editEventOn(day: LocalDate, event: CalendarEvent?) {

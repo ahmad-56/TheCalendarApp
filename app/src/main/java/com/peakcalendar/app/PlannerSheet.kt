@@ -45,6 +45,30 @@ internal fun Context.durationText(minutes: Int) = when {
 internal fun Context.timeRange(range: Opening) =
     getString(R.string.plan_range, planTime(range.start.toLocalTime()), planTime(range.end.toLocalTime()))
 
+internal fun sheetGrip(host: Context, style: CalendarStyle, close: () -> Unit) = FrameLayout(host).apply {
+    addView(View(host).apply { background = host.shape(style.muted, 3) },
+        FrameLayout.LayoutParams(host.dp(38), host.dp(4), Gravity.CENTER))
+    contentDescription = host.getString(R.string.done)
+    setOnClickListener { close() }
+    var down = 0f
+    setOnTouchListener { gripView, e ->
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> down = e.rawY
+            MotionEvent.ACTION_UP -> if (e.rawY - down > host.dp(36)) gripView.performClick()
+        }
+        true
+    }
+}
+
+internal fun Context.closeSheetButton(style: CalendarStyle, close: () -> Unit) =
+    peakButton(style, "×", click = close).apply {
+        background = null
+        stateListAnimator = null
+        setPadding(0, 0, 0, 0)
+        textSize = 26f
+        contentDescription = context.getString(R.string.done)
+    }
+
 @Suppress("DEPRECATION")
 abstract class PlannerSheet : DialogFragment() {
     protected val host get() = activity as MainActivity
@@ -58,28 +82,17 @@ abstract class PlannerSheet : DialogFragment() {
     protected abstract val heading: Int
     protected abstract val icon: Int
     protected abstract fun populate()
+    protected open fun sheetLayout(): LinearLayout = host.stack()
+    protected open fun action(): View? = null
+    protected open fun beforeList(): View? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        style = host.currentCalendarStyle()
-        val shell = host.stack().apply {
+        style = arguments?.getString("style")?.let(CalendarStyle::valueOf) ?: host.currentCalendarStyle()
+        val shell = sheetLayout().apply {
             setPadding(host.dp(16), host.dp(5), host.dp(16), host.dp(12))
             background = host.shape(style.paper, 22, style.edge)
         }
-        val grip = FrameLayout(host).apply {
-            addView(View(host).apply { background = host.shape(style.muted, 3) },
-                FrameLayout.LayoutParams(host.dp(38), host.dp(4), Gravity.CENTER))
-            contentDescription = getString(R.string.done)
-            setOnClickListener { dismiss() }
-            var down = 0f
-            setOnTouchListener { gripView, e ->
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> down = e.rawY
-                    MotionEvent.ACTION_UP -> if (e.rawY - down > host.dp(36)) gripView.performClick()
-                }
-                true
-            }
-        }
-        shell.addView(grip, -1, host.dp(18))
+        shell.addView(sheetGrip(host, style, ::dismiss), -1, host.dp(18))
         title = host.label(getString(heading), 23, style.ink, true).apply {
             contentDescription = getString(R.string.visible_scope, text)
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
@@ -88,11 +101,9 @@ abstract class PlannerSheet : DialogFragment() {
             mark = host.planIcon(icon, 29)
             addView(mark)
             grow(title, 8)
-            addView(host.peakButton(style, "×", click = { dismiss() }).apply {
-                textSize = 22f
-                contentDescription = getString(R.string.done)
-            }, host.dp(48), host.dp(48))
+            addView(host.closeSheetButton(style, ::dismiss), host.dp(48), host.dp(48))
         })
+        beforeList()?.let { shell.below(it) }
         content = host.stack().apply { setPadding(0, host.dp(6), 0, host.dp(5)) }
         scroll = object : ScrollView(host) {
             override fun onMeasure(w: Int, h: Int) {
@@ -105,7 +116,8 @@ abstract class PlannerSheet : DialogFragment() {
             isVerticalScrollBarEnabled = false
             addView(content)
         }
-        shell.addView(scroll)
+        shell.addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+        action()?.let { shell.below(it, 6) }
         return Dialog(host, if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             setContentView(shell)

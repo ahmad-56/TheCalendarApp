@@ -69,7 +69,7 @@ class WeekSheet : PlannerSheet() {
                     if (card.childCount > 0) card.separator(style)
                     card.addView(host.weekEntry(style, selected, event) {
                         dismiss()
-                        host.editEventOn(selected, event)
+                        host.showEvent(event)
                     })
                 }
                 content.below(card)

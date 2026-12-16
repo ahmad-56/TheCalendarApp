@@ -5,13 +5,10 @@ import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.widget.*
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlin.math.abs
 
 internal fun Context.overlapTitle(day: PlannedDay) = getString(R.string.overlap_duration,
     durationText(day.overlaps.sumOf { it.interval.minutes }.coerceAtLeast(1)))
@@ -50,34 +47,11 @@ internal fun Context.weekEntry(style: CalendarStyle, date: LocalDate, event: Cal
         onCalendarClick(action)
     }
 
-/** The outer calendar can still scroll on short phones. Horizontal drags belong to Journal. */
-@Suppress("ViewConstructor")
-private class WeekList(context: Context) : ScrollView(context) {
-    private var start = 0f
-    private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> start = e.y
-            MotionEvent.ACTION_MOVE -> if (abs(start - e.y) > slop) {
-                parent.requestDisallowInterceptTouchEvent(canScrollVertically(if (start > e.y) 1 else -1))
-            }
-        }
-        return super.dispatchTouchEvent(e)
-    }
-
-    override fun onMeasure(width: Int, height: Int) {
-        if (MeasureSpec.getMode(height) == MeasureSpec.UNSPECIFIED)
-            super.onMeasure(width, MeasureSpec.makeMeasureSpec(context.dp(195), MeasureSpec.EXACTLY))
-        else super.onMeasure(width, height)
-    }
-}
-
 @Suppress("ViewConstructor")
 internal class WeeklyAgenda(private val host: Activity, private val style: CalendarStyle,
                             private val edit: (CalendarEvent?) -> Unit) : LinearLayout(host) {
     private val hint = host.label("", 13, style.ink)
     private val cards = host.stack()
-    private val list = WeekList(host)
     private val panels = linkedMapOf<LocalDate, LinearLayout>()
     private var selected: LocalDate? = null
     private var plans = emptyMap<LocalDate, PlannedDay>()
@@ -118,15 +92,8 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
                 addView(add)
             }
         })
-        list.id = R.id.week_list
-        list.isVerticalScrollBarEnabled = false
-        list.addView(cards)
-        addView(list, LayoutParams(-1, -2, 1f).apply { topMargin = host.dp(6) })
-        list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val last = panels.values.lastOrNull()?.parent as? View ?: return@addOnLayoutChangeListener
-            val space = (list.height - last.height).coerceAtLeast(host.dp(6))
-            if (cards.paddingBottom != space) cards.setPadding(0, 0, 0, space)
-        }
+        cards.id = R.id.week_list
+        below(cards, 6)
     }
 
     private fun open(day: LocalDate, overlaps: Boolean) {
@@ -218,24 +185,28 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
                 cards.below(card, if (cards.childCount > 0) 12 else 0)
             }
         }
-        val changed = selected != date
+        val changed = selected != null && selected != date
         selected = date
         panels.forEach { (day, head) ->
             head.isSelected = day == date
             head.setBackgroundColor(if (day == date) style.tileOne else style.paper)
         }
         refreshTime()
-        if (changed || rebuild) focusDay(changed && !rebuild)
+        if (changed) focusDay(true)
     }
 
     fun focusDay(smooth: Boolean) {
         val head = panels[selected] ?: return
         val card = head.parent.parent as View
-        list.post {
-            if (head.isAttachedToWindow && head.isSelected) {
-                if (smooth && host.motionAllowed()) list.smoothScrollTo(0, card.top)
-                else list.scrollTo(0, card.top)
-            }
+        val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
+        scroll.post {
+            if (!head.isAttachedToWindow || !head.isSelected) return@post
+            val bounds = android.graphics.Rect()
+            card.getDrawingRect(bounds)
+            scroll.offsetDescendantRectToMyCoords(card, bounds)
+            val y = (bounds.top - host.dp(8)).coerceAtLeast(0)
+            if (smooth && host.motionAllowed()) scroll.smoothScrollTo(0, y)
+            else scroll.scrollTo(0, y)
         }
     }
 }

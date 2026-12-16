@@ -17,7 +17,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Space
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -45,13 +44,10 @@ internal class CalendarScreen(
     private val nowBar = NowBar(host).also {
         host.findViewById<LinearLayout>(R.id.calendar_page).addView(it)
     }
-    private lateinit var shortcuts: AgendaShortcuts
-    private lateinit var agendaSlot: FrameLayout
     private var keys: KeyDates? = null
     private var week: WeeklyAgenda? = null
     private var home: HomeAgenda? = null
     private lateinit var gridCard: LinearLayout
-    private lateinit var agenda: AgendaPanel
     private lateinit var shownPage: CalendarPage
     private var shownToday: LocalDate? = null
     private var weekFields = WeekFields.of(locale)
@@ -136,10 +132,9 @@ internal class CalendarScreen(
                 gravity = Gravity.TOP
                 addView(calendar, dp(calendarWidth), WRAP_CONTENT)
                 gap(14)
-                if (weekly) addView(details, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-                else flex(details)
+                flex(details)
             }
-            body.addView(columns, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, if (weekly) 1f else 0f))
+            body.addView(columns)
         }
         val banner = cover(page, today, compact = split)
         calendar.addView(banner)
@@ -165,7 +160,6 @@ internal class CalendarScreen(
         home = null
         week = null
         keys = null
-        if (page.mode == CalendarMode.MONTH) shortcuts = AgendaShortcuts(host, colors)
         if (page.yearView) {
             agendaEntries = null
             val year = page.month.year
@@ -187,14 +181,11 @@ internal class CalendarScreen(
                 week = planner
                 calendar.below(planner.finder, if (split) 6 else 12)
                 if (!split) details.gap(8)
-                details.addView(planner, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+                details.addView(planner)
             } else {
+                agendaEntries = null
                 if (!split) details.gap(10)
-                agenda = AgendaPanel(host, colors, edit)
-                agendaSlot = FrameLayout(host)
-                details.addView(agendaSlot)
-                details.gap(8)
-                details.addView(agenda)
+                details.addView(HomeAgenda(host, colors, edit).also { home = it })
             }
         }
         updateEvents(page, today, events)
@@ -207,21 +198,7 @@ internal class CalendarScreen(
             keys?.bind(page.date.year, events)
             return
         }
-        val showHome = page.mode == CalendarMode.MONTH && page.date == today
-        if (page.mode == CalendarMode.MONTH) {
-            val summary = if (showHome) {
-                val overview = home ?: HomeAgenda(host, colors, edit).also { home = it }
-                overview.bind(today, events)
-                overview
-            } else {
-                shortcuts.bind(today, events)
-                shortcuts
-            }
-            if (agendaSlot.getChildAt(0) !== summary) {
-                agendaSlot.removeAllViews()
-                agendaSlot.addView(summary, MATCH_PARENT, WRAP_CONTENT)
-            }
-        }
+        home?.bind(page.date, events, today)
         host.findViewById<android.widget.TextView>(R.id.hijri_caption)?.text = host.hijriDate(page.date)
         val grid = gridCard.getChildAt(0) as? MonthGrid
         if (grid == null) {
@@ -233,15 +210,12 @@ internal class CalendarScreen(
                     DayAgendaDialog.open(host, date, colors)
             })
         } else grid.update(page, today, events)
-        val weekly = page.mode == CalendarMode.WEEK
-        if (!weekly) agenda.visibility = if (showHome) View.GONE else View.VISIBLE
-        if (showHome) return
-        val first = if (weekly) weekFields.startOfWeek(page.date) else page.date
-        val last = if (weekly) first.plusDays(6) else first
+        val planner = week ?: return
+        val first = weekFields.startOfWeek(page.date)
+        val last = first.plusDays(6)
         val entries = agendaEntries?.takeIf { it.first == first && it.last == last && it.events === events }?.days
             ?: events.byDay(first, last).also { agendaEntries = AgendaEntries(first, last, events, it) }
-        if (weekly) week?.bind(page.date, today, entries)
-        else agenda.show(page.date, entries.getValue(page.date))
+        planner.bind(page.date, today, entries)
     }
 
     fun refreshPlannerTime() {
@@ -251,22 +225,7 @@ internal class CalendarScreen(
 
     fun openAgenda() {
         week?.let { it.focusDay(true); return }
-        if (!::agenda.isInitialized || shownPage.yearView) return
-        val panel = agenda
-        if (panel.visibility == View.GONE) {
-            DayAgendaDialog.open(host, shownPage.date, colors)
-            return
-        }
-        val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
-        scroll.post {
-            if (!panel.isAttachedToWindow) return@post
-            val bounds = android.graphics.Rect()
-            panel.getDrawingRect(bounds)
-            scroll.offsetDescendantRectToMyCoords(panel, bounds)
-            if (host.motionAllowed()) scroll.smoothScrollTo(0, bounds.top)
-            else scroll.scrollTo(0, bounds.top)
-            panel.focusHeading()
-        }
+        if (home != null) DayAgendaDialog.open(host, shownPage.date, colors, shownPage.date)
     }
 
     private fun paper(): BitmapDrawable {

@@ -23,9 +23,22 @@ private fun Context.countdown(event: CalendarEvent, now: LocalDateTime): String 
     }
 }
 
+internal fun Context.dateTile(style: CalendarStyle, day: java.time.LocalDate, badge: Int?) = stack().apply {
+    val locale = resources.configuration.locales[0]
+    gravity = Gravity.CENTER
+    minimumHeight = dp(52)
+    if (badge != null) {
+        background = panel(style, badge, 10, 2)
+        setPadding(dp(3), dp(5), dp(5), dp(7))
+    }
+    addView(label(day.month.getDisplayName(TextStyle.SHORT, locale).uppercase(locale), 11, style.ink, true)
+        .apply { gravity = Gravity.CENTER; letterSpacing = .06f })
+    addView(label(String.format(locale, "%d", day.dayOfMonth), 22, style.ink, true)
+        .apply { gravity = Gravity.CENTER })
+}
+
 private fun Context.keyRow(style: CalendarStyle, event: CalendarEvent, now: LocalDateTime,
                            badge: Int? = null, open: () -> Unit): LinearLayout {
-    val locale = resources.configuration.locales[0]
     val day = event.date
     val time = event.start?.let { planTime(it) } ?: getString(R.string.all_day)
     val details = listOf(time, event.location).filter { it.isNotBlank() }.joinToString(" · ")
@@ -43,18 +56,7 @@ private fun Context.keyRow(style: CalendarStyle, event: CalendarEvent, now: Loca
         setPadding(dp(11), dp(10), dp(11), dp(10))
         minimumHeight = dp(if (badge == null) 73 else 80)
         background = ripple(style, Color.TRANSPARENT, 12)
-        addView(stack().apply {
-            gravity = Gravity.CENTER
-            minimumHeight = dp(52)
-            if (badge != null) {
-                background = panel(style, badge, 10, 2)
-                setPadding(dp(3), dp(5), dp(5), dp(7))
-            }
-            addView(label(day.month.getDisplayName(TextStyle.SHORT, locale).uppercase(locale), 11, style.ink, true)
-                .apply { gravity = Gravity.CENTER; letterSpacing = .06f })
-            addView(label(String.format(locale, "%d", day.dayOfMonth), 22, style.ink, true)
-                .apply { gravity = Gravity.CENTER })
-        }, dp(if (badge != null) 50 else 43), -2)
+        addView(dateTile(style, day, badge), dp(if (badge != null) 50 else 43), -2)
         if (badge == null) addView(View(context).apply { setBackgroundColor(style.rule) },
             LinearLayout.LayoutParams(dp(1), dp(36)).apply { marginStart = dp(8) })
         grow(stack().apply {

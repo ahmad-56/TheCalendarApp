@@ -3,6 +3,10 @@ package com.peakcalendar.app
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.EditText
+import android.widget.CheckBox
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.LocalDate
@@ -95,11 +99,127 @@ class HomeAgendaTest {
                     assertTrue(home.findViewById<View>(R.id.home_import).isShown)
                     assertEquals(2, labels().count { it.text == host.getString(R.string.open_day) })
                     screen.display(page.pick(next, day), day, palette, events, WeekFields.ISO)
-                    assertTrue(host.findViewById<View>(R.id.agenda).isShown)
-                    assertNull(host.findViewById<View>(R.id.home_agenda))
+                    val selected = host.findViewById<HomeAgenda>(R.id.home_agenda)
+                    assertTrue(selected.isShown)
+                    val first = selected.findViewById<View>(R.id.upcoming_events_button)
+                    val following = selected.findViewById<View>(R.id.tomorrow_events_button)
+                    assertTrue(first.contentDescription.startsWith(host.getString(R.string.tomorrow)))
+                    assertTrue(following.contentDescription.startsWith(host.planDate(next.plusDays(1), false)))
+                    assertTrue(selected.tree().filterIsInstance<TextView>().any { it.text == early.agendaTitle })
                     screen.display(page, day, palette, events, WeekFields.ISO)
                     assertTrue(host.findViewById<View>(R.id.home_agenda).isShown)
                 }
+            }
+        }
+    }
+
+    @Test fun nextMonthUsesTheSameCardsAndOpensItsOwnDates() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                val today = LocalDate.now()
+                val first = today.plusMonths(1).withDayOfMonth(1)
+                val second = first.plusDays(1)
+                host.setContentView(R.layout.calendar)
+                val screen = CalendarScreen(host, {}, {}, {}, {}, {})
+                val item = CalendarEvent("trial", "Next month", second, null, null, EventColor.LEAF, "")
+                screen.display(CalendarPage(today), today, CalendarStyle.SORBET, emptyList(), WeekFields.ISO)
+                val old = host.findViewById<View>(R.id.period)
+                screen.display(CalendarPage(first), today, CalendarStyle.SORBET, listOf(item), WeekFields.ISO)
+                assertNotSame(old, host.findViewById<View>(R.id.period))
+                val home = host.findViewById<HomeAgenda>(R.id.home_agenda)
+                assertTrue(home.tree().filterIsInstance<TextView>().any { it.text == item.title })
+                home.findViewById<View>(R.id.tomorrow_events_button).performClick()
+                val sheet = host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                val root = sheet.dialog.window!!.decorView
+                val close = root.tree().filterIsInstance<TextView>().single { it.text == "×" }
+                assertNull(close.background)
+                assertEquals(host.dp(48), close.layoutParams.width)
+                fun assertDate(day: LocalDate) {
+                    assertEquals(host.calendarDate(day, year = day.year != today.year),
+                        root.findViewById<TextView>(R.id.agenda_date).text.toString())
+                }
+                assertDate(second)
+                root.tree().filterIsInstance<TextView>().single { it.text == host.planDate(first, false) }.performClick()
+                assertDate(first)
+                sheet.dismiss()
+            }
+        }
+    }
+
+    @Test fun weekHasOneScrollingSurfaceAndSevenCards() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                val day = LocalDate.now()
+                host.setContentView(R.layout.calendar)
+                val screen = CalendarScreen(host, {}, {}, {}, {}, {})
+                screen.display(CalendarPage(day, CalendarMode.WEEK), day, CalendarStyle.SORBET,
+                    List(12) { CalendarEvent("id$it", "Test $it", day, null, null, EventColor.LEAF, "") }, WeekFields.ISO)
+                val page = host.findViewById<android.widget.ScrollView>(R.id.calendar_scroll)
+                val body = host.findViewById<View>(R.id.calendar_content)
+                body.layoutAt(390)
+                assertEquals(1, page.tree().filterIsInstance<android.widget.ScrollView>().size)
+                val cards = page.findViewById<ViewGroup>(R.id.week_list)
+                assertEquals(7, cards.childCount)
+                assertTrue(cards.height >= cards.getChildAt(6).bottom)
+                assertTrue(body.height >= cards.height)
+            }
+        }
+    }
+
+    @Test fun openingAnEventShowsDetailsBeforeEditingAndPreservesOptionalFields() {
+        val event = CalendarEvent(java.util.UUID.randomUUID().toString(), "Design review", LocalDate.now(),
+            LocalTime.of(9, 0), LocalTime.of(10, 0), EventColor.LEAF, "Project notes",
+            starred = true, prepNote = "Bring sketches", location = "Studio B")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val ready = CountDownLatch(1)
+            scenario.onActivity { EventStore.get(it.application).refreshReminders { ready.countDown() } }
+            assertTrue(ready.await(30, TimeUnit.SECONDS))
+            try {
+                scenario.onActivity { host ->
+                    val manager = host.fragmentManager
+                    EventStore.get(host.application).write(event.id, event)
+                    val home = host.findViewById<HomeAgenda>(R.id.home_agenda)
+                    home.tree().single { it.contentDescription?.startsWith(event.title) == true }.performClick()
+                    val first = manager.findFragmentByTag(EventDetailsSheet.TAG) as EventDetailsSheet
+                    assertNull(manager.findFragmentByTag("event-editor"))
+                    val labels = first.dialog.window!!.decorView.tree().filterIsInstance<TextView>().map { it.text.toString() }
+                    assertTrue(labels.containsAll(listOf(event.title, event.location, event.notes, event.prepNote)))
+                    first.dismiss()
+                    manager.executePendingTransactions()
+                    home.findViewById<View>(R.id.upcoming_events_button).performClick()
+                    val agenda = manager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                    agenda.dialog.window!!.decorView.tree().single { it.contentDescription?.startsWith(event.agendaTitle) == true }
+                        .performClick()
+                    val detail = manager.findFragmentByTag(EventDetailsSheet.TAG) as EventDetailsSheet
+                    detail.dialog.findViewById<View>(R.id.edit_summary).performClick()
+                    manager.executePendingTransactions()
+                    assertNull(manager.findFragmentByTag(DayAgendaDialog.TAG))
+                    val dialog = (manager.findFragmentByTag("event-editor") as EventEditorDialog).dialog
+                    assertFalse(dialog.findViewById<View>(R.id.event_prep_field).isShown)
+                    val star = dialog.findViewById<CheckBox>(R.id.star_event)
+                    assertTrue(star.isChecked)
+                    repeat(9) { star.performClick() }
+                    assertFalse(star.isChecked)
+                    dialog.findViewById<View>(R.id.more_options).performClick()
+                    assertTrue(dialog.findViewById<View>(R.id.event_prep_field).isShown)
+                }
+                scenario.recreate()
+                scenario.onActivity { host ->
+                    val dialog = (host.fragmentManager.findFragmentByTag("event-editor") as EventEditorDialog).dialog
+                    assertFalse(dialog.findViewById<CheckBox>(R.id.star_event).isChecked)
+                    for ((id, text) in listOf(R.id.event_location_field to event.location,
+                        R.id.event_prep_field to event.prepNote, R.id.event_notes_field to event.notes)) {
+                        val field = dialog.findViewById<EditText>(id)
+                        assertTrue(field.isShown)
+                        assertEquals(text, field.text.toString())
+                    }
+                    dialog.findViewById<View>(R.id.more_options).performClick()
+                    dialog.findViewById<View>(R.id.save_event).performClick()
+                    val saved = EventStore.get(host.application).events.single { it.id == event.id }
+                    assertEquals(event.copy(starred = false), saved)
+                }
+            } finally {
+                scenario.onActivity { EventStore.get(it.application).write(event.id, null) }
             }
         }
     }
