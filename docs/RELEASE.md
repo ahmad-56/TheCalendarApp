@@ -1,8 +1,16 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.9** (version code **11**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.10** (version code **12**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 16 December 2026
+
+### 0.2.10 · Home screen widgets
+
+- [Sorbet](screenshots/0.2.10/widgets-sorbet.png), [Citrus](screenshots/0.2.10/widgets-citrus.png) and [Midnight](screenshots/0.2.10/widgets-midnight.png) show Android widget renders with sample events. The three original providers retain their IDs. Peak Seasons is a separate 4×2 option.
+- Verify that both Today sizes and Peak Seasons open today. Check a month boundary, a timezone change and a palette switch. Resize Tomorrow’s agenda and check its empty state, count, starred event, prep note and link to the full day.
+- App source at `5ad2f2a`. The installed APK matched `build/evaluation/0.2.10/Peak-Calendar-0.2.10.apk` and retained the 0.2.9 signing certificate. SHA-256 is `5c7d657111bbc5c21a81d91eb7aaa58dacc8cf5a11d498da096e9ee63e4c158b`.
+- All 37 unit tests and 52 Android tests passed on the final build. Lint reported 0 errors and 34 warnings. The API 37 Pixel launcher showed all four widgets. Tapping Peak Seasons opened Today, switching to Midnight changed the home screen art, and Android registered the monthly alarm.
+- The Pixel launcher rendered slightly lighter lettering than the app-hosted preview. Check placement on physical phones with different home screen grids before release.
 
 ### 0.2.9 · Event sheets and agenda
 

@@ -1,6 +1,6 @@
 # Peak Calendar · Motion and interaction check
 
-Checked items are in the 0.2.9 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Checked items are in the 0.2.10 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
 
 ## Before Phase B · Finding the next action
 
@@ -10,6 +10,7 @@ Checked items are in the 0.2.9 evaluation build. Open boxes are follow-up work. 
 - [x] **Journal and Search**. Label Journal and New note. Keep Search as a magnifier and make the Journal date shortcut visible. Follow the finger between screens, restore the original page on cancellation and respect Reduce motion.
 - [x] **Event details and reminders**. Use the end time on the last day of an overnight appointment in the day lists, sheet, evening summary and agenda widget when known. Keep the Now bar pinned to Calendar.
 - [x] **Month banners**. Give each month its own animated scene. Keep the date readable in all three themes and preserve the Journal slideshow.
+- [x] **Widgets**. Center the 1×1 and 2×2 dates, align times with tomorrow’s events, and offer a separate 4×2 seasonal banner. Test the three palettes and local month changes.
 - [ ] **Phone review**. Check the swipe with TalkBack, oversized type, gesture navigation and a populated photo library. Check scrolling with a large imported calendar. Confirm people can find the import and event creation actions on first use.
 
 ## Phase A · Feedback for everyday actions

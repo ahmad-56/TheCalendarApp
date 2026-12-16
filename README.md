@@ -10,6 +10,8 @@ Need an hour this week? **Find time** looks for gaps across your visible calenda
 
 Swipe left from the calendar to open **Journal** on the same day. Save a photo, add a caption, or write a note. Search finds both plans and memories.
 
+Long-press your home screen and choose **Widgets → Peak Calendar**. Pin a small date, tomorrow’s agenda, or [Peak Seasons](docs/screenshots/0.2.10/widgets-sorbet.png) for an illustrated date that changes with the month.
+
 ## Run it on Android
 
 Peak is in development for phones running Android 8.0 or newer. It hasn’t launched on Google Play yet.

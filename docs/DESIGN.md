@@ -41,6 +41,16 @@ Calendar opens first. Keep a single header with shortcuts for Journal and Search
 - The optional Hijri line refers to the selected Gregorian date. Use Umm al-Qura with an adjustment from −2 to +2 days for display only.
 - Before a major visual revision, show a screenshot preview and collect design feedback. Follow implementation with actual device captures and a tested APK.
 
+## Home screen widgets
+
+| Widget | Layout and action |
+| --- | --- |
+| Today · 1×1 and 2×2 | Center the weekday, two digits and month on an upright page. Use short names on the small page. Both open Today. |
+| Tomorrow’s agenda · 3×2 | Count all visible events. Preview two in agenda order, reserving a place for the first star. Align times in one column and keep notes close to their titles. Tap to see the full day. |
+| Peak Seasons · 4×2 | Set the weekday and date in the clear sky of the current month’s landscape. Keep the art proportional when the widget is resized. Tap to open Today. |
+
+The launcher updates live dates through Android TextClock. Only the illustration needs a monthly alarm. It can wait until the phone wakes. Changing Peak’s palette refreshes all four widgets. See [Sorbet](screenshots/0.2.10/widgets-sorbet.png), [Citrus](screenshots/0.2.10/widgets-citrus.png) and [Midnight](screenshots/0.2.10/widgets-midnight.png).
+
 ## Visual system
 
 | Type | Face | Size |
