@@ -1,5 +1,7 @@
 package com.peakcalendar.app
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.app.Dialog
 import android.app.DialogFragment
 import android.content.Context
@@ -272,24 +274,35 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         id = R.id.star_event
         contentDescription = getString(R.string.star_event)
         buttonDrawable = null
-        backgroundTintList = null
+        background = null
         stateListAnimator = null
         setPadding(0, 0, 0, 0)
         isChecked = checked
+        var bounce: ObjectAnimator? = null
         fun sync() {
             val icon = ctx.getDrawable(if (isChecked) R.drawable.key_star else R.drawable.star_outline)!!.mutate()
             if (!isChecked) icon.setTint(style.ink)
-            // Keep the whole checkable target on the star, including keyboard and touch feedback.
-            background = android.graphics.drawable.LayerDrawable(arrayOf(
-                ctx.ripple(style, if (isChecked) style.tileTwo else style.surface, style.controlRadius, style.edge),
-                android.graphics.drawable.InsetDrawable(icon, dp(11))
-            ))
+            foreground = android.graphics.drawable.InsetDrawable(icon, dp(10))
         }
         sync()
-        setOnCheckedChangeListener { _, _ ->
+        setOnCheckedChangeListener { _, on ->
             calendarHaptic()
             sync()
-            popIn()
+            bounce?.cancel()
+            scaleX = 1f
+            scaleY = 1f
+            rotation = 0f
+            if (ctx.motionAllowed()) {
+                val sizes = if (on) floatArrayOf(.78f, 1.23f, .96f, 1f) else floatArrayOf(1f, .78f, 1f)
+                bounce = ObjectAnimator.ofPropertyValuesHolder(this,
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, *sizes),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, *sizes),
+                    PropertyValuesHolder.ofFloat(View.ROTATION, if (on) -14f else 0f, if (on) 6f else 0f, 0f)
+                ).apply {
+                    duration = if (on) 330L else 180L
+                    start()
+                }
+            }
         }
     }
 

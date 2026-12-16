@@ -76,8 +76,13 @@ class MotionRegressionTest {
                 val editor = host.fragmentManager.findFragmentByTag("event-editor") as EventEditorDialog
                 val star = editor.dialog.findViewById<CheckBox>(R.id.star_event)
                 assertFalse(star.isChecked)
+                assertNull(star.background)
+                val outline = star.foreground
+                assertNotNull(outline)
                 star.performClick()
                 assertTrue(star.isChecked)
+                assertNull(star.background)
+                assertNotSame(outline, star.foreground)
             }
             scenario.recreate()
             scenario.onActivity { host ->
