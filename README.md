@@ -1,10 +1,10 @@
 # Peak Calendar
 
-Peak is an Android calendar with a photo journal. Open it to see the current month, with **Today** and **Tomorrow** side by side underneath. It works offline without an account.
+Peak is an Android calendar with a photo journal. Month shows **Today** and **Tomorrow** side by side. Prefer to start in Week or Year? Choose **Settings → Calendar → Default view**. It works offline without an account.
 
 | Month | Week | Year | Journal |
 | --- | --- | --- | --- |
-| <img src="docs/screenshots/0.2.9/gold.png" alt="December with the fox and gondola above the calendar and two-day agenda" width="190"> | <img src="docs/screenshots/0.2.7/week.png" alt="Weekly agenda with overlapping events" width="190"> | <img src="docs/screenshots/0.2.7/year.png" alt="Year progress and the next starred event" width="190"> | <img src="docs/screenshots/0.2.5/journal.png" alt="Daily photos in the journal" width="190"> |
+| <img src="docs/screenshots/0.2.11/month.png" alt="December with the fox and gondola above the calendar and two-day agenda" width="190"> | <img src="docs/screenshots/0.2.11/week.png" alt="Seven-day agenda with Thursday expanded" width="190"> | <img src="docs/screenshots/0.2.11/year.png" alt="Year progress, key dates and month tiles" width="190"> | <img src="docs/screenshots/0.2.5/journal.png" alt="Daily photos in the journal" width="190"> |
 
 Need an hour this week? **Find time** looks for gaps across your visible calendars. Tap a free slot to start an event, add a reminder, or jot down what to bring. Star an event to see it in **Year** under **Key dates**.
 

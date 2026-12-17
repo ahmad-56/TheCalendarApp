@@ -1,26 +1,30 @@
 # Week and Year
 
-**Status** · Implemented in the 0.2.7 evaluation build. The [Phase B interaction plan](../check/README.md) stays on hold.
+**Phase A part 2** · [Interaction checklist](../check/README.md)
+
+Choose **Settings → Calendar → Default view** to open in Month, Week or Year. Month is the initial choice. The preference takes effect on the next fresh launch. Returning to Peak or rotating a phone keeps the open tab and date. A date widget or reminder opens its own date in Month.
 
 | Tab | Question it should answer | Main action |
 | --- | --- | --- |
-| Month | What is happening today and tomorrow? | Read both agendas and add an event. Keep this as home. |
+| Month | What is happening today and tomorrow? | Read both agendas and add an event. |
 | Week | Where can I fit an hour, and which plans overlap? | Find time in the displayed week. |
 | Year | Which important dates should I plan around? | See the next starred event and the year's timeline. |
 
 Today and Tomorrow stay in Month. Week and Year each have one main action. Keep the Today button, period arrows, Journal gesture and contextual Now bar. Preserve the date when switching tabs.
 
+The same navigation row stays below each illustration. One pill slides for 240 ms. The content and cover move 14 dp and fade over 175 ms. Another tap redirects the pill from its current position. With Reduce motion or Android animations off, changes are immediate. Narrow phones and larger text can move the Today and arrow controls onto a second line.
+
 ## Week
 
-Keep the illustrated landscape and show the full week range, including both months or years when needed. Use the chosen first weekday. Underline dates with events in the seven-day strip. A tap highlights that day and scrolls the whole page to its card. The week heading and all seven days share one scroll area. Keep the other six days reachable, including empty ones.
+The week starts on the chosen weekday. Seven headings share one scrolling page. Each closed heading shows the first event and count or “Nothing planned”. Tap a day to select it and close the previous one. Only scroll enough to reveal the selection.
+
+The selected day shows up to three events in time order. Tap an event for details or **View all** for the full day. Tapping the selected heading also opens that day. **Add event** uses the selection. Days with conflicts show a warning. Expand a day and tap the duration to inspect the affected events.
 
 **Find time** shows the first matching opening on the selected day. When none fits, the card shows the first remaining opening in the displayed week and names the day. The card disappears for past weeks.
 
 1. Tap **Find time**. The default is one hour between 9 AM and 5 PM. Choose 30, 60 or 90 minutes and a time range.
 2. Review openings grouped by date. Each row shows the full interval and its length.
 3. Tap an opening to start a draft at the beginning of that interval. Adjust the event and tap **Save** to confirm.
-
-**Weekly agenda** keeps all events in chronological groups with time, title, color and location. Retain the star and preparation note where present. Give a conflicting day one compact warning with the overlap duration. Tapping it shows the affected events and their shared interval. Offer to find another time. Only the user can reschedule an event.
 
 **Example** · On Tuesday, a design review ends at 11 AM and lunch begins at 1 PM. Choosing 90 minutes in that gap proposes 11 AM to 12:30 PM. On Wednesday, a lab ending at 10:30 AM conflicts with a meeting starting at 10 AM for 30 minutes.
 
@@ -33,12 +37,11 @@ Keep the illustrated landscape and show the full week range, including both mont
 
 ## Year
 
-Retain the year illustration, progress bar and all twelve equal-sized month tiles. The bar follows the displayed year. Show remaining days for the current year, the year's length for a future year and a completed year for a past one. Keep the mini calendars clean, with no event dots or heatmap. Tapping a month still opens Month with light feedback when enabled.
+The summit banner contains the year, percentage, progress track and remaining days. Future years start at zero and show their length. Past years show completion. Today returns to the current year and reveals the current month. Each tile reserves six rows with blanks outside the month. The selected first weekday applies here too. Tap anywhere on a tile to open Month with light feedback when enabled.
 
-**Key dates** uses the existing star on an event. Show the total number of starred events in the displayed year and the nearest upcoming one with its date, time, title and countdown. Use the event's start year and count a multi-day event once. Use calendar days for countdowns.
+**Key dates** shows the starred count and the next title. It counts a multi-day event once by start year. Tap the row to open the chronological timeline with dates, times and countdowns. Tap a timeline row to edit that event in Month. Close the editor and press Back to restore the Year position.
 
-- **See all** opens a chronological timeline. The next event starts in view, with earlier dates above it. Tap a row to open the event editor on its date in Month. Close the editor and press Back to restore the Year position.
-- For a past year or a year with no remaining dates, show the last starred event and its date. Use past-tense labels. For an event happening today, show **Today** or **Earlier today**.
+- For a past year or a year with no remaining dates, show the last starred title. Use past-tense labels on the timeline. For an event happening today, show **Today** or **Earlier today**.
 - With no stars, show a compact search shortcut. With no events, leave the grid prominent.
 - Recompute the list when the user changes year, edits or deletes an event, hides a calendar or crosses midnight.
 

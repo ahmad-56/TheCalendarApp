@@ -1,6 +1,6 @@
 # Peak Calendar · Motion and interaction check
 
-Checked items are in the 0.2.10 evaluation build. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
 
 ## Before Phase B · Finding the next action
 
@@ -13,7 +13,7 @@ Checked items are in the 0.2.10 evaluation build. Open boxes are follow-up work.
 - [x] **Widgets**. Center the 1×1 and 2×2 dates, align times with tomorrow’s events, and offer a separate 4×2 seasonal banner. Test the three palettes and local month changes.
 - [ ] **Phone review**. Check the swipe with TalkBack, oversized type, gesture navigation and a populated photo library. Check scrolling with a large imported calendar. Confirm people can find the import and event creation actions on first use.
 
-## Phase A · Feedback for everyday actions
+## Phase A · Part 1 · Feedback for everyday actions
 
 1. [x] **Number pop-in** on changed Today and Tomorrow totals, the Now bar countdown and changes to the Year progress percentage. A refresh that keeps the value unchanged stays quiet.
 2. [x] **Text swaps** on period navigation, the selected agenda date, Journal month, Today and Tomorrow sheet dates, and the next timed event title. Show the new value immediately and cancel interrupted motion.
@@ -24,15 +24,18 @@ Checked items are in the 0.2.10 evaluation build. Open boxes are follow-up work.
 7. [x] **Loading and reveal** for the calendar, private Journal thumbnails and slower searches. Show placeholders only when there is work to wait for.
 8. [x] **Field-level error feedback** for a missing title, an invalid end date or time and an invalid reminder. Keep the reason readable and bring the affected field into view.
 
-## Week and Year
+## Phase A · Part 2 · Main calendar
 
-- [x] **Week** shows seven daily groups and marks event dates with an underline. Tap a date to scroll the page to it or a conflict to inspect its times.
-- [x] **Find time** checks visible calendars and opens a draft for 30, 60 or 90 minutes. Conflicts are rechecked before saving.
-- [x] **Year** follows the displayed year and lists starred events in Key dates. Back restores the previous Year position.
-- [x] **Sheets** use short headings and controls. Calendar scope is available to screen readers.
-- [ ] Check both views with TalkBack and physical devices.
+- [x] Keep a shared navigation row and slide one selection pill across Month, Week and Year. Fit all labels at the default font size.
+- [x] Add Settings → Calendar → Default view for fresh launches. Preserve open sessions and explicit destinations.
+- [x] Keep the five-row Month calendar and align its loading state with the finished layout.
+- [x] Show seven compact days in Week with one expanded day, up to three events and access to the full agenda.
+- [x] Keep Find time, conflicts and event details accessible in portrait and landscape.
+- [x] Put Year progress in the banner, condense Key dates and align twelve equal month tiles with six weeks each.
+- [x] Check rapid switches, 55 events on one day, the three palettes, 150% text, rotation and the APK on an emulator.
+- [ ] Check TalkBack, navigation and performance on physical phones.
 
-## Phase B · Additional polish
+## Phase B · Journal, Search, Settings and polish
 
 **On hold until requested.** The [Week and Year changes](../docs/WEEK-YEAR.md) are separate from Phase B.
 
@@ -54,7 +57,13 @@ Preview major visual changes before implementation. Share a tested APK and updat
 - [ ] Preview an animated color dropdown, smoother added reminder rows and a custom settings switch transition. Keep the native controls until the replacements pass accessibility checks.
 - [ ] Test a subtle transition between seasonal illustrations and an exit for the Now bar. Expired events must stop receiving taps immediately.
 
-## Phase C · Developer experiments
+## Phase C · Release verification
+
+- [ ] Exercise all flows, fix regressions and validate upgrades on the supported Android versions.
+- [ ] Complete accessibility, privacy, performance and reliability checks on physical phones.
+- [ ] Finish the [Google Play checklist](../docs/RELEASE.md) and testing tracks.
+
+## Developer experiments on hold
 
 - [ ] Prototype a small touch-driven 3D tilt on the seasonal banner or a Journal photo. Keep the grid still.
 - [ ] Try a gooey plus reveal only if the same button has several genuinely useful actions.

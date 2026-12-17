@@ -1,6 +1,16 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.10** (version code **12**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.11** (version code **13**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+
+## Evaluation evidence · 17 December 2026
+
+### 0.2.11 · Calendar navigation
+
+- [Month](screenshots/0.2.11/month.png), [Week](screenshots/0.2.11/week.png) and [Year](screenshots/0.2.11/year.png) show the same selected day with sample events. Use **Settings → Calendar → Default view** to choose a start tab. Verify a fresh launch, a restored session and a date opened from a widget or notification.
+- Switch rapidly between all three views. Confirm the navigation row stays put, labels fit and the last tap wins. Repeat with Reduce motion. Try selecting a day across a month boundary in Week. Open **View all** on a busy day and check the date when adding an event. In Year, step forward and back, then use Today to reveal this month.
+- App source at `f5afc85`. The debug APK retains the 0.2.10 signing certificate. SHA-256 is `a6ab5167bebb32b520314866776631c0ce7bedb6bddc8c7c2c28432582f7f6d8`.
+- All 38 unit tests passed. Lint reported 0 errors and 34 warnings. The installed APK matched the evaluation copy. On API 37 the 55-test suite reported no failures. The Journal banner test skipped because a prior installation had interrupted photo cleanup. It passed in a separate run after resetting the temporary emulator’s app data.
+- Verified all three palettes in portrait at 412 dp, in landscape and at 360 dp with 150% text. A 55-event day kept three preview rows and a full-day action. Physical phone, TalkBack and Android 8 checks remain open.
 
 ## Evaluation evidence · 16 December 2026
 
