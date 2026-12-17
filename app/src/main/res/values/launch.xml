@@ -85,7 +85,7 @@
     <string name="opt_numeric">Use numeric dates</string>
     <string name="pick_theme">Change theme</string>
     <string name="appearance_detail">Theme and motion</string>
-    <string name="calendar_detail">First weekday, Hijri and date format</string>
+    <string name="calendar_detail">Default view, first weekday and dates</string>
     <string name="notify_detail">Default reminders, vibrations and evening agenda</string>
     <string name="privacy_detail">Data, permissions and privacy policy</string>
     <string name="journal_detail">Photos, storage and backups</string>

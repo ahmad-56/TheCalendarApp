@@ -28,10 +28,7 @@ internal class MonthGrid(
 ) : LinearLayout(context) {
     private val locale = resources.configuration.locales[0]
     private val calendar = CalendarMonth(page.month, weekFields)
-    private val rows = if (page.mode == CalendarMode.WEEK) {
-        val start = weekFields.startOfWeek(page.date)
-        listOf(List(7) { start.plusDays(it.toLong()) })
-    } else calendar.compactRows
+    private val rows = calendar.compactRows
     private val firstDay = rows.minOf { it.min() }
     private val lastDay = rows.maxOf { it.max() }
     private val firstEpochDay = firstDay.toEpochDay()
@@ -63,7 +60,7 @@ internal class MonthGrid(
                     row.column(Space(context))
                     continue
                 }
-                val button = DateButton(context, colors, page.mode == CalendarMode.MONTH && date.month != page.month.month).apply {
+                val button = DateButton(context, colors, date.month != page.month.month).apply {
                     text = numbers.format(date.dayOfMonth)
                     onCalendarClick { select(date) }
                 }
@@ -81,26 +78,24 @@ internal class MonthGrid(
         if (eventsChanged) {
             indexedEvents = events
             counts = events.countsByDay(firstDay, lastDay)
-            if (page.mode == CalendarMode.MONTH) stars = events.countsByDay(firstDay, lastDay, starredOnly = true)
+            stars = events.countsByDay(firstDay, lastDay, starredOnly = true)
         }
         describedToday = today
         for ((date, button) in buttons) {
             val selected = date == page.date
             val index = (date.toEpochDay() - firstEpochDay).toInt()
-            val starred = page.mode == CalendarMode.MONTH && stars[index] > 0
+            val starred = stars[index] > 0
             val fill = when {
                 starred && date.month != page.month.month -> if (colors.dark) 0xff685436.toInt() else 0xffffebba.toInt()
                 starred -> STAR_GOLD
-                selected && page.mode == CalendarMode.WEEK -> colors.highlight
                 selected && date == today -> colors.highlight
                 selected && page.dayPicked -> colors.tileOne
-                date == today && page.mode != CalendarMode.WEEK -> colors.cover
+                date == today -> colors.cover
                 else -> colors.paper
             }
             val ink = when {
                 starred && date.month == page.month.month -> STAR_INK
                 starred -> if (colors.dark) 0xffffe6aa.toInt() else 0xff6c5631.toInt()
-                selected && page.mode == CalendarMode.WEEK -> colors.onHighlight
                 selected && date == today -> colors.onHighlight
                 date.month != page.month.month -> colors.muted
                 else -> colors.ink
@@ -212,13 +207,12 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
     }
 }
 
-/** A year tile is a single accessible month button. Its print uses the same five date rows as the main grid. */
+/** A year tile is one accessible month button with six chronological rows. */
 internal class MonthPrint(context: Context, calendar: CalendarMonth, private val today: LocalDate, private val colors: CalendarStyle) : View(context) {
     private val locale = resources.configuration.locales[0]
     private val headings = calendar.weekdays.map { it.getDisplayName(TextStyle.NARROW_STANDALONE, locale) }
     private val numbers = NumberFormat.getIntegerInstance(locale)
-    private val cells = calendar.compactRows
-    private val month = calendar.month.month
+    private val cells = calendar.yearRows
     private val dayLabels = (0..31).map { numbers.format(it) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -229,7 +223,7 @@ internal class MonthPrint(context: Context, calendar: CalendarMonth, private val
     private val rowHeight = max(context.dp(20), ceil(textPixels * 1.5f).toInt())
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), rowHeight * 6)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), rowHeight * (1 + cells.size))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -250,10 +244,7 @@ internal class MonthPrint(context: Context, calendar: CalendarMonth, private val
         headings.forEachIndexed { i, s -> draw(s, i, 0, muted = true) }
         cells.forEachIndexed { row, columns ->
             columns.forEachIndexed { column, date ->
-                if (date.year in 1..9999) {
-                    val adjacent = date.month != month
-                    draw(dayLabels[date.dayOfMonth], column, row + 1, date == today && !adjacent, adjacent)
-                }
+                if (date != null) draw(dayLabels[date.dayOfMonth], column, row + 1, date == today)
             }
         }
     }

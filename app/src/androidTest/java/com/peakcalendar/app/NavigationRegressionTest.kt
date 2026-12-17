@@ -205,6 +205,10 @@ class NavigationRegressionTest {
                 }
                 toggle(R.string.nav_calendar)
                 assertTrue(section(R.string.nav_calendar).isShown)
+                val default = section(R.string.nav_calendar).findViewById<View>(R.id.default_view)
+                assertTrue(default.isShown)
+                val mode = host.getSharedPreferences("appearance", 0).defaultView()
+                assertTrue(default.contentDescription.contains(host.getString(mode.tabTitle)))
                 toggle(R.string.journal)
                 assertFalse(section(R.string.nav_calendar).isShown)
                 val visible = section(R.string.journal).descendants().filterIsInstance<TextView>().filter { it.isShown }

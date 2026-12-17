@@ -7,23 +7,20 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
 
-internal fun android.content.res.Configuration.coverHeight(split: Boolean, mode: CalendarMode) = when {
-    split && mode == CalendarMode.WEEK -> (screenHeightDp / 6).coerceIn(66, 108)
+internal fun android.content.res.Configuration.coverHeight(split: Boolean) = when {
     split -> (screenHeightDp / 4).coerceIn(76, 112)
     else -> (screenHeightDp / 8).coerceIn(86, 116)
 }
 
 /** Draw all placeholder shapes in one view while the first local event query runs. */
-internal class CalendarSkeleton(context: Context, private val palette: CalendarStyle, private val mode: CalendarMode) : View(context) {
+internal class CalendarSkeleton(context: Context, private val palette: CalendarStyle, val mode: CalendarMode) : View(context) {
     private val brush = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
     private val fontScale = resources.configuration.fontScale.coerceAtLeast(1f)
-    private val split = mode != CalendarMode.YEAR &&
-        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    private val coverHeight = resources.configuration.coverHeight(split, mode) * fontScale
-    private val rows = if (mode == CalendarMode.WEEK) 1 else 5
+    private val split = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    private val coverHeight = resources.configuration.coverHeight(split) * fontScale
     private val gridTop = coverHeight + 72f
-    private val gridHeight = if (mode == CalendarMode.YEAR) 226f else 40f + rows * 48f * fontScale
+    private val gridHeight = if (mode == CalendarMode.MONTH) 40f + 5 * 48f * fontScale else 425f
     private val pulse = ObjectAnimator.ofFloat(this, ALPHA, 1f, .58f).apply {
         duration = 900
         repeatCount = ValueAnimator.INFINITE
@@ -64,13 +61,24 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
             block(left, top, center - 4f, top + height, palette.rule)
             block(center + 4f, top, right, top + height, palette.rule)
         }
-        if (mode == CalendarMode.YEAR) {
+        if (mode != CalendarMode.MONTH) {
+            val x = if (split) w + 14f else 0f
+            val y = if (split) 0f else gridTop + 60f
             block(0f, gridTop, w, gridTop + 48f, palette.surface)
-            block(0f, gridTop + 60f, w, gridTop + 114f, palette.rule)
-            for (row in 0..1) for (col in 0..1) {
-                val x = col * (w + 8f) / 2
-                val y = gridTop + 124f + row * 116f
-                block(x, y, x + (w - 8f) / 2, y + 108f, palette.rule)
+            if (mode == CalendarMode.YEAR) {
+                val cols = if (available - x >= 312 * fontScale + 8) 2 else 1
+                val cell = (available - x + 8f) / cols
+                for (row in 0..1) for (col in 0 until cols) {
+                    val left = x + col * cell
+                    val top = y + row * 190f
+                    block(left, top, left + cell - 8f, top + 182f, palette.rule, palette.radius.toFloat())
+                }
+            } else {
+                for (row in 0..6) {
+                    val top = y + row * 52f
+                    block(x, top, available, top + 49f, palette.surface)
+                    block(x + 12, top + 16, x + (available - x) * .65f, top + 31, palette.rule)
+                }
             }
         } else {
             block(0f, gridTop, w, gridTop + gridHeight, palette.surface, palette.radius.toFloat())
@@ -78,25 +86,16 @@ internal class CalendarSkeleton(context: Context, private val palette: CalendarS
             for (col in 0..6) {
                 val x = 6f + col * cellWidth
                 block(x + cellWidth * .22f, gridTop + 14f, x + cellWidth * .78f, gridTop + 21f, palette.rule)
-                for (row in 0 until rows) {
+                for (row in 0 until 5) {
                     val y = gridTop + 37f + row * 48f * fontScale
                     block(x + 3f, y + 3f, x + cellWidth - 3f, y + 48f * fontScale - 4f, palette.rule)
                 }
             }
-        }
-        if (mode != CalendarMode.YEAR) {
             val x = if (split) w + 14f else 0f
             val y = if (split) 0f else gridTop + gridHeight + 10f
-            if (mode == CalendarMode.MONTH) {
-                block(x, y + 14f, x + (available - x) * .38f, y + 30f, palette.rule)
-                block(available - 104f, y, available, y + 42f, palette.rule)
-                shortcuts(x, y + 56f, available, 110f)
-            } else {
-                block(x, y, available, y + 54f, palette.rule)
-                block(x, y + 62f, available, y + 158f, palette.surface, palette.radius.toFloat())
-                block(x + 14f, y + 76f, x + (available - x) * .38f, y + 88f, palette.rule)
-                block(x + 14f, y + 104f, available - 14f, y + 140f, palette.rule)
-            }
+            block(x, y + 14f, x + (available - x) * .38f, y + 30f, palette.rule)
+            block(available - 104f, y, available, y + 42f, palette.rule)
+            shortcuts(x, y + 56f, available, 110f)
         }
         canvas.restoreToCount(save)
     }

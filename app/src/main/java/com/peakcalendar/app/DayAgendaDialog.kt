@@ -59,7 +59,7 @@ class DayAgendaDialog : PlannerSheet() {
     }
 
     override fun beforeList(): View? {
-        if (first.plusDays(1).year > 9999) return null
+        if (arguments.getBoolean("single") || first.plusDays(1).year > 9999) return null
         return host.line().apply {
             tabs = (0..1).map { index ->
                 host.peakButton(style, "") { choose(index) }.also { grow(it, index * 8) }
@@ -152,15 +152,16 @@ class DayAgendaDialog : PlannerSheet() {
     companion object {
         internal const val TAG = "day-agenda"
 
-        internal fun open(host: Activity, day: LocalDate, style: CalendarStyle, anchor: LocalDate? = null) {
+        internal fun open(host: Activity, day: LocalDate, style: CalendarStyle, anchor: LocalDate? = null, single: Boolean = false) {
             val manager = host.fragmentManager
             if (manager.isStateSaved || manager.findFragmentByTag(TAG) != null) return
             val today = LocalDate.now()
-            val first = anchor ?: if (day == today.plusDays(1)) today else day
+            val first = if (single) day else anchor ?: if (day == today.plusDays(1)) today else day
             val dialog = DayAgendaDialog().apply {
                 arguments = Bundle().apply {
                     putLong("first", first.toEpochDay())
-                    putBoolean("live", first == today)
+                    putBoolean("single", single)
+                    putBoolean("live", !single && first == today)
                     putInt("offset", if (day == first) 0 else 1)
                     putString("style", style.name)
                 }

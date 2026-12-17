@@ -129,6 +129,17 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
             return item
         }
 
+        val defaultValue = host.label(getString(prefs.defaultView().tabTitle), 14, style.ink)
+        lateinit var defaultRow: LinearLayout
+        defaultRow = row(R.string.default_view, defaultValue, ImageView(host)) {
+            val names = calendarModes.map { getString(it.tabTitle) }
+            host.choices(style, R.string.default_view, names, calendarModes.indexOf(prefs.defaultView())) { index ->
+                prefs.edit().putString(DEFAULT_VIEW, calendarModes[index].name).apply()
+                defaultValue.text = names[index]
+                defaultRow.contentDescription = getString(R.string.default_view) + ", " + names[index]
+            }
+        }.apply { id = R.id.default_view }
+
         weekdayValue = host.label("", 14, style.ink)
         weekdayRow = row(R.string.first_weekday, weekdayValue, ImageView(host)) {
             if (childFragmentManager.findFragmentByTag("week-start") == null) {

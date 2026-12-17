@@ -11,6 +11,16 @@ internal fun WeekFields.startOfWeek(date: LocalDate): LocalDate =
 internal class CalendarMonth(val month: YearMonth, weekFields: WeekFields) {
     val weekdays = (0L..6L).map(weekFields.firstDayOfWeek::plus)
 
+    // Year tiles keep the sixth week in chronological order and leave adjacent days blank.
+    val yearRows: List<List<LocalDate?>> by lazy {
+        val first = weekFields.startOfWeek(month.atDay(1))
+        List(6) { row ->
+            List(7) { column ->
+                first.plusDays((row * 7 + column).toLong()).takeIf { YearMonth.from(it) == month }
+            }
+        }
+    }
+
     // The first 35 dates provide context around the month. Any in-month sixth-week
     // dates occupy their weekday's slot at the start of row one.
     val compactRows: List<List<LocalDate>> by lazy {

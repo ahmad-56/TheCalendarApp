@@ -12,6 +12,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CalendarMonthTest {
+    @Test fun yearTilesHaveSixChronologicalWeeksWithOnlyThisMonthsDates() {
+        for (start in DayOfWeek.values()) for (year in listOf(1, 1900, 2000, 2026, 2028, 9999)) for (month in 1..12) {
+            val ym = YearMonth.of(year, month)
+            val calendar = CalendarMonth(ym, WeekFields.of(start, 4))
+            val cells = calendar.yearRows.flatten()
+            assertEquals(6, calendar.yearRows.size)
+            assertEquals(42, cells.size)
+            assertEquals((1..ym.lengthOfMonth()).map(ym::atDay), cells.filterNotNull())
+            cells.forEachIndexed { i, date ->
+                if (date != null) assertEquals(calendar.weekdays[i % 7], date.dayOfWeek)
+            }
+        }
+    }
+
     @Test fun compactMonthsKeepEveryDateInItsWeekdayAndFoldOnlyIntoRowOne() {
         for (firstDay in DayOfWeek.values()) for (year in 2024..2051) for (month in 1..12) {
             val ym = YearMonth.of(year, month)

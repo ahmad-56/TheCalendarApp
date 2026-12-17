@@ -153,15 +153,25 @@ class HomeAgendaTest {
                 host.setContentView(R.layout.calendar)
                 val screen = CalendarScreen(host, {}, {}, {}, {}, {})
                 screen.display(CalendarPage(day, CalendarMode.WEEK), day, CalendarStyle.SORBET,
-                    List(12) { CalendarEvent("id$it", "Test $it", day, null, null, EventColor.LEAF, "") }, WeekFields.ISO)
+                    List(55) { CalendarEvent("id$it", "Test $it", day, null, null, EventColor.LEAF, "") }, WeekFields.ISO)
                 val page = host.findViewById<android.widget.ScrollView>(R.id.calendar_scroll)
                 val body = host.findViewById<View>(R.id.calendar_content)
                 body.layoutAt(390)
                 assertEquals(1, page.tree().filterIsInstance<android.widget.ScrollView>().size)
                 val cards = page.findViewById<ViewGroup>(R.id.week_list)
                 assertEquals(7, cards.childCount)
+                assertEquals(3, cards.tree().filterIsInstance<android.widget.TextView>()
+                    .count { it.text.startsWith("Test ") })
+                assertEquals(host.getString(R.string.week_view_all, 55),
+                    cards.findViewById<android.widget.Button>(R.id.week_view_all).text.toString())
                 assertTrue(cards.height >= cards.getChildAt(6).bottom)
                 assertTrue(body.height >= cards.height)
+                cards.findViewById<View>(R.id.week_view_all).performClick()
+                val sheet = host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                assertEquals(day.toEpochDay(), sheet.arguments.getLong("first"))
+                assertTrue(sheet.arguments.getBoolean("single"))
+                assertFalse(sheet.arguments.getBoolean("live"))
+                sheet.dismiss()
             }
         }
     }

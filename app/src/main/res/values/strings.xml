@@ -180,4 +180,9 @@
     <string name="journal_deleted">Journal entry deleted</string>
     <string name="journal_save_failed">Couldn’t save this entry. Try again.</string>
     <string name="journal_delete_failed">Couldn’t delete this entry. Try again.</string>
+    <string name="default_view">Default view</string>
+    <string name="week_view_all">View all %1$d</string>
+    <item type="id" name="default_view"/>
+    <item type="id" name="week_view_all"/>
+    <item type="id" name="year_progress"/>
 </resources>

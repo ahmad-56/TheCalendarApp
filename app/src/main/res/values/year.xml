@@ -2,9 +2,7 @@
     <item type="id" name="key_dates" />
     <item type="id" name="key_event" />
     <string name="key_dates">Key dates</string>
-    <string name="see_all_keys">See all</string>
     <string name="no_stars">No starred events</string>
-    <string name="planner_progress">Year progress</string>
     <string name="year_complete">Year complete</string>
     <string name="earlier_today">Earlier today</string>
     <string name="yesterday_key">Yesterday</string>

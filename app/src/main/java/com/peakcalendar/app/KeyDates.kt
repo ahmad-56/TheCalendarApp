@@ -108,16 +108,25 @@ internal class KeyDates(private val host: Activity, private val style: CalendarS
             val label = host.label(title, 17, style.ink, true)
             if (hasStars) {
                 val count = next.stars.size.toString()
-                grow(host.line().apply {
-                    addView(label, LayoutParams(-2, -2).apply { marginStart = host.dp(7) })
+                val preview = host.label("", 14, style.ink).apply {
+                    id = R.id.key_event
+                    setSingleLine()
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                val info = host.line().apply {
+                    addView(label)
                     addView(host.planTag(style, count, style.surface), LayoutParams(-2, -2).apply {
                         marginStart = host.dp(7)
                     })
-                })
-                addView(host.label(host.getString(R.string.see_all_keys), 14, style.ink, true))
+                }
+                if (resources.configuration.fontScale > 1.25f || resources.configuration.screenWidthDp < 350) {
+                    grow(host.stack().apply { addView(info); below(preview, 3) }, 7)
+                } else {
+                    addView(info, LayoutParams(-2, -2).apply { marginStart = host.dp(7) })
+                    grow(preview, 10)
+                }
                 addView(host.planIcon(R.drawable.month_next, 17, style.ink))
-                contentDescription = host.getString(R.string.visible_scope,
-                    "$title, $count, " + host.getString(R.string.see_all_keys))
                 onCalendarClick {
                     if (host is MainActivity && host.fragmentManager.findFragmentByTag(PlannerSheet.TAG) == null)
                         KeyDateSheet.new(year).show(host.fragmentManager, PlannerSheet.TAG)
@@ -131,7 +140,6 @@ internal class KeyDates(private val host: Activity, private val style: CalendarS
             isFocusable = true
         }
         inside.addView(header)
-        if (hasStars) inside.addView(View(host).apply { setBackgroundColor(style.edge) }, -1, host.dp(1))
         card.addView(inside)
         addView(card)
         refreshTime()
@@ -143,9 +151,11 @@ internal class KeyDates(private val host: Activity, private val style: CalendarS
         val key = next to host.countdown(next, now)
         if (key == shown) return
         shown = key
-        val inside = findViewById<View>(R.id.key_dates).parent as LinearLayout
-        inside.findViewById<View>(R.id.key_event)?.let(inside::removeView)
-        inside.addView(host.keyRow(style, next, now) { (host as? MainActivity)?.openKeyDate(next) })
+        val label = findViewById<android.widget.TextView>(R.id.key_event)
+        label.text = next.title
+        label.contentDescription = listOf(next.title, host.planDate(next.date), key.second).joinToString(", ")
+        findViewById<View>(R.id.key_dates).contentDescription = host.getString(R.string.visible_scope,
+            listOf(host.getString(R.string.key_dates), plan?.stars?.size, label.contentDescription).joinToString(", "))
     }
 }
 

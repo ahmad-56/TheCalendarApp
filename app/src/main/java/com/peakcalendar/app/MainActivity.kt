@@ -103,7 +103,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
                 ?: if (month == YearMonth.from(today)) today else month.atDay(1)
             CalendarPage(date, mode, savedInstanceState.getBoolean("dayPicked"))
                 .refreshToday(LocalDate.ofEpochDay(savedInstanceState.getLong("today")), today)
-        } else reminderPage(intent) ?: CalendarPage.today(today)
+        } else reminderPage(intent) ?: CalendarPage(today, preferences.defaultView())
         style = currentCalendarStyle()
         val savedFirstDay = preferences.getString("firstDay", null)
         firstDay = DayOfWeek.entries.find { it.name == savedFirstDay }
@@ -129,6 +129,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     private fun reminderPage(intent: Intent): CalendarPage? {
+        if (intent.action == DateWidget.OPEN_TODAY) return CalendarPage.today(today)
         if (intent.action == DailyAgenda.OPEN && intent.getBooleanExtra("tomorrow", false))
             return CalendarPage(today.plusDays(1), dayPicked = true)
         if (intent.action !in listOf(EventReminders.OPEN_DAY, DailyAgenda.OPEN) || !intent.hasExtra("day")) return null
@@ -139,10 +140,8 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == DateWidget.OPEN_TODAY) {
-            closeJournal()
-            goToday()
-        } else reminderPage(intent)?.let {
+        refreshToday()
+        reminderPage(intent)?.let {
             closeJournal()
             navigate(it)
             if (intent.action == DailyAgenda.OPEN) agendaToOpen = it.date
@@ -284,9 +283,12 @@ class MainActivity : Activity(), EventDatePicker.Listener {
             screen.showLoading(style, page.mode)
             return
         }
+        screen.display(page, today, style, store.events, weekRules())
+    }
+
+    private fun weekRules(): WeekFields {
         val regional = WeekFields.of(resources.configuration.locales[0])
-        val rules = firstDay?.let { WeekFields.of(it, regional.minimalDaysInFirstWeek) } ?: regional
-        screen.display(page, today, style, store.events, rules)
+        return firstDay?.let { WeekFields.of(it, regional.minimalDaysInFirstWeek) } ?: regional
     }
 
     @Suppress("DEPRECATION")
@@ -323,7 +325,12 @@ class MainActivity : Activity(), EventDatePicker.Listener {
             yearOrigin = null
             updateBackHandler()
         }
-        if (destination.month != page.month || destination.mode != page.mode) {
+        val periodChanged = when (page.mode) {
+            CalendarMode.WEEK -> weekRules().let { it.startOfWeek(destination.date) != it.startOfWeek(page.date) }
+            CalendarMode.MONTH -> destination.month != page.month
+            CalendarMode.YEAR -> destination.date.year != page.date.year
+        }
+        if (periodChanged || destination.mode != page.mode) {
             findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
         }
         page = destination
@@ -333,8 +340,12 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     private fun goToday() {
         refreshToday()
         findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
-        if (page.mode == CalendarMode.WEEK && today == page.date) screen.openAgenda()
-        navigate(CalendarPage(today, if (page.mode == CalendarMode.WEEK) CalendarMode.WEEK else CalendarMode.MONTH))
+        navigate(CalendarPage(today, page.mode))
+        when (page.mode) {
+            CalendarMode.WEEK -> screen.openAgenda()
+            CalendarMode.YEAR -> screen.focusCurrentMonth()
+            CalendarMode.MONTH -> Unit
+        }
     }
 
     @Suppress("DEPRECATION")
