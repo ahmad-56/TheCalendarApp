@@ -1,8 +1,15 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.11** (version code **13**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.12** (version code **14**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 17 December 2026
+
+### 0.2.12 · First launch and guided practice
+
+- [Onboarding](ONBOARDING.md) runs on first launcher entry. Use **Settings → Developer mode → Replay onboarding** on a debug upgrade. Replay uses a simulated import. The first-run file picker imports real events only after confirmation.
+- Verified the installed debug APK against SHA-256 `9203e273cb40b3185ebba84a708ab033abf5c32e33520a7150d2047b2aa7f308`. Its signing certificate matches 0.2.11. All 38 unit tests passed. Lint reported 0 errors and 36 warnings, including two layout editor constructor warnings for the programmatically created onboarding views.
+- Walked through a fresh install on API 37, tapped the highlighted date, added a practice event and checked the underline, gold star and return to an empty calendar. The import test uses a synthetic ICS file and checks confirmation and completion. The replay test exercises both branches across activity recreation and checks that the event list stays unchanged.
+- All 10 targeted API 37 tests passed across onboarding, permissions and developer tools, launch UI and calendar navigation. Before release, test updates on a physical phone, system document providers, TalkBack, oversized text, reduced motion, month boundaries and the remaining palettes. Keep the full release regression suite as a separate gate.
 
 ### 0.2.11 · Calendar navigation
 

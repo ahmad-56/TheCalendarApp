@@ -244,7 +244,9 @@ internal class CalendarScreen(
         if (home != null) DayAgendaDialog.open(host, shownPage.date, colors, shownPage.date)
     }
 
-    private fun paper(): BitmapDrawable {
+    fun dateView(day: LocalDate): View? = (gridCard.getChildAt(0) as? MonthGrid)?.dateView(day)
+
+    fun paper(): BitmapDrawable {
         val size = dp(15)
         val tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(tile)

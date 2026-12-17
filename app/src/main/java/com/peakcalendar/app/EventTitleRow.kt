@@ -9,12 +9,12 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.view.Gravity
 import android.view.animation.LinearInterpolator
-import android.widget.EditText
+import android.widget.TextView
 import android.widget.LinearLayout
 
 /** Draw the gold sweep behind the title, cursor and star with no extra touch layer. */
 @Suppress("ViewConstructor")
-internal class EventTitleRow(context: Context, style: CalendarStyle, private val title: EditText) :
+internal class EventTitleRow(context: Context, style: CalendarStyle, private val title: TextView) :
     LinearLayout(context) {
     private val field = title.background
     private val radius = context.dp(style.controlRadius).toFloat()

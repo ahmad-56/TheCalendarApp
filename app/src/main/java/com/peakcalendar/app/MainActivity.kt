@@ -49,7 +49,9 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     private val eventsChanged: () -> Unit = {
-        if (screen.isLoading) {
+        if (practice != null) {
+            render()
+        } else if (screen.isLoading) {
             if (!store.loading) render()
         } else screen.updateEvents(page, today, store.events)
         if (searching) searchScreen.update()
@@ -82,7 +84,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     private val dateChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             refreshToday()
-            screen.updateUpcoming(store.events)
+            screen.updateUpcoming(practice?.events ?: store.events)
             screen.refreshPlannerTime()
             (fragmentManager.findFragmentByTag(PlannerSheet.TAG) as? PlannerSheet)?.refreshTime()
             (fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as? DayAgendaDialog)?.refreshDate()
@@ -126,6 +128,51 @@ class MainActivity : Activity(), EventDatePicker.Listener {
             switchTab(2)
             searchOrigin = savedInstanceState.getString("searchOrigin")?.let(LocalDate::parse)
         }
+        if (savedInstanceState == null && intent.action == Intent.ACTION_MAIN && needsSetup()) {
+            startOnboarding(replay = false)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun needsSetup(): Boolean {
+        if (!preferences.contains("setupPending")) {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            preferences.edit().putBoolean("setupPending", info.firstInstallTime == info.lastUpdateTime).apply()
+        }
+        return preferences.getBoolean("setupPending", false)
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun startOnboarding(replay: Boolean) {
+        closeJournal()
+        OnboardingPreviewDialog.new(replay, weekRules().firstDayOfWeek).show(fragmentManager, "onboarding")
+    }
+
+    private data class Practice(val day: LocalDate, val first: DayOfWeek, val events: List<CalendarEvent>)
+    private var practice: Practice? = null
+
+    internal fun practiceCalendar(day: LocalDate, first: DayOfWeek, events: List<CalendarEvent>): android.view.View? {
+        if (practice == null) findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
+        practice = Practice(day, first, events)
+        render()
+        return screen.dateView(day.plusDays(1))
+    }
+
+    internal fun onboardingPaper() = screen.paper()
+
+    internal fun endPractice() {
+        if (practice == null) return
+        practice = null
+        screen.resetPeriod()
+        render()
+        findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, 0)
+    }
+
+    internal fun completeSetup(imported: LocalDate?) {
+        preferences.edit().putBoolean("setupPending", false).apply()
+        if (imported != null && store.calendars.any { it.id == PERSONAL && it.visible }) {
+            viewImportedDate(imported)
+        } else navigate(CalendarPage.today(today))
     }
 
     private fun reminderPage(intent: Intent): CalendarPage? {
@@ -142,6 +189,8 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         setIntent(intent)
         refreshToday()
         reminderPage(intent)?.let {
+            (fragmentManager.findFragmentByTag("onboarding") as? DialogFragment)?.dismiss()
+            endPractice()
             closeJournal()
             navigate(it)
             if (intent.action == DailyAgenda.OPEN) agendaToOpen = it.date
@@ -279,6 +328,12 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     }
 
     private fun render() {
+        practice?.let {
+            val tomorrow = it.day.plusDays(1)
+            val focus = if (tomorrow.month != it.day.month) tomorrow else it.day
+            screen.display(CalendarPage(focus), it.day, style, it.events, WeekFields.of(it.first, 1))
+            return
+        }
         if (store.loading) {
             screen.showLoading(style, page.mode)
             return
@@ -537,6 +592,11 @@ class MainActivity : Activity(), EventDatePicker.Listener {
             return
         }
         if (request != PICK_CALENDAR) return
+        val onboarding = fragmentManager.findFragmentByTag("onboarding") as? OnboardingPreviewDialog
+        if (onboarding != null) {
+            onboarding.review(uri)
+            return
+        }
         for (tag in listOf("settings", "import")) {
             (fragmentManager.findFragmentByTag(tag) as? DialogFragment)?.dismiss()
         }

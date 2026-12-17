@@ -42,6 +42,10 @@ class DeveloperModeDialog : DialogFragment() {
             body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(8) })
         }
         if (BuildConfig.DEBUG) {
+            button(R.string.onboarding_preview, false) {
+                (parentFragment as? CalendarSettingsDialog)?.dismiss()
+                ctx.startOnboarding(replay = true)
+            }.id = R.id.onboarding_preview
             body.below(ctx.label(getString(R.string.test_event_hint), 14, style.muted), 12)
             button(R.string.test_event_action, false) {
                 val calendars = EventStore.get(ctx.application).calendars

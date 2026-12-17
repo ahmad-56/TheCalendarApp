@@ -35,6 +35,15 @@ Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. 
 - [x] Check rapid switches, 55 events on one day, the three palettes, 150% text, rotation and the APK on an emulator.
 - [ ] Check TalkBack, navigation and performance on physical phones.
 
+## Phase O · Onboarding
+
+The [first-run flow](../docs/ONBOARDING.md) is independent of Phase B. New installs start setup on launcher entry. Existing users can replay it in debug builds.
+
+- [x] **O1 · Visual review**. Preview the illustrated setup screens, tutorial and both endings in Sorbet.
+- [x] **O2 · Setup**. Connect first weekday, optional name and confirmed ICS or ZIP import. Respect skip, saved state and upgrades.
+- [x] **O3 · Tutorial**. Highlight tomorrow in Month, reveal the sample event and star it. Finish on the imported agenda or Today. Try both paths under Settings → Developer mode → Replay onboarding.
+- [ ] **O4 · Verification**. Finish phone and accessibility checks, including TalkBack, reduced motion, all three palettes and duplicate imports.
+
 ## Phase B · Journal, Search, Settings and polish
 
 **On hold until requested.** The [Week and Year changes](../docs/WEEK-YEAR.md) are separate from Phase B.

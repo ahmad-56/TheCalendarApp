@@ -72,6 +72,8 @@ internal class MonthGrid(
         update(page, today, events)
     }
 
+    fun dateView(day: LocalDate): View? = buttons[day]
+
     fun update(page: CalendarPage, today: LocalDate, events: List<CalendarEvent>) {
         val eventsChanged = events !== indexedEvents
         val refreshDescriptions = eventsChanged || today != describedToday

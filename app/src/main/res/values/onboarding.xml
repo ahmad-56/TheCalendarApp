@@ -1,0 +1,67 @@
+<resources>
+    <item type="id" name="onboarding_preview" />
+    <item type="id" name="onboarding_next" />
+    <item type="id" name="onboarding_alternative" />
+    <item type="id" name="onboarding_example" />
+    <item type="id" name="onboarding_date" />
+    <item type="id" name="onboarding_skip" />
+    <item type="id" name="onboarding_first" />
+    <item type="id" name="onboarding_name" />
+    <item type="id" name="onboarding_star" />
+    <string name="onboarding_preview">Replay onboarding</string>
+    <string name="onboarding_brand">Peak</string>
+    <string name="onboarding_intro">Welcome to Peak</string>
+    <string name="onboarding_subtitle">Let’s set up your calendar.</string>
+    <string name="onboarding_sandbox">Developer replay · Nothing is saved</string>
+    <string name="onboarding_offline">Works offline · No account needed</string>
+    <string name="onboarding_name">First name (optional)</string>
+    <string name="onboarding_placeholder">Your name</string>
+    <string name="onboarding_week">My week starts on</string>
+    <string name="onboarding_continue">Continue  →</string>
+    <string name="onboarding_skip">Skip setup</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_import">Bring your plans?</string>
+    <string name="onboarding_choice">Copy events from a calendar file or start with an empty month.</string>
+    <string name="onboarding_hint">Imports are a one-time copy. Later changes won’t sync.</string>
+    <string name="onboarding_later">You can always import later in Settings.</string>
+    <string name="onboarding_file">Choose an ICS or ZIP file</string>
+    <string name="onboarding_sample">Try a sample ICS file</string>
+    <string name="onboarding_fresh">Start fresh</string>
+    <string name="onboarding_own">Add your own events</string>
+    <string name="onboarding_review">Review your import</string>
+    <string name="onboarding_sample_file">Sample.ics</string>
+    <string name="onboarding_new">New events</string>
+    <string name="onboarding_duplicates">Duplicates</string>
+    <string name="onboarding_skipped">Skipped</string>
+    <string name="onboarding_calendar">Calendar</string>
+    <string name="onboarding_personal">Personal</string>
+    <string name="onboarding_reminders">Reminders</string>
+    <string name="onboarding_off">Off</string>
+    <string name="onboarding_unique">Only new events will be added.</string>
+    <plurals name="onboarding_confirm">
+        <item quantity="one">Import %d event</item>
+        <item quantity="other">Import %d events</item>
+    </plurals>
+    <string name="onboarding_practice">Practice calendar</string>
+    <string name="onboarding_skip_tour">Skip tour</string>
+    <string name="onboarding_tap">Tap tomorrow</string>
+    <string name="onboarding_pick">Pick a date to see what’s on that day.</string>
+    <string name="onboarding_day">Tomorrow · %1$s</string>
+    <string name="onboarding_make">Make a plan</string>
+    <string name="onboarding_empty">Try adding a sample event. It won’t be saved.</string>
+    <string name="onboarding_none">No events</string>
+    <string name="onboarding_add">＋ Add sample event</string>
+    <string name="onboarding_plan">Coffee with Sam</string>
+    <string name="onboarding_star_title">Star your plan</string>
+    <string name="onboarding_mark">An underline means there’s an event that day. Tap the star to mark it as important.</string>
+    <string name="onboarding_star">Star event</string>
+    <string name="onboarding_gold_title">Look for gold</string>
+    <string name="onboarding_gold">Starred events turn their dates gold in Month.</string>
+    <string name="onboarding_got_it">Got it</string>
+    <string name="onboarding_ready">All set!</string>
+    <string name="onboarding_greeting">All set, %1$s!</string>
+    <string name="onboarding_finish">Open my calendar</string>
+    <string name="onboarding_complete">Your calendar is ready for your first plan.</string>
+    <string name="onboarding_show">Show imported events</string>
+    <string name="onboarding_replay_done">End replay</string>
+</resources>
