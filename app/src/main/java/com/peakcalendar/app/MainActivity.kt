@@ -566,6 +566,15 @@ class MainActivity : Activity(), EventDatePicker.Listener {
             return
         }
         val uri = data.data ?: return
+        val write = when (request) {
+            EXPORT_EVENTS, EXPORT_PHOTOS -> true
+            PICK_CALENDAR, PICK_PHOTO, RESTORE_PHOTOS -> false
+            else -> return
+        }
+        if (!canUsePickerResult(uri, write)) {
+            if (request == PICK_PHOTO) pickingPhoto = null
+            return showError(R.string.picker_access_error)
+        }
         if (request == EXPORT_EVENTS) {
             (fragmentManager.findFragmentByTag("settings") as? DialogFragment)?.dismiss()
             store.export(uri) { ok ->
@@ -668,5 +677,17 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         const val EXPORT_PHOTOS = 503
         const val RESTORE_PHOTOS = 504
         const val EXPORT_EVENTS = 505
+    }
+}
+
+// Picker results cross an app boundary. Only use a provider URI granted for this operation.
+internal fun Context.canUsePickerResult(uri: android.net.Uri, write: Boolean): Boolean {
+    if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT || uri.authority.isNullOrBlank()) return false
+    val mode = if (write) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else Intent.FLAG_GRANT_READ_URI_PERMISSION
+    return try {
+        checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(), mode) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    } catch (_: SecurityException) {
+        false
     }
 }

@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -51,20 +51,21 @@ internal class PhotoLibrary(context: Context) {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true; inSampleSize = 1 }
         BitmapFactory.decodeFile(path, options)
         val side = maxOf(options.outHeight, options.outWidth)
-        require(side in 1..32000 && options.outHeight.toLong() * options.outWidth <= 160_000_000L)
+        require(options.outWidth in 1..32000 && options.outHeight in 1..32000 &&
+            options.outHeight.toLong() * options.outWidth <= 160_000_000L)
         options.inJustDecodeBounds = false
         while (side / options.inSampleSize > size) options.inSampleSize *= 2
         return requireNotNull(BitmapFactory.decodeFile(path, options))
     }
 
-    fun stage(day: LocalDate, source: InputStream, caption: String, archived: Boolean = false): Memory {
+    fun stage(day: LocalDate, source: InputStream, caption: String, limit: Int = MAX_PHOTO): Memory {
         require(caption.length <= 500)
         root.mkdirs()
         val photo = Memory(day, UUID.randomUUID().toString(), caption)
         val path = file(photo.key)
         try {
-            path.outputStream().use { copyLimited(source, it, 32 * 1024 * 1024) }
-            val original = bitmap(photo, false, if (archived) 512 else 3072)
+            path.outputStream().use { copyLimited(source, it, limit) }
+            val original = bitmap(photo, false, 3072)
             val rotation = runCatching { ExifInterface(path.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
             val matrix = Matrix().apply {
                 when (rotation) {
@@ -76,10 +77,9 @@ internal class PhotoLibrary(context: Context) {
             }
             val image = Bitmap.createBitmap(original, 0, 0, original.width, original.height, matrix, true)
             if (image != original) original.recycle()
-            // Normalise orientation once and omit embedded GPS metadata. Keep exported JPEGs lossless on restore.
-            if (!archived || rotation != 1 || ExifInterface(path.path).getAttribute(ExifInterface.TAG_GPS_LATITUDE) != null) {
-                path.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
-            }
+            // Treat archive photos like gallery imports. Keep only decoded pixels, never
+            // the input file's metadata, GPS information or appended data.
+            path.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
             val thumb = android.media.ThumbnailUtils.extractThumbnail(image, 192, 192)
             file(photo.key, true).outputStream().use { check(thumb.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
             thumb.recycle()
@@ -136,7 +136,8 @@ internal class PhotoLibrary(context: Context) {
                     val entry = zip.nextEntry ?: break
                     val day = LocalDate.parse(entry.name.removePrefix("photos/").removeSuffix(".jpg"))
                     require(day.year in 1..9999 && entry.name == "photos/$day.jpg" && seen.add(day))
-                    val memory = stage(day, zip, captions.getString(day.toString()), true)
+                    val memory = stage(day, zip, captions.getString(day.toString()),
+                        minOf(remaining, MAX_PHOTO.toLong()).toInt())
                     staged.add(memory)
                     remaining -= entry.size
                     require(entry.size > 0 && remaining >= 0)
@@ -196,6 +197,7 @@ internal class PhotoLibrary(context: Context) {
     }
 
     companion object {
+        private const val MAX_PHOTO = 32 * 1024 * 1024
         const val MAX_INDEX = 16 * 1024 * 1024
         const val MAX_ARCHIVE = 4L * 1024 * 1024 * 1024
     }

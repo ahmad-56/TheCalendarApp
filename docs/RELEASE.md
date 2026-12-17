@@ -1,8 +1,16 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.12** (version code **14**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.13** (version code **15**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Evaluation evidence · 17 December 2026
+
+### 0.2.13 · Security review and signed test candidate
+
+- **Distribution is on hold.** See the [security review](SECURITY.md) for the reported Play Protect block, archived APK checks, defensive changes and next steps. No Play Protect clearance has been established.
+- The local release APK is signed with the existing candidate upload certificate, has debugging disabled and passed signature, checksum and alignment checks. It cannot replace an earlier debug install without losing that installation. Keep the existing app and its data intact.
+- The signed bundle SHA-256 is `5658160117e704c932106c0521b3c3e0fc06ed8978f5a150f846d7be74cdb0c2`. The [security review](SECURITY.md) records the APK hashes separately.
+- All 40 unit tests passed. Release lint found 0 errors and 35 warnings. On API 37, 58 of 60 tests passed on the first run. The two failures came from launching first-run setup in tests that needed the calendar in focus. Both passed in an eight-test rerun with isolated launch intents. After switching to AndroidX ExifInterface, all 18 focused tests passed, covering imports, photo orientation and metadata, the journal, permissions, the offline map, onboarding and notifications. The full suite has not been repeated on the final build.
+- A fresh API 37 install of the signed APK matched the archived SHA-256. Confirmed setup, import preview through the system picker, one test event with reminders off, and the correct local time after a cold restart. This emulator check cannot confirm a Google Play Protect verdict.
 
 ### 0.2.12 · First launch and guided practice
 
@@ -157,7 +165,7 @@ Use a disposable test device. Instrumentation writes and deletes synthetic entri
 
 ### Signing
 
-- Build the production variant with `.\scripts\build-release.ps1`. Set `JAVA_HOME` and first populate Gradle’s offline cache. The wrapper invokes Gradle and verifies the AAB signature against the specified upload alias.
+- Build the production variant with `.\scripts\build-release.ps1`. Set `JAVA_HOME` and first populate Gradle’s offline cache. The wrapper invokes Gradle and verifies the AAB signature against the specified upload alias. To also build a signed test APK, run `.\scripts\build-release.ps1 -IncludeApk`. It checks that the package and signer match and that debugging is disabled.
 - On this Windows profile the candidate upload keystore and its Windows-protected password live in `%LOCALAPPDATA%\PeakCalendar\signing`. The script can initialize a fresh key once via `-CreateUploadKey` on an unconfigured machine. Reuse the established upload key for subsequent releases. Never create a replacement for an existing Play registration without the Play reset process.
 - For an existing key, provide `PEAK_UPLOAD_STORE` (absolute path), `PEAK_UPLOAD_ALIAS`, `PEAK_UPLOAD_PASSWORD` and optionally `PEAK_KEY_PASSWORD` through a secure environment. Leave secrets out of Git, shell history and build logs. Plain Gradle without key configuration does not create a signed release.
 - Record the upload certificate fingerprint and keep an independent protected recovery copy of the keystore and credentials. A DPAPI password file alone is tied to the Windows account and machine. Confirm recovery on a second secure machine before enrollment.

@@ -74,6 +74,7 @@ class OnboardingPreviewDialog : DialogFragment() {
         }
         name = host.peakInput(style, R.string.onboarding_placeholder, saved?.getString("name").orEmpty()).apply {
             id = R.id.onboarding_name
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             filters = arrayOf(InputFilter.LengthFilter(32))
             isSaveEnabled = false
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE

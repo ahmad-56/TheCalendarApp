@@ -16,6 +16,17 @@ class CalendarImportTest {
         events.map { "BEGIN:VEVENT\n" + it.trimIndent() + "\nEND:VEVENT" } + "END:VCALENDAR").joinToString("\r\n")
     private fun read(text: String) = CalendarImporter.read(text.byteInputStream(), today, zone, "Untitled event")
 
+    @Test fun rejectsOversizedEventBeforeItCanReachTheDatabase() {
+        val body = "UID:one\nDTSTART:20261203T090000Z\nSUMMARY:Appointment\nDESCRIPTION:" + "x".repeat(131072)
+        assertThrows(ImportTooLarge::class.java) { read(file(body)) }
+    }
+
+    @Test fun recurringTextHasAnAggregateSizeLimit() {
+        val series = "UID:many\nDTSTART:20261203T090000Z\nRRULE:FREQ=DAILY;COUNT=300\n" +
+            "SUMMARY:Appointment\nDESCRIPTION:" + "x".repeat(65536)
+        assertThrows(ImportTooLarge::class.java) { read(file(series)) }
+    }
+
     @Test fun eventColorsOverrideCalendarColorsAndUnknownValuesFallBack() {
         val input = file("""
             UID:red

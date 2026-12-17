@@ -11,7 +11,8 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.webkit.JavascriptInterface
+import android.webkit.WebMessage
+import android.webkit.WebMessagePort
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -25,6 +26,7 @@ import java.io.ByteArrayInputStream
 @Suppress("DEPRECATION")
 class JournalMapDialog : DialogFragment() {
     private var webView: WebView? = null
+    private var mapChannel: WebMessagePort? = null
     private var center = JournalPin(20.0, 0.0)
     private var zoom = 2
 
@@ -52,32 +54,14 @@ class JournalMapDialog : DialogFragment() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.userAgentString = "PeakCalendar/com.peakcalendar.app"
-            // The only executable content is shipped with the app. The tile server supplies images.
-            addJavascriptInterface(object {
-                @JavascriptInterface
-                fun move(latitude: Double, longitude: Double, level: Int) {
-                    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0 || level !in 2..19) return
-                    post {
-                        center = JournalPin(latitude, longitude)
-                        zoom = level
-                    }
-                }
-
-                @JavascriptInterface
-                fun tilesAvailable(available: Boolean) {
-                    post {
-                        actions.primaryButton.isEnabled = available
-                        actions.primaryButton.alpha = if (available) 1f else .45f
-                        status.visibility = if (available) View.GONE else View.VISIBLE
-                        if (!available) status.setText(R.string.journal_map_unavailable)
-                    }
-                }
-            }, "JournalMap")
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.setGeolocationEnabled(false)
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.safeBrowsingEnabled = true
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     val url = request.url
-                    if (!request.isForMainFrame && url.scheme == "https" && url.host == "tile.openstreetmap.org" &&
-                        url.path?.matches(TILE_PATH) == true) return null
+                    if (request.method == "GET" && !request.isForMainFrame && isMapTile(url)) return null
                     val asset = when (url.toString()) {
                         PAGE -> "map.html" to "text/html"
                         BASE + "map.js" -> "map.js" to "application/javascript"
@@ -100,9 +84,26 @@ class JournalMapDialog : DialogFragment() {
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (url != PAGE) return
-                    val label = JSONObject.quote(getString(R.string.journal_map_accessibility))
-                    view.evaluateJavascript("openMap(${center.latitude}, ${center.longitude}, $zoom, ${style.dark}, $label)", null)
+                    if (url != PAGE || view.url != PAGE || webView !== view || mapChannel != null) return
+                    // Transfer one port to the bundled top-level document only. No Java object is
+                    // exposed to frames and the port accepts only map position and tile status.
+                    val ports = view.createWebMessageChannel()
+                    mapChannel = ports[0]
+                    ports[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+                        override fun onMessage(port: WebMessagePort, message: WebMessage) {
+                            if (mapChannel !== ports[0] || view.url != PAGE) return
+                            val state = parseMapState(message.data) ?: return
+                            center = state.pin
+                            zoom = state.zoom
+                            actions.primaryButton.isEnabled = state.available
+                            actions.primaryButton.alpha = if (state.available) 1f else .45f
+                            status.visibility = if (state.available) View.GONE else View.VISIBLE
+                            if (!state.available) status.setText(R.string.journal_map_unavailable)
+                        }
+                    })
+                    val setup = JSONObject().put("latitude", center.latitude).put("longitude", center.longitude)
+                        .put("zoom", zoom).put("dark", style.dark).put("label", getString(R.string.journal_map_accessibility))
+                    view.postWebMessage(WebMessage(setup.toString(), arrayOf(ports[1])), ORIGIN)
                 }
             }
             setOnTouchListener { view, event ->
@@ -145,6 +146,8 @@ class JournalMapDialog : DialogFragment() {
     }
 
     override fun onDestroyView() {
+        mapChannel?.close()
+        mapChannel = null
         webView?.let {
             (it.parent as? FrameLayout)?.removeView(it)
             it.destroy()
@@ -154,10 +157,12 @@ class JournalMapDialog : DialogFragment() {
     }
 
     companion object {
+        private val ORIGIN = Uri.parse("https://appassets.androidplatform.net")
         private const val BASE = "https://appassets.androidplatform.net/journal-map/"
         private const val PAGE = BASE + "map.html"
         private const val ATTRIBUTION = "https://www.openstreetmap.org/copyright"
-        private val TILE_PATH = Regex("/\\d{1,2}/\\d{1,6}/\\d{1,6}\\.png")
+        private val TILE = Regex("""https://tile[.]openstreetmap[.]org/[0-9]{1,2}/[0-9]{1,6}/[0-9]{1,6}[.]png""")
+        internal fun isMapTile(uri: Uri) = TILE.matches(uri.toString())
 
         internal fun new(style: CalendarStyle, pin: JournalPin?) = JournalMapDialog().apply {
             arguments = Bundle().apply {
@@ -165,5 +170,22 @@ class JournalMapDialog : DialogFragment() {
                 putJournalPin(pin)
             }
         }
+    }
+}
+
+internal data class MapState(val pin: JournalPin, val zoom: Int, val available: Boolean)
+
+internal fun parseMapState(text: String?): MapState? {
+    if (text == null || text.length > 256) return null
+    return try {
+        val data = JSONObject(text)
+        val lat = (data.opt("latitude") as? Number)?.toDouble() ?: return null
+        val lon = (data.opt("longitude") as? Number)?.toDouble() ?: return null
+        val zoom = data.opt("zoom") as? Int ?: return null
+        val available = data.opt("available") as? Boolean ?: return null
+        if (lat !in -90.0..90.0 || lon !in -180.0..180.0 || zoom !in 2..19) return null
+        MapState(JournalPin(lat, lon), zoom, available)
+    } catch (_: org.json.JSONException) {
+        null
     }
 }

@@ -63,6 +63,7 @@ internal object EventReminders {
         val detail = context.calendarDate(day) + " · " + (time?.let(context::timeLabel) ?: context.getString(R.string.all_day))
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.reminder_icon).setContentTitle(title).setContentText(detail)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(context, 0, open, FLAGS)).build()
         manager(context).notify(id, 1, notification)
@@ -95,10 +96,21 @@ internal object EventReminders {
         val alarm = context.getSystemService(AlarmManager::class.java)
         val wake = PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java).setAction(WAKE), FLAGS)
         if (next == Long.MAX_VALUE) alarm.cancel(wake)
-        else if (Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms())
-            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, wake)
-        else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, wake)
+        else alarm.scheduleCalendarNotification(next, wake)
     }
+}
+
+// Access can be revoked between the permission check and scheduling.
+internal fun AlarmManager.scheduleCalendarNotification(at: Long, intent: PendingIntent) {
+    if (Build.VERSION.SDK_INT < 31 || canScheduleExactAlarms()) {
+        try {
+            setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+            return
+        } catch (_: SecurityException) {
+            // The notification can still be delivered with inexact timing.
+        }
+    }
+    setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
 }
 
 @Suppress("DEPRECATION")

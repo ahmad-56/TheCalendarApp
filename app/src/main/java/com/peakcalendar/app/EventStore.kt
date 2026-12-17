@@ -93,7 +93,7 @@ internal class EventStore private constructor(private val context: Application) 
             try {
                 EventReminders.reconcile(context, db.writableDatabase)
             } catch (failure: RuntimeException) {
-                android.util.Log.e("PeakCalendar", "Could not update event reminders", failure)
+                if (BuildConfig.DEBUG) android.util.Log.e("PeakCalendar", "Could not update event reminders", failure)
                 main.post {
                     error = R.string.reminder_schedule_failed
                     publish()
@@ -113,7 +113,7 @@ internal class EventStore private constructor(private val context: Application) 
                 ).use { rows -> buildList { while (rows.moveToNext()) add(rows.event()) } }
                 consume(entries.onDate(day))
             } catch (failure: RuntimeException) {
-                android.util.Log.e("PeakCalendar", "Could not refresh daily agenda", failure)
+                if (BuildConfig.DEBUG) android.util.Log.e("PeakCalendar", "Could not refresh daily agenda", failure)
             } finally {
                 done()
             }
@@ -211,7 +211,9 @@ internal class EventStore private constructor(private val context: Application) 
                 val resolver = context.contentResolver
                 val filename = runCatching {
                     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                        if (it.moveToFirst()) it.getString(0) else null
+                        if (it.moveToFirst()) it.getString(0)?.take(256)?.filterNot { ch ->
+                            ch.isISOControl() || ch in '\u202a'..'\u202e' || ch in '\u2066'..'\u2069'
+                        } else null
                     }
                 }.getOrNull()
                 val calendar = requireNotNull(resolver.openInputStream(uri)).use {

@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.*
 import android.net.Uri
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
@@ -35,9 +34,9 @@ internal object DailyAgenda {
                 .putExtra("scheduledDay", at.toLocalDate().toEpochDay())
             val pending = PendingIntent.getBroadcast(c, 0, intent, FLAGS)
             if (!active) manager.cancel(pending)
-            else if (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms())
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending)
+            else if (action == EVENING) manager.scheduleCalendarNotification(at.toInstant().toEpochMilli(), pending)
+            // The widget refresh can wait until the phone wakes.
+            else manager.set(AlarmManager.RTC, at.toInstant().toEpochMilli(), pending)
         }
         val today = now.toLocalDate()
         val evening = today.atTime(time(c)).atZone(now.zone)

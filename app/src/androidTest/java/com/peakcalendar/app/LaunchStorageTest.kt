@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
@@ -74,6 +75,14 @@ class LaunchStorageTest {
                 source.eraseColor(android.graphics.Color.MAGENTA)
                 source.compress(Bitmap.CompressFormat.PNG, 100, image)
                 val first = library.stage(day, image.toByteArray().inputStream(), "Snow 🏔")
+                val marker = "private-extra-metadata"
+                val raw = File(folder, "memories/" + first.key + ".jpg")
+                ExifInterface(raw).apply {
+                    setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+                    setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, marker)
+                    saveAttributes()
+                }
+                raw.appendText(marker)
                 library.put(db, first)
                 val zip = ByteArrayOutputStream()
                 library.export(db, zip)
@@ -85,6 +94,12 @@ class LaunchStorageTest {
                 assertEquals("Keep me", library.list(db).single().caption)
                 assertEquals(1, library.restore(db, preview(), true))
                 val saved = library.list(db).single()
+                val restored = File(folder, "memories/" + saved.key + ".jpg")
+                assertFalse(restored.readText(Charsets.ISO_8859_1).contains(marker))
+                val upright = library.bitmap(saved, false, 256)
+                assertEquals(20, upright.width)
+                assertEquals(30, upright.height)
+                upright.recycle()
                 assertEquals("Snow 🏔", saved.caption)
                 assertEquals(192, library.bitmap(saved, true, 192).width)
                 val stale = preview()

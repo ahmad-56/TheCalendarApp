@@ -182,7 +182,7 @@ internal class JournalStore private constructor(private val application: Applica
             val result = try {
                 operation(database.writableDatabase)
             } catch (failure: Exception) {
-                android.util.Log.e("PeakCalendar", "Could not access the journal", failure)
+                if (BuildConfig.DEBUG) android.util.Log.e("PeakCalendar", "Could not access the journal", failure)
                 null
             }
             main.post { finished(result) }

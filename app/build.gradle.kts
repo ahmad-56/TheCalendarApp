@@ -10,8 +10,8 @@ android {
         applicationId = "com.peakcalendar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.2.12"
+        versionCode = 15
+        versionName = "0.2.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -35,6 +35,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("net.sf.biweekly:biweekly:0.6.8") {
         // Peak reads text iCalendar files. The optional JSON and XML bindings are unused.
         exclude(group = "com.fasterxml.jackson.core")

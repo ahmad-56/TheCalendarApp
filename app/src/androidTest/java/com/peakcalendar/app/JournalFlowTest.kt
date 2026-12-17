@@ -1,6 +1,7 @@
 package com.peakcalendar.app
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
@@ -115,7 +116,8 @@ class JournalFlowTest {
             write(first, uri)
             write(second, uri)
             prefs.edit().putBoolean(MonthSlideshow.PREF, false).apply()
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // The slideshow needs window focus. A first-run launcher intent opens setup over it.
+            ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use { scenario ->
                 lateinit var screen: CalendarScreen
                 fun show(date: LocalDate, mode: CalendarMode = CalendarMode.MONTH) {
                     screen.display(CalendarPage(date, mode), LocalDate.now(), CalendarStyle.CITRUS,

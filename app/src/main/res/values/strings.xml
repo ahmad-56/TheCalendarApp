@@ -24,7 +24,7 @@
     <string name="untitled_event">Untitled event</string>
     <string name="import_read_error">This file couldn’t be read as a calendar. Choose an .ics file or a .zip containing .ics files.</string>
     <string name="import_write_error">The import couldn’t be saved. Your existing events are safe. Choose the file to try again.</string>
-    <string name="import_too_large">Choose a smaller export with up to 10,000 events and 8 MB of calendar data.</string>
+    <string name="import_too_large">This calendar is too large. Try a smaller export or shorten long event descriptions.</string>
     <string name="no_file_picker">No file picker is available on this device.</string>
     <plurals name="ready_to_import">
         <item quantity="one">%d event to import</item>
@@ -185,4 +185,5 @@
     <item type="id" name="default_view"/>
     <item type="id" name="week_view_all"/>
     <item type="id" name="year_progress"/>
+    <string name="picker_access_error">Peak couldn’t access that file. Choose it again using the system picker.</string>
 </resources>

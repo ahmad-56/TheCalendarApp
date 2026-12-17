@@ -21,11 +21,15 @@ internal class ImportTooLarge : Exception()
 internal object CalendarImporter {
     private const val MAX_BYTES = 8 * 1024 * 1024
     private const val MAX_EVENTS = 10000
+    // Limit both a single database row and the cost of expanding repeated text.
+    private const val MAX_EVENT_CHARS = 128 * 1024
+    private const val MAX_EXPANDED_CHARS = 16 * 1024 * 1024
 
     fun read(input: InputStream, today: LocalDate, zone: ZoneId, untitled: String): CalendarImport {
         val events = linkedMapOf<String, CalendarEvent>()
         var skipped = 0
         var limited = false
+        var expandedChars = 0
 
         fun parse(bytes: ByteArray) {
             val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").trim()
@@ -55,10 +59,16 @@ internal object CalendarImporter {
                         val id = if (token.isEmpty() && uid.endsWith("@peak.calendar") &&
                             own.matches(Regex("(ical-)?[0-9a-fA-F-]{36}"))) own
                         else "ical-" + UUID.nameUUIDFromBytes(("${uid.length}:$uid$token").toByteArray())
-                        events[id] = toEvent(event, occurrence, id, zone, untitled).copy(
+                        val item = toEvent(event, occurrence, id, zone, untitled).copy(
                             importedColor = parseColor(event.color?.value) ?: inheritedColor,
                             prepNote = event.getExperimentalProperty("X-PEAK-PREP")?.value.orEmpty(),
                             starred = event.getExperimentalProperty("X-PEAK-STARRED")?.value == "TRUE")
+                        require(item.date.year in 1..9999 && item.endDate.year in 1..9999)
+                        val chars = item.title.length + item.location.length + item.notes.length + item.prepNote.length
+                        if (chars > MAX_EVENT_CHARS) throw ImportTooLarge()
+                        expandedChars += chars
+                        if (expandedChars > MAX_EXPANDED_CHARS) throw ImportTooLarge()
+                        events[id] = item
                         if (events.size > MAX_EVENTS) throw ImportTooLarge()
                     }
 

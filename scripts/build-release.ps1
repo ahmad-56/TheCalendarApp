@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$CreateUploadKey)
+param([switch]$CreateUploadKey, [switch]$IncludeApk)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $signing = Join-Path $env:LOCALAPPDATA 'PeakCalendar\signing'
@@ -36,7 +36,9 @@ try {
             $env:PEAK_UPLOAD_PASSWORD = [System.Net.NetworkCredential]::new('', $secure).Password
         }
     }
-    & .\gradlew.bat --offline --no-daemon --console=plain :app:bundleRelease
+    $tasks = @(':app:bundleRelease')
+    if ($IncludeApk) { $tasks += ':app:assembleRelease' }
+    & .\gradlew.bat --offline --no-daemon --console=plain --max-workers=2 @tasks
     if ($LASTEXITCODE) { throw 'Bundle build failed.' }
     $bundle = 'app\build\outputs\bundle\release\app-release.aab'
     $report = & $jarsigner '-J-Duser.language=en' -verify -keystore $env:PEAK_UPLOAD_STORE -storepass:env PEAK_UPLOAD_PASSWORD $bundle $env:PEAK_UPLOAD_ALIAS
@@ -45,6 +47,32 @@ try {
     }
     Write-Output 'Verified upload signature'
     Get-FileHash -Algorithm SHA256 -LiteralPath $bundle
+    if ($IncludeApk) {
+        $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk") |
+            Where-Object { $_ -and (Test-Path -LiteralPath "$_\build-tools") } | Select-Object -First 1
+        if (!$sdk) { throw 'Set ANDROID_HOME to the Android SDK.' }
+        $tools = Get-ChildItem -Directory -LiteralPath "$sdk\build-tools" |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' -and (Test-Path -LiteralPath "$($_.FullName)\apksigner.bat") } |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        if (!$tools) { throw 'Install Android SDK Build Tools.' }
+        $apk = 'app\build\outputs\apk\release\app-release.apk'
+        $pem = & $keytool -exportcert -rfc -keystore $env:PEAK_UPLOAD_STORE -storepass:env PEAK_UPLOAD_PASSWORD -alias $env:PEAK_UPLOAD_ALIAS
+        if ($LASTEXITCODE) { throw 'Could not read the public certificate.' }
+        $cert = [Convert]::FromBase64String(($pem | Where-Object { $_ -notmatch '^-----' }) -join '')
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $fingerprint = [BitConverter]::ToString($sha.ComputeHash($cert)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+        $signatures = & "$($tools.FullName)\apksigner.bat" verify --verbose --print-certs $apk
+        if ($LASTEXITCODE -or !($signatures -contains 'Number of signers: 1') -or
+            !($signatures -contains "Signer #1 certificate SHA-256 digest: $fingerprint")) {
+            throw 'Could not verify the APK against the configured certificate.'
+        }
+        $manifest = & "$($tools.FullName)\aapt2.exe" dump badging $apk
+        if ($LASTEXITCODE -or !($manifest -match "^package: name='com.peakcalendar.app' ") -or
+            ($manifest -match '^application-debuggable')) { throw 'Unexpected package or debuggable APK.' }
+        Write-Output "Verified non-debuggable APK, signing certificate SHA-256 $fingerprint"
+        Get-FileHash -Algorithm SHA256 -LiteralPath $apk
+    }
 } finally {
     if ($local) {
         $env:PEAK_UPLOAD_PASSWORD = $null

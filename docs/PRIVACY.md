@@ -1,8 +1,10 @@
 # Peak Calendar privacy policy · draft for review
 
-**Scope** — Android build 0.2.5. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
+**Scope** — Android build 0.2.13. Before publication, identify the responsible developer, add a monitored privacy contact and effective date, and publish this document at a stable public URL.
 
 ## What stays on the phone
+
+The optional name you enter during setup is used for the welcome message. Android can keep it in the temporary screen state if setup is interrupted. Peak does not add it to your calendar or create an account.
 
 When the app opens on today, event titles and times for today and tomorrow are visible below the month. Hide calendars in Settings → My calendars to exclude their events from this view.
 
@@ -10,7 +12,7 @@ In debug builds, you can choose to display your Journal photos in the calendar b
 
 Peak stores your events, calendars, templates, notification choices, search history, journal notes, optional pins, photos and captions in app-private storage. The app works without an account. It contains no advertising or analytics SDK. The calendar, search and journal can be used offline. Android automatic app backup and transfer are disabled in this build.
 
-Peak asks before opening the photo picker for each addition or replacement. When you select a picture, Peak creates an oriented JPEG copy and a small preview. This can reduce resolution and removes embedded metadata on gallery import. Peak requests access to the selected image through Android’s picker. It does not ask for broad gallery access. Deleting the copy leaves the original in your gallery.
+Peak asks before opening the photo picker for each addition or replacement. When you select a picture, Peak creates an oriented JPEG copy and a small preview. Peak also creates new JPEG copies when restoring a photo archive. This removes embedded metadata and can reduce image quality. The original archive stays unchanged. Peak requests access to the selected image through Android’s picker. It does not ask for broad gallery access. Deleting the copy leaves the original in your gallery.
 
 ## When data can leave the device
 

@@ -1,5 +1,6 @@
 package com.peakcalendar.app
 
+import android.content.Intent
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,7 +77,9 @@ class OnboardingPreviewTest {
         store.readDay(java.time.LocalDate.now(), {}, ready::countDown)
         assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS))
         val before = store.events.toList()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        // Replay starts from Settings, with no first-launch dialog already open underneath.
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             for (fresh in listOf(true, false)) {
                 scenario.onActivity { host ->
                     host.findViewById<View>(R.id.settings).performClick()
