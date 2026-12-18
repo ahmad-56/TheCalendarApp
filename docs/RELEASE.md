@@ -1,12 +1,18 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.14** (version code **16**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.15** (version code **17**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Distribution hold · 18 December 2026
 
 The tester reported “Harmful app blocked” on 0.2.13 as well. Keep the downloaded APK and existing app data intact. [Identify the exact file and investigate the warning](SECURITY.md#build-identity-and-remaining-checks) before distributing another build.
 
 ## Evaluation evidence · 18 December 2026
+
+### 0.2.15 · Local debug build
+
+- The countdown moves into a solid Month banner beside the seasonal artwork. The date tile and event details settle into place. A ticking clock changes to moving bars at the start. The next countdown remains available when events overlap.
+- All 45 unit tests and 15 distinct API 37 emulator checks passed during development. After refining the badge touch area, the final APK passed the banner test and four related checks again. Debug lint reported 0 errors and 35 warnings.
+- Verified the installed APK on the emulator and after an in-place USB update on the Galaxy S24 FE. The Play Protect investigation remains open.
 
 ### 0.2.14 · Local debug build
 

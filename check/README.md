@@ -1,6 +1,6 @@
 # Peak Calendar · Motion and interaction check
 
-Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Phase A covers the main calendar through 0.2.15. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
 
 ## Distribution hold · 18 December 2026
 
@@ -20,6 +20,7 @@ Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. 
 - [x] **Longer reminders**. Swipe one row for minute, hour, day and week presets. Tap the pencil to type a day or week count. Keep the preview and scheduled time consistent across clock changes.
 - [x] **Popup placement**. Set the width before opening so the sheet slides up without shifting sideways.
 - [x] **Live Month banner**. Carry the countdown into the full banner, show Live through the event's end, and restore the scene afterward. Keep the compact bar available offscreen. Offer an Appearance switch and respect Reduce Motion.
+- [x] **Banner arrival**. Settle the date and event details into a solid panel beside the seasonal illustration. Switch from a ticking clock to a moving Live indicator. Keep the next countdown visible during an ongoing event.
 - [x] **Month banners**. Give each month its own animated scene. Keep the date readable in all three themes and preserve the Journal slideshow.
 - [x] **Widgets**. Center the 1×1 and 2×2 dates, align times with tomorrow’s events, and offer a separate 4×2 seasonal banner. Test the three palettes and local month changes.
 - [ ] **Phone review**. Check the swipe with TalkBack, oversized type, gesture navigation and a populated photo library. Check scrolling with a large imported calendar. Confirm people can find the import and event creation actions on first use.

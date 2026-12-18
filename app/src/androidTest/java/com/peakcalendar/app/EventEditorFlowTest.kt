@@ -312,7 +312,17 @@ class EventEditorFlowTest {
                 scenario.onActivity { host ->
                     host.setContentView(R.layout.calendar)
                     screen = CalendarScreen(host, {}, {}, {}, {}, {})
-                    screen.display(page, page.date, CalendarStyle.CITRUS, listOf(event(12, 30)), WeekFields.ISO)
+                    screen.display(page, page.date, CalendarStyle.CITRUS, emptyList(), WeekFields.ISO)
+                }
+                val record = InstrumentationRegistry.getArguments().getString("recordBanner") == "yes"
+                val clip = if (record) {
+                    runner.waitForIdleSync()
+                    val file = File(app.getExternalFilesDir(null), "banner-arrival.mp4")
+                    runner.uiAutomation.executeShellCommand("screenrecord --time-limit 9 --bit-rate 4000000 ${file.path}")
+                        .also { SystemClock.sleep(650) }
+                } else null
+                scenario.onActivity { host ->
+                    screen.updateEvents(page, page.date, listOf(event(12, 30)))
                     if (host.motionAllowed()) assertTrue(bar(host).isShown)
                 }
                 val until = SystemClock.elapsedRealtime() + 11000
@@ -331,17 +341,33 @@ class EventEditorFlowTest {
                     assertTrue(cover(host).isShown)
                     assertTrue(status(host).text.startsWith("In "))
                     assertTrue(cover(host).contentDescription.contains("Room 2"))
+                    val stamp = cover(host).getChildAt(0)
+                    assertEquals(1f, stamp.scaleX, .001f)
+                    assertEquals(0f, stamp.rotation, .001f)
+                    assertEquals(0f, stamp.translationY, .001f)
                     screen.updateUpcoming(listOf(event(-5, 30)))
                     assertEquals(host.getString(R.string.live_event), status(host).text.toString())
                     assertTrue(cover(host).isShown)
                 }
                 capture("live")
+                clip?.let { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).use { stream -> stream.readBytes() } }
                 scenario.onActivity { host ->
+                    status(host).performClick()
+                    val agenda = host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                    assertTrue(agenda.dialog.isShowing)
+                    agenda.dismiss()
+                    host.fragmentManager.executePendingTransactions()
                     val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
                     scroll.scrollTo(0, scroll.getChildAt(0).height)
                     if (!cover(host).inView()) assertTrue(bar(host).isShown)
                     scroll.scrollTo(0, 0)
                     assertTrue(cover(host).isShown)
+                    val next = event(10, 30).copy(id = "next", title = "Next call")
+                    screen.updateUpcoming(listOf(event(-5, 30), next))
+                    assertTrue(bar(host).isShown)
+                    assertTrue(bar(host).contentDescription.contains("Next call"))
+                    assertTrue(cover(host).contentDescription.contains("Studio check-in"))
+                    assertEquals(host.getString(R.string.live_event), status(host).text.toString())
                     cover(host).performClick()
                     assertEquals("live", host.editor().arguments.getString("eventId"))
                     host.editor().dismiss()
@@ -352,6 +378,12 @@ class EventEditorFlowTest {
                     assertEquals(1f, host.findViewById<View>(R.id.period).alpha, .001f)
                     prefs.edit().putBoolean("reduceMotion", true).apply()
                     screen.updateUpcoming(listOf(event(5, 20)))
+                    assertTrue(cover(host).isShown)
+                    assertFalse(bar(host).isShown)
+                    screen.updateUpcoming(listOf(event(21, 20)))
+                    assertFalse(cover(host).isShown)
+                    assertFalse(bar(host).isShown)
+                    screen.updateUpcoming(listOf(event(20, 20)))
                     assertTrue(cover(host).isShown)
                     assertFalse(bar(host).isShown)
                     prefs.edit().putBoolean(NowBar.PREFERENCE, false).apply()

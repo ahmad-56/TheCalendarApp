@@ -48,6 +48,8 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
     private var glow: BannerGlow? = null
     private var docked = false
     private var waiting = false
+    private var pendingFlight = false
+    private var overlapping = false
     private val transfer = Runnable { flyToBanner() }
     private val tick = Runnable { refresh() }
 
@@ -82,12 +84,12 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         onCalendarClick { edit() }
     }
 
-    private fun edit() {
-        current?.let { (host as? MainActivity)?.editEventOn(it.date, it) }
+    private fun edit(event: CalendarEvent? = current) {
+        event?.let { (host as? MainActivity)?.editEventOn(it.date, it) }
     }
 
-    private fun openAgenda() {
-        current?.let { DayAgendaDialog.open(host, it.date, requireNotNull(palette)) }
+    private fun openAgenda(event: CalendarEvent? = current) {
+        event?.let { DayAgendaDialog.open(host, it.date, requireNotNull(palette)) }
     }
 
     private var pressY = 0f
@@ -112,6 +114,7 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
             banner?.reveal(0f)
             banner = target
             docked = false
+            if (target != null) current = null
         }
         events = entries
         if (palette != style) {
@@ -131,9 +134,15 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         val zone = ZoneId.systemDefault()
         val enabled = host.getSharedPreferences("appearance", 0).getBoolean(PREFERENCE, true)
         val live = if (enabled) events.liveAt(now, zone) else null
-        val next = live ?: if (enabled) events.nextTimedStart(now, zone) else null
-        if (next == null || (live == null && !next.inWindow(now))) {
+        val next = if (enabled) events.nextTimedStart(now, zone) else null
+        val soon = next?.takeIf { it.inWindow(now) }
+        val wasOverlapping = overlapping
+        overlapping = live != null && soon != null
+        // A running event keeps its banner. The next countdown can still appear below it.
+        val bar = soon ?: live
+        if (bar == null) {
             cancelTransfer()
+            pendingFlight = false
             docked = false
             banner?.reveal(0f)
             visibility = GONE
@@ -141,39 +150,58 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
             if (next != null) postDelayed(tick, (next.remainingMillis(now) - 1_200_000).coerceAtLeast(1))
             return
         }
-        val event = next.event
-        val ms = next.remainingMillis(now).coerceAtLeast(1)
+        val event = bar.event
+        val ms = bar.remainingMillis(now).coerceAtLeast(1)
         val minutes = (ms + 59_999) / 60_000
         if (background == null || current?.starred != event.starred) {
             background = host.ripple(style, if (event.starred) style.starSurface else style.surface, 24, style.edge)
         }
-        val changed = event.id != current?.id
+        val prior = current
+        val changed = event.id != prior?.id || prior.date != event.date || prior.start != event.start
         current = event
-        val whenText = if (live != null) resources.getString(R.string.agenda_ends_at, host.timeLabel(requireNotNull(event.end)))
+        val whenText = if (soon == null) resources.getString(R.string.agenda_ends_at, host.timeLabel(requireNotNull(event.end)))
             else resources.getString(R.string.starts_in_minutes, minutes, host.timeLabel(requireNotNull(event.start)))
         timing.swapText(whenText, number = true)
         title.swapText(host.eventTitle(event))
         dial.bind(event.start, style.sun, android.graphics.Color.rgb(45, 38, 42), false)
         contentDescription = listOf(timing.text, title.text, resources.getString(R.string.edit_event)).joinToString(", ")
-        banner?.bind(event, if (live == null) minutes else null, ::edit, ::openAgenda)
+        val featured = live?.event ?: event
+        banner?.bind(featured, if (live == null) minutes else null, { edit(featured) }, { openAgenda(featured) })
+        val motion = host.motionAllowed()
         when {
-            live != null -> place(banner?.inView() == true)
-            changed && host.motionAllowed() -> {
-                place(false)
+            !motion -> place(banner?.inView() == true)
+            changed && soon != null -> {
+                place(overlapping && banner?.inView() == true)
+                pendingFlight = !overlapping
                 alpha = 0f
                 translationY = host.dp(64).toFloat()
-                animate().alpha(1f).translationY(0f).setDuration(270)
+                animate().alpha(1f).translationY(0f).setDuration(350)
                     .setInterpolator(PathInterpolator(.16f, 1f, .3f, 1f)).start()
-                if (banner != null) {
-                    waiting = true
-                    postDelayed(transfer, 1050)
-                }
+                if (pendingFlight && banner != null) queueTransfer(1200)
             }
-            !waiting && flight == null -> place(banner?.inView() == true)
+            live != null -> place(banner?.inView() == true)
+            wasOverlapping -> {
+                place(false)
+                pendingFlight = true
+                viewportChanged()
+            }
+            banner == null -> place(false)
+            !waiting && flight == null -> viewportChanged()
         }
-        val delay = if (live == null) ms - (minutes - 1) * 60_000 else
-            Duration.between(now, event.endDate.atTime(event.end).atZone(zone).toInstant()).toMillis()
-        postDelayed(tick, delay.coerceAtLeast(1L))
+        val untilNext = when {
+            soon != null -> ms - (minutes - 1) * 60_000
+            next != null -> next.remainingMillis(now) - 1_200_000
+            else -> Long.MAX_VALUE
+        }
+        val untilEnd = live?.event?.let {
+            Duration.between(now, it.endDate.atTime(it.end).atZone(zone).toInstant()).toMillis()
+        } ?: Long.MAX_VALUE
+        postDelayed(tick, minOf(untilNext, untilEnd).coerceAtLeast(1L))
+    }
+
+    private fun queueTransfer(delay: Long) {
+        waiting = true
+        postDelayed(transfer, delay)
     }
 
     private fun cancelTransfer() {
@@ -193,15 +221,20 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
 
     private fun place(inBanner: Boolean) {
         cancelTransfer()
+        pendingFlight = false
         docked = inBanner
         banner?.reveal(if (docked) 1f else 0f)
-        visibility = if (docked) GONE else VISIBLE
+        visibility = if (docked && !overlapping) GONE else VISIBLE
     }
 
     fun viewportChanged() {
         if (current == null || banner == null || waiting) return
         val visible = banner?.inView() == true
-        if (flight != null && visible) return
+        if (visible && flight != null) return
+        if (visible && pendingFlight && host.motionAllowed()) {
+            queueTransfer(300)
+            return
+        }
         if (visible != docked || flight != null) place(visible)
     }
 
@@ -221,11 +254,14 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         val rise = PathInterpolator(.43f, .02f, .26f, 1f)
         val bloom = PathInterpolator(.19f, 1f, .39f, 1f)
         glow = BannerGlow(host.findViewById(R.id.calendar_page), requireNotNull(palette))
-        flight = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1150
+        val travel = 1650L
+        val total = travel + 260L
+        flight = ValueAnimator.ofFloat(0f, total.toFloat()).apply {
+            duration = total
             interpolator = android.view.animation.LinearInterpolator()
             addUpdateListener {
-                val fraction = it.animatedValue as Float
+                val elapsed = it.animatedValue as Float
+                val fraction = (elapsed / travel).coerceAtMost(1f)
                 val position = rise.getInterpolation((fraction / .78f).coerceAtMost(1f))
                 val land = ((fraction - .62f) / .38f).coerceIn(0f, 1f)
                 val expand = bloom.getInterpolation(land)
@@ -235,8 +271,9 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
                 scaleY = 1f - .22f * position
                 alpha = 1f - expand
                 glow?.trace(startX + translationX, startY + translationY, position, land)
-                target.reveal(expand)
-                if (fraction >= 1f) {
+                val landing = ((elapsed - travel * .70f) / (total - travel * .70f)).coerceIn(0f, 1f)
+                target.reveal(expand, landing)
+                if (elapsed >= total) {
                     flight = null
                     place(true)
                 }
@@ -248,7 +285,9 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
     fun pause() {
         removeCallbacks(tick)
         cancelTransfer()
+        current = null
         banner?.reveal(if (docked) 1f else 0f)
+        banner?.pause()
     }
     override fun onDetachedFromWindow() {
         pause()
