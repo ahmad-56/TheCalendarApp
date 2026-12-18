@@ -1,11 +1,52 @@
 package com.peakcalendar.app
 
+import android.animation.ArgbEvaluator
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import java.time.LocalDate
+import kotlin.math.roundToInt
+
+/** Draw the moving selection behind the labels so their touch targets stay still. */
+@Suppress("ViewConstructor")
+internal class AgendaTabs(context: Context, private val style: CalendarStyle, select: (Int) -> Unit) :
+    LinearLayout(context) {
+    private val base = context.shape(style.surface, 11, style.edge)
+    private val selected = context.panel(style, style.tileOne, 11, 2)
+    private val face = selected.getDrawable(1) as GradientDrawable
+    private val blend = ArgbEvaluator()
+    val buttons = (0..1).map { index -> AgendaTab(context, style, index) { select(index) } }
+    var position = 0f
+        set(value) {
+            field = value
+            face.setColor(blend.evaluate(value, style.tileOne, style.tileTwo) as Int)
+            invalidate()
+        }
+
+    init {
+        setPadding(0, context.dp(6), 0, 0)
+        buttons.forEachIndexed { i, tab ->
+            addView(tab, LayoutParams(0, -1, 1f).apply { marginStart = context.dp(i * 8) })
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val a = buttons.first()
+        val b = buttons.last()
+        for (tab in buttons) {
+            base.setBounds(tab.left, tab.top, tab.right, tab.bottom)
+            base.draw(canvas)
+        }
+        fun between(first: Int, second: Int) = (first + (second - first) * position).roundToInt()
+        selected.setBounds(between(a.left, b.left), a.top, between(a.right, b.right), a.bottom)
+        selected.draw(canvas)
+        super.dispatchDraw(canvas)
+    }
+}
 
 @Suppress("ViewConstructor")
 internal class AgendaTab(context: Context, private val style: CalendarStyle, private val index: Int,
@@ -36,9 +77,6 @@ internal class AgendaTab(context: Context, private val style: CalendarStyle, pri
     fun bind(name: String, count: Int?, selected: Boolean) {
         label.text = name
         isSelected = selected
-        val fill = if (index == 0) style.tileOne else style.tileTwo
-        background = if (selected) context.panel(style, fill, 11, 2)
-            else context.shape(style.surface, 11, style.edge)
         badge.background = context.shape(if (selected) style.surface else style.paper, 22)
         badge.visibility = if (count == null) GONE else VISIBLE
         badge.text = count?.let { String.format(resources.configuration.locales[0], "%d", it) }

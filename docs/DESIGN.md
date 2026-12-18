@@ -43,8 +43,9 @@ Calendar opens first. Settings → Calendar → Default view sets the initial ta
 ### Interaction standards
 
 - Slide Calendar and Journal together under the header as the finger moves. Keep the calendar selection and scroll position intact. Let short or interrupted drags settle back. Reverse the slide for Back. Leave edge gestures and vertical scrolling to Android. When motion is disabled, switch instantly on release or tap.
-- The agenda sheet opens on the tapped day and switches by tab or horizontal swipe. List events by time. Open the summary for full notes.
-- Tap a sheet’s gray handle or swipe down on it to dismiss. Slide the sheet down on exit unless motion is reduced.
+- The agenda opens on the tapped day. Keep the tab labels still while the highlight, timeline and sheet height ease into the selected day together. A quick reversal should continue from the current position.
+- Tap a sheet’s gray handle to dismiss. Follow a downward drag and ease back into place if released early or canceled.
+- Animate the reminder slider when a preset changes. Direct dragging stays under the finger. Reduced motion skips these transitions.
 - The editor flows from title to calendar/color, all-day toggle, date and time pair, location, star, preparation and reminders. Disclosure reveals notes and template controls. Keep Cancel and Save reachable above the keyboard and place destructive actions away from Save.
 - Ask before opening the photo picker or requesting online map tiles. Let the system picker grant access to the chosen file. Keep notification prompts tied to a user action. Refresh permission status on return from Android settings.
 - Use one temporary notice per outcome. Confirm successful writes after persistence and report errors in the foreground. Deletion offers a timed Undo with all delivery flags intact.

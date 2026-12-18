@@ -1,12 +1,15 @@
 package com.peakcalendar.app
 
+import android.view.MotionEvent
 import android.view.View
+import android.widget.ScrollView
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Test
@@ -15,6 +18,71 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @Suppress("DEPRECATION")
 class MotionRegressionTest {
+    @Test fun sheetDragReturnsOnCancelAndDaySwitchesRespectMotion() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                DayAgendaDialog.open(host, LocalDate.now(), CalendarStyle.CITRUS)
+            }
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { host ->
+                val sheet = (host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog).dialog
+                val grip = sheet.findViewById<View>(R.id.sheet_grip)
+                val surface = grip.parent as View
+                val first = sheet.findViewById<View>(R.id.agenda_first_tab)
+                val second = sheet.findViewById<View>(R.id.agenda_second_tab)
+                val selector = first.parent as AgendaTabs
+                val page = sheet.findViewById<ScrollView>(R.id.planner_scroll).getChildAt(0)
+                val prefs = host.getSharedPreferences("appearance", 0)
+                val previous = prefs.getBoolean("reduceMotion", false)
+                fun drag(action: Int, y: Int) {
+                    val time = android.os.SystemClock.uptimeMillis()
+                    val e = MotionEvent.obtain(time, time, action, 20f, host.dp(y).toFloat(), 0)
+                    try { grip.dispatchTouchEvent(e) } finally { e.recycle() }
+                }
+                try {
+                    assertTrue(first.height >= host.dp(48) && second.height == first.height)
+                    drag(MotionEvent.ACTION_DOWN, 4)
+                    drag(MotionEvent.ACTION_MOVE, 52)
+                    if (host.motionAllowed()) assertTrue(surface.translationY > 0f)
+                    drag(MotionEvent.ACTION_CANCEL, 52)
+                    assertTrue(sheet.isShowing)
+                    second.performClick()
+                    assertTrue(second.isSelected)
+                    if (host.motionAllowed()) assertTrue(page.translationX != 0f)
+                    first.performClick()
+                    assertTrue(first.isSelected)
+                    assertEquals(0f, page.translationX, 0f)
+                    prefs.edit().putBoolean("reduceMotion", true).apply()
+                    second.performClick()
+                    assertEquals(1f, selector.position, 0f)
+                    assertEquals(0f, page.translationX, 0f)
+                } finally {
+                    prefs.edit().putBoolean("reduceMotion", previous).apply()
+                }
+            }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { host ->
+                val sheet = (host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog).dialog
+                sheet.findViewById<View>(R.id.agenda_first_tab).performClick()
+            }
+            val settled = java.util.concurrent.CountDownLatch(1)
+            scenario.onActivity { host ->
+                val sheet = (host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog).dialog
+                sheet.window!!.decorView.postDelayed({ settled.countDown() }, 500)
+            }
+            assertTrue(settled.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            scenario.onActivity { host ->
+                val sheet = (host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog).dialog
+                val first = sheet.findViewById<View>(R.id.agenda_first_tab)
+                assertEquals(0f, (first.parent as AgendaTabs).position, .001f)
+                assertEquals(0f, (sheet.findViewById<View>(R.id.sheet_grip).parent as View).translationY, .001f)
+                assertEquals(0f, sheet.findViewById<ScrollView>(R.id.planner_scroll).getChildAt(0).translationX, .001f)
+                assertTrue(first.isSelected)
+            }
+        }
+    }
+
     @Test fun rapidChangesKeepLatestTextAndReducedMotionUsesFinalValues() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->

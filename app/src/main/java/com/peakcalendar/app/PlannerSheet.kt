@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.Window
+import android.view.animation.DecelerateInterpolator
 import android.widget.*
 
 internal fun Context.planIcon(res: Int, size: Int, tint: Int? = null) = ImageView(this).apply {
@@ -59,22 +60,42 @@ internal fun sheetGrip(host: Context, style: CalendarStyle, close: () -> Unit) =
     var startY = 0f
     var tracking = false
     var moved = false
+    var origin = 0f
+    var follow = false
     setOnTouchListener { gripView, e ->
+        val sheet = gripView.parent as View
+        fun returnToRest() {
+            if (sheet.translationY == 0f) return
+            sheet.animate().translationY(0f).setDuration(190)
+                .setInterpolator(DecelerateInterpolator(1.6f)).start()
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                sheet.animate().cancel()
+                origin = sheet.translationY
+                follow = host.motionAllowed()
                 startX = e.rawX
                 startY = e.rawY
                 tracking = true
                 moved = false
             }
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> tracking = false
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                tracking = false
+                returnToRest()
+            }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (tracking) {
                 val dx = kotlin.math.abs(e.rawX - startX)
                 val dy = e.rawY - startY
                 if (dx > slop || kotlin.math.abs(dy) > slop) moved = true
+                if (follow && moved && e.actionMasked == MotionEvent.ACTION_MOVE) {
+                    // Raw coordinates stay stable as the grip moves beneath the finger.
+                    val travel = if (dy > dx) (dy - slop).coerceAtLeast(0f) else 0f
+                    sheet.translationY = (origin + travel).coerceAtMost(sheet.height.toFloat())
+                }
                 if (e.actionMasked == MotionEvent.ACTION_UP) {
                     tracking = false
                     if (!moved || (dy > host.dp(36) && dy > dx)) gripView.performClick()
+                    else returnToRest()
                 }
             }
         }
@@ -98,6 +119,7 @@ abstract class PlannerSheet : DialogFragment() {
     internal lateinit var style: CalendarStyle
     protected lateinit var content: LinearLayout
     protected lateinit var scroll: ScrollView
+    protected open fun listHeight(measured: Int) = measured
     private lateinit var title: TextView
     private lateinit var mark: ImageView
     private val refresh = { if (!store.loading) populate() }
@@ -136,6 +158,7 @@ abstract class PlannerSheet : DialogFragment() {
                 val limit = resources.displayMetrics.heightPixels * 84 / 100 - host.dp(108)
                 val bound = if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) limit else MeasureSpec.getSize(h)
                 super.onMeasure(w, MeasureSpec.makeMeasureSpec(minOf(bound, limit).coerceAtLeast(0), MeasureSpec.AT_MOST))
+                setMeasuredDimension(measuredWidth, listHeight(measuredHeight).coerceAtMost(bound.coerceAtLeast(0)))
             }
         }.apply {
             id = R.id.planner_scroll

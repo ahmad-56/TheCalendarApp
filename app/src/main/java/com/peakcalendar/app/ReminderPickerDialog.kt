@@ -84,13 +84,14 @@ class ReminderPickerDialog : DialogFragment() {
         })
         val labels = resources.getStringArray(R.array.reminder_offsets)
         val buttons = mutableListOf<Button>()
-        fun update() {
+        fun update(animateSlider: Boolean = false) {
             val instant = minutes?.let { start.minusMinutes(it.toLong()) }
             val lead = label(ctx, minutes)
             readout.text = getString(R.string.reminder_choice, lead)
             if (android.os.Build.VERSION.SDK_INT >= 30) slider.stateDescription = lead
             else slider.contentDescription = getString(R.string.reminder_choice, lead)
-            slider.progress = sliderMinutes.indexOf(minutes ?: 0).coerceAtLeast(0)
+            val position = sliderMinutes.indexOf(minutes ?: 0).coerceAtLeast(0)
+            if (slider.progress != position) slider.setProgress(position, animateSlider && ctx.motionAllowed())
             clock.text = instant?.let { ctx.timeLabel(it.toLocalTime()) } ?: getString(R.string.reminder_off)
             date.text = instant?.let { ctx.calendarDate(it.toLocalDate(), year = it.year != LocalDate.now().year) }
             date.visibility = if (instant == null) android.view.View.GONE else android.view.View.VISIBLE
@@ -120,7 +121,7 @@ class ReminderPickerDialog : DialogFragment() {
                     minimumHeight = ctx.dp(48)
                     minWidth = 0
                     setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
-                    onCalendarClick { minutes = leads[index]; update() }
+                    onCalendarClick { minutes = leads[index]; update(animateSlider = true) }
                 }
                 buttons += button
                 row.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {

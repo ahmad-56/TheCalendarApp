@@ -1,5 +1,6 @@
 package com.peakcalendar.app
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
 import android.os.Bundle
@@ -7,11 +8,13 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.PathInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.time.LocalDate
 import java.time.format.TextStyle
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
 class DayAgendaDialog : PlannerSheet() {
@@ -21,7 +24,11 @@ class DayAgendaDialog : PlannerSheet() {
         else LocalDate.ofEpochDay(arguments.getLong("first"))
     private var offset = 0
     private val day get() = first.plusDays(offset.toLong())
-    private var tabs = emptyList<AgendaTab>()
+    private var selector: AgendaTabs? = null
+    private var transition: ValueAnimator? = null
+    private var outgoing: View? = null
+    private var initialHeight = 0
+    private var progress = 1f
     private lateinit var dateBadge: LinearLayout
     private lateinit var weekday: TextView
     private lateinit var count: TextView
@@ -45,7 +52,7 @@ class DayAgendaDialog : PlannerSheet() {
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { startX = e.x; startY = e.y; consumed = false }
-                MotionEvent.ACTION_MOVE -> if (!consumed && tabs.size == 2) {
+                MotionEvent.ACTION_MOVE -> if (!consumed && selector != null) {
                     val dx = e.x - startX
                     val dy = e.y - startY
                     if (abs(dx) >= threshold && abs(dx) > abs(dy) * 1.5f) {
@@ -77,12 +84,7 @@ class DayAgendaDialog : PlannerSheet() {
 
     override fun beforeList(): View? {
         if (arguments.getBoolean("single") || first.plusDays(1).year > 9999) return null
-        return host.line().apply {
-            setPadding(0, host.dp(6), 0, 0)
-            tabs = (0..1).map { index ->
-                AgendaTab(host, style, index) { choose(index) }.also { grow(it, index * 8) }
-            }
-        }
+        return AgendaTabs(host, style, ::choose).also { selector = it }
     }
 
     override fun action() = host.line().apply {
@@ -105,9 +107,60 @@ class DayAgendaDialog : PlannerSheet() {
 
     private fun choose(value: Int) {
         if (offset == value) return
+        val from = selector?.position ?: offset.toFloat()
+        val direction = (value - offset) * if (scroll.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+        val remaining = abs(value - from)
+        val animate = host.motionAllowed() && scroll.isLaidOut && scroll.height > 0 && remaining > .001f
+        val previousX = content.translationX
+        finishSlide()
+        if (animate) {
+            initialHeight = scroll.height
+            progress = 0f
+            // Keep just the outgoing list in a non-interactive overlay until it slides away.
+            outgoing = content.getChildAt(0)?.also { scroll.overlay.add(it) }
+        }
         offset = value
         scroll.scrollTo(0, 0)
         populate()
+        if (!animate) return
+
+        val travel = direction * scroll.width.toFloat()
+        fun move(fraction: Float) {
+            progress = fraction
+            selector?.position = from + (value - from) * fraction
+            content.translationX = (previousX + travel) * (1f - fraction)
+            outgoing?.translationX = content.translationX - travel
+            scroll.requestLayout()
+        }
+        move(0f)
+        transition = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = (120 + 140 * remaining).toLong()
+            interpolator = PathInterpolator(.2f, .75f, .25f, 1f)
+            addUpdateListener {
+                move(it.animatedFraction)
+                if (it.animatedFraction >= 1f) finishSlide()
+            }
+        }
+        transition?.start()
+    }
+
+    override fun listHeight(measured: Int): Int =
+        if (progress == 1f) measured else (initialHeight + (measured - initialHeight) * progress).roundToInt()
+
+    private fun finishSlide() {
+        transition?.cancel()
+        transition = null
+        outgoing?.let { scroll.overlay.remove(it) }
+        outgoing = null
+        selector?.position = offset.toFloat()
+        content.translationX = 0f
+        progress = 1f
+        scroll.requestLayout()
+    }
+
+    override fun onStop() {
+        finishSlide()
+        super.onStop()
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -128,7 +181,7 @@ class DayAgendaDialog : PlannerSheet() {
         // Both badges and the list use the same snapshot, including overnight events.
         if (events !== source || days.keys.firstOrNull() != anchor || shownDay == null) {
             source = events
-            days = events?.byDay(anchor, if (tabs.isEmpty()) anchor else anchor.plusDays(1)).orEmpty()
+            days = events?.byDay(anchor, if (selector == null) anchor else anchor.plusDays(1)).orEmpty()
         }
         val entries = days[date]
         val direction = shownDay?.let { date.compareTo(it) } ?: 0
@@ -142,12 +195,17 @@ class DayAgendaDialog : PlannerSheet() {
         val total = entries?.let { resources.getQuantityString(R.plurals.event_count, it.size, it.size) }
         count.text = if (date.year == today.year || total == null) total else "${date.year} · $total"
         count.visibility = if (total == null) View.GONE else View.VISIBLE
-        tabs.forEachIndexed { i, tab ->
+        if (transition == null) selector?.position = offset.toFloat()
+        selector?.buttons?.forEachIndexed { i, tab ->
             val target = anchor.plusDays(i.toLong())
             tab.bind(host.agendaDayName(target, today), days[target]?.size, i == offset)
         }
         content.removeAllViews()
-        if (direction != 0) content.revealText(direction)
+        if (direction != 0) {
+            dateBadge.revealText(direction)
+            weekday.revealText(direction)
+            count.revealText(direction)
+        }
         if (entries.isNullOrEmpty()) {
             content.below(host.label(getString(if (entries == null) R.string.calendar_loading else R.string.no_events),
                 15, style.muted).apply { gravity = Gravity.CENTER; minimumHeight = host.dp(96) })
