@@ -200,5 +200,6 @@ internal class HomeAgenda(
             else null, event.location.ifBlank { null }).joinToString(", ")
         isFocusable = true
         onCalendarClick { edit(event) }
+        previewOnHold(event)
     }
 }

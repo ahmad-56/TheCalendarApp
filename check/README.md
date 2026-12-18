@@ -15,6 +15,8 @@ Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. 
 - [x] **Getting started**. Use the plus button beside the agenda and show Import calendar when there are no visible events. Keep the import preview and system file picker.
 - [x] **Journal and Search**. Use labeled book and magnifier icons in the calendar header. Keep the Journal date shortcut visible. Follow the finger between screens, restore the original page on cancellation and respect Reduce motion.
 - [x] **Event details and reminders**. Use the end time on the last day of an overnight appointment in the day lists, sheet, evening summary and agenda widget when known. Keep the Now bar pinned to Calendar.
+- [x] **One-tap editing**. Tap the Now bar title or an event row to edit. Keep the agenda on the arrow and swipe up. Float compact Scout messages above the countdown and let the last event scroll clear.
+- [x] **Event editor**. Expand colors and calendars in place, group optional fields and add a scrolling reminder ruler. Offer a 30-minute default in onboarding and Settings.
 - [x] **Month banners**. Give each month its own animated scene. Keep the date readable in all three themes and preserve the Journal slideshow.
 - [x] **Widgets**. Center the 1×1 and 2×2 dates, align times with tomorrow’s events, and offer a separate 4×2 seasonal banner. Test the three palettes and local month changes.
 - [ ] **Phone review**. Check the swipe with TalkBack, oversized type, gesture navigation and a populated photo library. Check scrolling with a large imported calendar. Confirm people can find the import and event creation actions on first use.
@@ -71,7 +73,7 @@ Preview major visual changes before implementation. Share a tested APK and updat
 - [ ] Draw a custom check in template and reminder checkboxes. Review calendar visibility controls separately so checked state and touch targets stay clear.
 - [ ] Expand a Journal preview into the 4:5 viewer and return to the correct tile. Test rotation, a missing photo and a changed selection during swipes.
 - [ ] Try a directional photo transition between memories without delaying the new date or caption.
-- [ ] Preview an animated color dropdown, smoother added reminder rows and a custom settings switch transition. Keep the native controls until the replacements pass accessibility checks.
+- [ ] Preview smoother added reminder rows and a custom settings switch transition. Keep the native switches until the replacements pass accessibility checks.
 - [ ] Test a subtle transition between seasonal illustrations and an exit for the Now bar. Expired events must stop receiving taps immediately.
 
 ## Phase C · Release verification

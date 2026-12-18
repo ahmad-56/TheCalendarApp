@@ -55,7 +55,7 @@ internal fun View.revealInCalendar(stillSelected: () -> Boolean) {
             scroll.offsetDescendantRectToMyCoords(this@revealInCalendar, rect)
             val margin = context.dp(6)
             val first = (rect.top - margin).coerceAtLeast(0)
-            val last = (rect.bottom + margin - scroll.height).coerceIn(0, first)
+            val last = (rect.bottom + margin + scroll.paddingBottom - scroll.height).coerceIn(0, first)
             val y = scroll.scrollY.coerceIn(last, first)
             if (context.motionAllowed()) scroll.smoothScrollTo(0, y) else scroll.scrollTo(0, y)
             return true

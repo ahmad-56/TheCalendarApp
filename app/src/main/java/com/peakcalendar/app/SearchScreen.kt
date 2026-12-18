@@ -285,7 +285,7 @@ internal class SearchScreen(private val host: MainActivity, private val store: E
                     .filter { it.isNotBlank() }.joinToString(" · "), item.displayColor, starred = item.starred) {
                     if (current()) {
                         remember()
-                        showEvent(item)
+                        editEventOn(item.date, item)
                     }
                 }
             }

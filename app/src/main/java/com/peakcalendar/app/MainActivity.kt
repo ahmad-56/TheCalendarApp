@@ -41,7 +41,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
     private var undoOffer: UndoOffer? = null
 
     private fun offerUndo(deleted: EventStore.DeletedEvent, deadline: Long? = null) {
-        val expires = screen.showNotice(getString(R.string.event_deleted), deadline = deadline, undo = {
+        val expires = screen.showNotice(getString(R.string.event_deleted), event = true, deadline = deadline, undo = {
             undoOffer = null
             store.restore(deleted)
         })
@@ -62,7 +62,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
         else if (deleted != null) offerUndo(deleted)
         else if (saved) {
             undoOffer = null
-            screen.showNotice(getString(R.string.event_saved), success = true)
+            screen.showNotice(getString(R.string.event_saved), success = true, event = true)
         }
     }
 
@@ -405,7 +405,7 @@ class MainActivity : Activity(), EventDatePicker.Listener {
 
     @Suppress("DEPRECATION")
     private fun editEvent(event: CalendarEvent?) {
-        if (event == null) editEventOn(page.date, null) else showEvent(event)
+        editEventOn(event?.date ?: page.date, event)
     }
 
     @Suppress("DEPRECATION")
@@ -417,8 +417,9 @@ class MainActivity : Activity(), EventDatePicker.Listener {
 
     @Suppress("DEPRECATION")
     internal fun editEventOn(day: LocalDate, event: CalendarEvent?) {
-        if (fragmentManager.findFragmentByTag("event-editor") == null) {
-            EventEditorDialog.new(day, event, style).show(fragmentManager, "event-editor")
+        if (!fragmentManager.isStateSaved && fragmentManager.findFragmentByTag("event-editor") == null) {
+            fragmentManager.beginTransaction()
+                .add(EventEditorDialog.new(day, event, style), "event-editor").commitNow()
         }
     }
 

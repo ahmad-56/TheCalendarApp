@@ -137,6 +137,7 @@ internal fun Context.agendaTimeline(style: CalendarStyle, day: LocalDate, events
                 .filter { it.isNotBlank() }.joinToString(", ")
             isFocusable = true
             onCalendarClick { open(event) }
+            previewOnHold(event)
         }
         list.below(row, if (i == 0) 0 else 9)
     }

@@ -3,7 +3,12 @@ package com.peakcalendar.app
 import android.os.Bundle
 import java.time.LocalDate
 
-/** The calendar and agenda open a read-only summary. Editing is an explicit action. */
+/** A long press keeps the read-only view available alongside single-tap editing. */
+internal fun android.view.View.previewOnHold(event: CalendarEvent) {
+    val host = context as? MainActivity ?: return
+    setOnLongClickListener { host.showEvent(event); true }
+}
+
 @Suppress("DEPRECATION")
 class EventDetailsSheet : PlannerSheet() {
     override val heading = R.string.event_summary

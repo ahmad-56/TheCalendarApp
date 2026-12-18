@@ -175,13 +175,7 @@ class CalendarSettingsDialog : DialogFragment(), EventTimePicker.Listener {
         group(R.string.manage_calendars, store.calendars.joinToString(", ") { it.name })
         host.calendarOptions(style, content)
         group(R.string.notif_group, getString(R.string.notify_detail))
-        content.addView(host.settingLink(style, getString(R.string.auto_alerts)) {
-            val alerts = host.stack(8)
-            val selections = host.alertOptions(style, alerts, prefs.getString("defaultReminders", "").orEmpty().leads())
-            calendarPopup(host, style, getString(R.string.auto_alerts), alerts, R.string.save) {
-                prefs.edit().putString("defaultReminders", selections.encoded()).apply()
-            }.show()
-        })
+        content.addView(host.defaultReminderControl(style, host.defaultReminders) { host.defaultReminders = it })
         content.addView(host.option(style, R.string.button_vibrations, host.touchVibrations) {
             host.touchVibrations = it
         }.inSettings(style))

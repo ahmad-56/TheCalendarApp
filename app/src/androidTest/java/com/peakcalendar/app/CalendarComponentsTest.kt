@@ -318,6 +318,12 @@ class CalendarComponentsTest {
                     assertTrue(bar.contentDescription.contains(event.title))
                 }
                 bar.performClick()
+                host.fragmentManager.executePendingTransactions()
+                val editor = host.fragmentManager.findFragmentByTag("event-editor") as EventEditorDialog
+                assertEquals(event.id, editor.arguments.getString("eventId"))
+                editor.dismiss()
+                host.fragmentManager.executePendingTransactions()
+                bar.descendants().single { it.contentDescription == host.getString(R.string.your_agenda) }.performClick()
                 assertTrue(sheet().dialog.isShowing)
                 sheet().dismiss()
                 screen.updateEvents(page.copy(mode = CalendarMode.YEAR), day, emptyList())

@@ -86,6 +86,26 @@ internal fun Context.option(style: CalendarStyle, title: Int, checked: Boolean, 
         setOnCheckedChangeListener { _, enabled -> calendarHaptic(); change(enabled) }
     }
 
+internal fun Context.defaultReminderControl(style: CalendarStyle, initial: Set<Int>, save: (Set<Int>) -> Unit): Button {
+    var current = initial
+    fun summary(): String {
+        val first = ReminderPickerDialog.label(this, current.minOrNull())
+        val value = if (current.size <= 1) first else getString(R.string.reminder_summary, first, current.size - 1)
+        return getString(R.string.auto_alerts) + " · " + value
+    }
+    val control = settingLink(style, summary()) {}.apply { id = R.id.default_reminders }
+    control.onCalendarClick {
+        val alerts = stack(8)
+        val selections = alertOptions(style, alerts, current)
+        calendarPopup(this, style, getString(R.string.auto_alerts), alerts, R.string.save) {
+            current = selections.toSet()
+            save(current)
+            control.text = summary()
+        }.show()
+    }
+    return control
+}
+
 internal fun Context.alertOptions(style: CalendarStyle, box: LinearLayout, current: Set<Int>): MutableSet<Int> {
     val selected = current.toMutableSet()
     box.below(label(getString(R.string.earlier_alert), 14, style.muted))

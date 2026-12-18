@@ -77,5 +77,15 @@ internal fun Context.choices(s: CalendarStyle, title: Int, items: List<String>, 
     dialog.show()
 }
 
-internal fun Context.defaults(calendar: PeakCalendar): Set<Int> = calendar.defaults ?:
-    getSharedPreferences("appearance", Context.MODE_PRIVATE).getString("defaultReminders", "").orEmpty().leads()
+internal const val DEFAULT_REMINDERS = "defaultReminders"
+
+// An explicitly empty selection means off. Only an unset preference gets the initial lead.
+internal var Context.defaultReminders: Set<Int>
+    get() = getSharedPreferences("appearance", Context.MODE_PRIVATE)
+        .getString(DEFAULT_REMINDERS, null)?.leads() ?: setOf(30)
+    set(value) {
+        getSharedPreferences("appearance", Context.MODE_PRIVATE).edit()
+            .putString(DEFAULT_REMINDERS, value.encoded()).apply()
+    }
+
+internal fun Context.defaults(calendar: PeakCalendar): Set<Int> = calendar.defaults ?: defaultReminders

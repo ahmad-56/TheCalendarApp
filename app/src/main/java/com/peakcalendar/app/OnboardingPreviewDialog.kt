@@ -30,6 +30,7 @@ class OnboardingPreviewDialog : DialogFragment() {
     private lateinit var style: CalendarStyle
     private lateinit var root: FrameLayout
     private lateinit var first: DayOfWeek
+    private lateinit var reminders: Set<Int>
     private lateinit var name: EditText
     private var step = Step.WELCOME
     private var greeted = false
@@ -55,6 +56,7 @@ class OnboardingPreviewDialog : DialogFragment() {
         out.putString("step", step.name)
         out.putBoolean("greeted", greeted)
         out.putInt("first", first.value)
+        out.putString(DEFAULT_REMINDERS, reminders.encoded())
         out.putString("name", name.text.toString())
         out.putString("session", session)
         out.putString("uri", uri?.toString())
@@ -66,6 +68,7 @@ class OnboardingPreviewDialog : DialogFragment() {
     override fun onCreateDialog(saved: Bundle?): Dialog {
         style = host.currentCalendarStyle()
         first = DayOfWeek.of((saved ?: arguments).getInt("first"))
+        reminders = saved?.getString(DEFAULT_REMINDERS)?.leads() ?: host.defaultReminders
         if (saved != null) {
             step = Step.valueOf(saved.getString("step")!!)
             greeted = saved.getBoolean("greeted")
@@ -280,12 +283,16 @@ class OnboardingPreviewDialog : DialogFragment() {
         }
         below(day)
         below(week, 14)
+        below(host.defaultReminderControl(style, reminders) { reminders = it })
         pushFooter()
         below(label(if (replay) R.string.onboarding_sandbox else R.string.onboarding_offline, 14).apply {
             gravity = Gravity.CENTER
         }, 20)
         action(getString(R.string.onboarding_continue)) {
-            if (!replay) host.applyFirstDay(first)
+            if (!replay) {
+                host.applyFirstDay(first)
+                host.defaultReminders = reminders
+            }
             go(Step.CHOICE)
         }
     }

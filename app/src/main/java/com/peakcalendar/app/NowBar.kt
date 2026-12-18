@@ -25,9 +25,9 @@ internal fun List<CalendarEvent>.nextTimedStart(now: Instant, zone: ZoneId): Tim
 
 internal class NowBar(private val host: Activity) : LinearLayout(host) {
     private val dial = EventDial(host)
-    private val timing = host.label("", 13, 0)
-    private val title = host.label("", 17, 0, true)
-    private val arrow = host.label("⌃", 20, 0, true)
+    private val timing = host.label("", 12, 0)
+    private val title = host.label("", 15, 0, true)
+    private val arrow = host.label("⌃", 18, 0, true)
     private var events: List<CalendarEvent> = emptyList()
     private var palette: CalendarStyle? = null
     private var current: CalendarEvent? = null
@@ -38,19 +38,34 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         visibility = GONE
         gravity = Gravity.CENTER_VERTICAL
         val margin = host.dp(14)
-        val width = minOf(resources.displayMetrics.widthPixels - 2 * margin, host.dp(750))
-        layoutParams = LayoutParams(width, -2).apply { setMargins(margin, host.dp(4), margin, host.dp(8)) }
-        minimumHeight = host.dp(65)
-        setPadding(margin, host.dp(8), margin, host.dp(8))
-        addView(dial, host.dp(39), host.dp(39))
+        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, -2).apply {
+            setMargins(margin, host.dp(2), margin, host.dp(6))
+        }
+        minimumHeight = host.dp(48)
+        setPadding(host.dp(11), 0, host.dp(2), 0)
+        addView(dial, host.dp(29), host.dp(29))
         addView(LinearLayout(host).apply {
             orientation = VERTICAL
+            setPadding(0, host.dp(4), 0, host.dp(4))
             addView(timing)
-            addView(title.apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-        }, LayoutParams(0, -2, 1f).apply { marginStart = host.dp(12); marginEnd = host.dp(8) })
-        addView(arrow)
+            addView(title.apply {
+                maxWidth = host.dp(196)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }, LayoutParams(-2, -2, 1f).apply { marginStart = host.dp(8) })
+        addView(arrow.apply {
+            gravity = Gravity.CENTER
+            contentDescription = host.getString(R.string.your_agenda)
+            isFocusable = true
+            onCalendarClick { openAgenda() }
+        }, host.dp(48), host.dp(48))
         isFocusable = true
-        onCalendarClick { current?.let { DayAgendaDialog.open(host, it.date, requireNotNull(palette)) } }
+        onCalendarClick { current?.let { (host as? MainActivity)?.editEventOn(it.date, it) } }
+    }
+
+    private fun openAgenda() {
+        current?.let { DayAgendaDialog.open(host, it.date, requireNotNull(palette)) }
     }
 
     private var pressY = 0f
@@ -62,7 +77,7 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
                 val rise = pressY - event.rawY
                 if (rise > host.dp(28) && rise > kotlin.math.abs(pressX - event.rawX)) {
                     isPressed = false
-                    return performClick()
+                    return arrow.performClick()
                 }
             }
         }
@@ -103,7 +118,7 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
             host.timeLabel(requireNotNull(event.start))), number = true)
         title.swapText(host.eventTitle(event))
         dial.bind(event.start, style.sun, android.graphics.Color.rgb(45, 38, 42), false)
-        contentDescription = listOf(timing.text, title.text, resources.getString(R.string.your_agenda)).joinToString(", ")
+        contentDescription = listOf(timing.text, title.text, resources.getString(R.string.edit_event)).joinToString(", ")
         val entering = visibility != View.VISIBLE
         visibility = VISIBLE
         if (entering && host.motionAllowed()) revealAgenda()

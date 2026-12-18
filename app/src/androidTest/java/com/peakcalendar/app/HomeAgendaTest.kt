@@ -263,7 +263,7 @@ class HomeAgendaTest {
         }
     }
 
-    @Test fun openingAnEventShowsDetailsBeforeEditingAndPreservesOptionalFields() {
+    @Test fun holdingPreviewsAnEventAndTappingEditsItWithOptionalFieldsIntact() {
         val event = CalendarEvent(java.util.UUID.randomUUID().toString(), "Design review", LocalDate.now(),
             LocalTime.of(9, 0), LocalTime.of(10, 0), EventColor.LEAF, "Project notes",
             starred = true, prepNote = "Bring sketches", location = "Studio B")
@@ -276,19 +276,25 @@ class HomeAgendaTest {
                     val manager = host.fragmentManager
                     EventStore.get(host.application).write(event.id, event)
                     val home = host.findViewById<HomeAgenda>(R.id.home_agenda)
-                    home.tree().single { it.contentDescription?.startsWith(event.title) == true }.performClick()
+                    val entry = home.tree().single { it.contentDescription?.startsWith(event.title) == true }
+                    entry.performLongClick()
                     val first = manager.findFragmentByTag(EventDetailsSheet.TAG) as EventDetailsSheet
                     assertNull(manager.findFragmentByTag("event-editor"))
                     val labels = first.dialog.window!!.decorView.tree().filterIsInstance<TextView>().map { it.text.toString() }
                     assertTrue(labels.containsAll(listOf(event.title, event.location, event.notes, event.prepNote)))
                     first.dismiss()
                     manager.executePendingTransactions()
+                    entry.performClick()
+                    manager.executePendingTransactions()
+                    val fromHome = manager.findFragmentByTag("event-editor") as EventEditorDialog
+                    assertEquals(event.id, fromHome.arguments.getString("eventId"))
+                    fromHome.dismiss()
+                    manager.executePendingTransactions()
                     home.findViewById<View>(R.id.upcoming_events_button).performClick()
                     val agenda = manager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
                     agenda.dialog.window!!.decorView.tree().single { it.contentDescription?.startsWith(event.agendaTitle) == true }
                         .performClick()
-                    val detail = manager.findFragmentByTag(EventDetailsSheet.TAG) as EventDetailsSheet
-                    detail.dialog.findViewById<View>(R.id.edit_summary).performClick()
+                    assertNull(manager.findFragmentByTag(EventDetailsSheet.TAG))
                     manager.executePendingTransactions()
                     assertNull(manager.findFragmentByTag(DayAgendaDialog.TAG))
                     val dialog = (manager.findFragmentByTag("event-editor") as EventEditorDialog).dialog

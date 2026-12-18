@@ -13,12 +13,17 @@ import android.widget.LinearLayout
 /** One transient message per screen. A later message updates this same view. */
 internal class CalendarNotice(context: Context) : LinearLayout(context) {
     private val badge = StatusBadge(context)
-    private val message = context.label("", 15, 0, true)
+    private val scout = ScoutFace(context)
+    private val message = context.label("", 14, 0, true)
     private val undoButton = android.widget.Button(context).apply {
         setText(R.string.undo_delete)
         isAllCaps = false
         typeface = resources.getFont(R.font.dm_sans_medium)
-        minWidth = context.dp(56)
+        minWidth = context.dp(48)
+        minimumWidth = context.dp(48)
+        textSize = 14f
+        stateListAnimator = null
+        setPadding(context.dp(6), 0, context.dp(6), 0)
         minimumHeight = context.dp(48)
         visibility = GONE
     }
@@ -37,22 +42,30 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         message.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        val badgeSize = context.dp((30 * resources.configuration.fontScale.coerceAtLeast(1f)).toInt())
-        addView(badge, badgeSize, badgeSize)
-        addView(message, LayoutParams(-2, -2, 1f).apply { marginStart = context.dp(9) })
-        addView(undoButton, LayoutParams(-2, -2).apply { marginStart = context.dp(10) })
+        val badgeSize = context.dp(22)
+        addView(scout, context.dp(30), context.dp(30))
+        addView(message, LayoutParams(-2, -2, 1f).apply { marginStart = context.dp(6) })
+        addView(badge, LayoutParams(badgeSize, badgeSize).apply { marginStart = context.dp(8) })
+        addView(undoButton, LayoutParams(-2, -2).apply { marginStart = context.dp(6) })
     }
 
-    fun show(container: FrameLayout, bottomInset: Int, palette: CalendarStyle, text: String, success: Boolean, undo: (() -> Unit)? = null, deadline: Long? = null, busy: Boolean = false): Long {
+    fun show(container: FrameLayout, bottomInset: Int, palette: CalendarStyle, text: String, success: Boolean, undo: (() -> Unit)? = null, deadline: Long? = null, busy: Boolean = false, event: Boolean = false): Long {
         removeCallbacks(hide)
         animate().withEndAction(null).cancel()
         val fill = if (undo == null) palette.surface else if (palette.dark) 0xFF732C38.toInt() else 0xFFFFDAD6.toInt()
         val ink = if (undo == null) palette.ink else if (palette.dark) 0xFFFFF1EE.toInt() else 0xFF581B22.toInt()
-        background = context.panel(palette, fill, palette.radius)
+        val pad = context.dp(if (event) 7 else 12)
+        val vertical = context.dp(if (undo != null) 1 else 6)
+        setPadding(pad, vertical, pad + context.dp(2), vertical + context.dp(2))
+        background = context.panel(palette, fill, palette.radius, 2)
+        scout.visibility = if (event) VISIBLE else GONE
+        scout.happy = success
+        badge.visibility = if (event && undo != null) GONE else VISIBLE
         undoButton.visibility = if (undo == null) GONE else VISIBLE
         if (undo == null) undoButton.setOnClickListener(null) else {
             undoButton.setTextColor(ink)
-            undoButton.background = context.ripple(palette, fill, palette.controlRadius, ink)
+            undoButton.background = android.graphics.drawable.InsetDrawable(
+                context.ripple(palette, fill, palette.controlRadius, ink), 0, context.dp(7), 0, context.dp(7))
             undoButton.onCalendarClick { clear(); undo() }
         }
         val replacing = parent === container
@@ -67,7 +80,8 @@ internal class CalendarNotice(context: Context) : LinearLayout(context) {
         if (parentWasEmpty) {
             val margin = context.dp(16)
             container.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                setMargins(margin, 0, margin, bottomInset + margin)
+                val inset = if (container.id == R.id.calendar_feedback) context.dp(6) else margin
+                setMargins(margin, if (container.id == R.id.calendar_feedback) inset else 0, margin, bottomInset + inset)
             })
         }
         if (parentWasEmpty) {

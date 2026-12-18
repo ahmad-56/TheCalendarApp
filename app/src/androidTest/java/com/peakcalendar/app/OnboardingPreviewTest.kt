@@ -42,6 +42,7 @@ class OnboardingPreviewTest {
         val app = instrumentation.targetContext.applicationContext as android.app.Application
         val prefs = app.getSharedPreferences("appearance", 0)
         val first = prefs.getString("firstDay", null)
+        val previousReminders = prefs.getString(DEFAULT_REMINDERS, null)
         val pending = prefs.getBoolean("setupPending", false)
         val store = EventStore.get(app)
         val file = java.io.File.createTempFile("peak", ".ics", app.cacheDir)
@@ -59,12 +60,13 @@ class OnboardingPreviewTest {
             fail("Import timed out")
         }
         try {
-            prefs.edit().putBoolean("setupPending", true).apply()
+            prefs.edit().putBoolean("setupPending", true).remove(DEFAULT_REMINDERS).apply()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var tour: OnboardingPreviewDialog
                 scenario.onActivity { host ->
                     tour = host.fragmentManager.findFragmentByTag("onboarding") as OnboardingPreviewDialog
                     tour.dialog.findViewById<View>(R.id.onboarding_next).performClick()
+                    assertEquals("30", prefs.getString(DEFAULT_REMINDERS, null))
                     tour.review(android.net.Uri.fromFile(file))
                 }
                 waitFor { store.importState is ImportState.Preview }
@@ -78,6 +80,7 @@ class OnboardingPreviewTest {
                     tour.dialog.findViewById<View>(R.id.onboarding_next).performClick()
                     host.fragmentManager.executePendingTransactions()
                     assertEquals(1, store.events.count { it.title == uid })
+                    assertTrue(store.events.single { it.title == uid }.reminders.isEmpty())
                     assertFalse(prefs.getBoolean("setupPending", true))
                 }
             }
@@ -85,7 +88,8 @@ class OnboardingPreviewTest {
             instrumentation.runOnMainSync {
                 store.events.firstOrNull { it.title == uid }?.let { store.write(it.id, null) }
             }
-            prefs.edit().putBoolean("setupPending", pending).putString("firstDay", first).apply()
+            prefs.edit().putBoolean("setupPending", pending).putString("firstDay", first)
+                .putString(DEFAULT_REMINDERS, previousReminders).apply()
             file.delete()
         }
     }

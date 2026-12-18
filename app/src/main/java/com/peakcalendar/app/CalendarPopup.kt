@@ -8,7 +8,26 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.widget.*
+
+internal fun Context.eventSheet(style: CalendarStyle, shell: LinearLayout): Dialog {
+    val theme = if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight
+    return Dialog(this, theme).apply {
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        setContentView(shell)
+        window?.apply {
+            setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setWindowAnimations(if (motionAllowed()) R.style.AgendaSheetMotion else 0)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        }
+        setOnShowListener {
+            window?.setLayout(minOf(resources.displayMetrics.widthPixels, dp(560)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+}
 
 internal fun Context.trashAction(style: CalendarStyle, action: () -> Unit) = ImageButton(this).apply {
     contentDescription = resources.getString(R.string.delete_event)

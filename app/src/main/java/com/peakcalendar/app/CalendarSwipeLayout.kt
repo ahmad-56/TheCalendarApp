@@ -2,10 +2,12 @@ package com.peakcalendar.app
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Build
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.animation.PathInterpolator
 import android.widget.LinearLayout
 import kotlin.math.abs
@@ -31,6 +33,16 @@ internal class CalendarSwipeLayout(context: Context, attrs: AttributeSet) : Line
     private var position = 0f
     private var settle: ValueAnimator? = null
     private val destination get() = if (onSecondPage) 1f else 0f
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        if (Build.VERSION.SDK_INT < 30) return super.onApplyWindowInsets(insets)
+        // The paper fills the window. Keep both pages, including the Now bar, inside the safe area.
+        val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or
+            WindowInsets.Type.ime())
+        val gesture = insets.getInsets(WindowInsets.Type.mandatorySystemGestures())
+        setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, gesture.bottom))
+        return WindowInsets.CONSUMED
+    }
 
     fun selectPage(second: Boolean, animate: Boolean) {
         tracking = false

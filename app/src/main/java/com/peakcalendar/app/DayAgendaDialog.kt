@@ -211,7 +211,10 @@ class DayAgendaDialog : PlannerSheet() {
                 15, style.muted).apply { gravity = Gravity.CENTER; minimumHeight = host.dp(96) })
             return
         }
-        content.below(host.agendaTimeline(style, date, entries) { host.showEvent(it) }, 12)
+        content.below(host.agendaTimeline(style, date, entries) {
+            dismiss()
+            host.editEventOn(it.date, it)
+        }, 12)
         content.addView(android.widget.Space(host), -1, host.dp(9))
     }
 

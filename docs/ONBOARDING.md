@@ -6,7 +6,7 @@ Phase O · Development after 0.2.13 · 18 December 2026
 
 On the welcome screen, Scout waves twice and blinks in the December scene. The three-second greeting plays once per setup or developer replay. Returning from the import choice or recreating the screen keeps Scout still. Peak’s Reduce motion preference and Android’s disabled animator setting both select the still pose. The controls work immediately.
 
-On the first launcher entry, Peak checks Android’s install and update times to avoid interrupting existing installations. Widget and reminder destinations bypass setup. After Skip or completion, normal launches go to the configured view. The first weekday is saved on Continue. The optional name only lives in the current flow and its Android recreation state.
+On the first launcher entry, Peak checks Android’s install and update times to avoid interrupting existing installations. Widget and reminder destinations bypass setup. After Skip or completion, normal launches go to the configured view. Continue saves the first weekday and default reminders for new events. The starting reminder is 30 minutes before the event. Clear all selections to turn defaults off. Developer replay never changes these settings. The optional name only lives in the current flow and its Android recreation state.
 
 On a fresh install, select an ICS or ZIP file through Android. Review the new, duplicate and skipped counts before confirming. The tutorial temporarily displays a practice event through the live Month grid. After the lesson, **Show imported events** opens the imported date in the agenda. **Open my calendar** returns to Today after starting fresh.
 

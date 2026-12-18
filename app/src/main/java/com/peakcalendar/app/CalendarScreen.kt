@@ -38,12 +38,24 @@ internal class CalendarScreen(
     private val head get() = if (tab == 0) calendarHead else pageHead
     private val body = host.findViewById<LinearLayout>(R.id.calendar_content)
     private val pages = host.findViewById<FrameLayout>(R.id.pages)
+    private val scroll = host.findViewById<android.widget.ScrollView>(R.id.calendar_scroll)
+    private val feedback = host.findViewById<FrameLayout>(R.id.calendar_feedback)
     private var tab = 0
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
-    private val nowBar = NowBar(host).also {
-        host.findViewById<LinearLayout>(R.id.calendar_page).addView(it)
+    private val nowBar = NowBar(host).also { bar ->
+        val floating = host.findViewById<LinearLayout>(R.id.calendar_float)
+        floating.addView(bar)
+        // Allow the page to pass around both chips. Reserve travel only at the end of the scroll.
+        floating.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val clearance = bottom - top
+            if (scroll.paddingBottom != clearance) {
+                val atEnd = scroll.scrollY > 0 && !scroll.canScrollVertically(1)
+                scroll.setPadding(0, 0, 0, clearance)
+                if (atEnd) scroll.scrollTo(0, scroll.getChildAt(0).height + clearance - scroll.height)
+            }
+        }
     }
     private var keys: KeyDates? = null
     private var week: WeeklyAgenda? = null
@@ -445,9 +457,10 @@ internal class CalendarScreen(
 
     private var notice: CalendarNotice? = null
 
-    fun showNotice(text: String, success: Boolean = false, container: FrameLayout? = null, undo: (() -> Unit)? = null, deadline: Long? = null, busy: Boolean = false): Long {
+    fun showNotice(text: String, success: Boolean = false, container: FrameLayout? = null, undo: (() -> Unit)? = null, deadline: Long? = null, busy: Boolean = false, event: Boolean = false): Long {
         val message = notice ?: CalendarNotice(host).also { notice = it }
-        return message.show(container ?: host.findViewById(android.R.id.content), if (container == null) root.paddingBottom else 0, colors, text, success, undo, deadline, busy)
+        val target = container ?: if (tab == 0) feedback else pages
+        return message.show(target, 0, colors, text, success, undo, deadline, busy, event)
     }
 
     fun clearNotice() {
@@ -525,6 +538,8 @@ internal class CalendarScreen(
 
 @Suppress("DEPRECATION")
 internal fun android.view.Window.applyCalendarBars(colors: CalendarStyle) {
+    // The opaque theme paper already provides contrast behind the system controls.
+    if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
     if (Build.VERSION.SDK_INT < 35) {
         statusBarColor = colors.paper
         navigationBarColor = colors.paper

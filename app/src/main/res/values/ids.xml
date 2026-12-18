@@ -24,6 +24,12 @@
     <item type="id" name="start_time_control" />
     <item type="id" name="end_time_control" />
     <item type="id" name="colour_control" />
+    <item type="id" name="default_reminders" />
+    <item type="id" name="calendar_control" />
+    <item type="id" name="calendar_choices" />
+    <item type="id" name="colour_choices" />
+    <item type="id" name="reminder_enabled" />
+    <item type="id" name="notice_scout" />
     <item type="id" name="save_event" />
     <item type="id" name="all_day_control" />
     <item type="id" name="event_reminder" />

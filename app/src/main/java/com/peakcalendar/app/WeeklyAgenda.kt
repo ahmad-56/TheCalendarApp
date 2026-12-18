@@ -50,6 +50,7 @@ internal fun Context.weekEntry(style: CalendarStyle, date: LocalDate, event: Cal
             .filter(String::isNotBlank).joinToString(", ")
         isFocusable = true
         onCalendarClick(action)
+        previewOnHold(event)
     }
 
 @Suppress("ViewConstructor")
