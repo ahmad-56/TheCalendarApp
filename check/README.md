@@ -2,9 +2,11 @@
 
 Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
 
-## Distribution hold · 17 December 2026
+## Distribution hold · 18 December 2026
 
-- [ ] Confirm the exact APK blocked by Play Protect, resolve the warning and verify the signed candidate on a separate test device before distribution. See the [security review](../docs/SECURITY.md).
+- [x] Record the repeated “Harmful app blocked” warning on the signed 0.2.13 build and recheck the archived APK signatures.
+- [ ] Compare the original phone download with the archived SHA-256, investigate the classification and resolve it before distribution. See the [security review](../docs/SECURITY.md).
+- [ ] Verify the resolution on a separate compatible phone with Play Protect enabled.
 
 ## Before Phase B · Finding the next action
 

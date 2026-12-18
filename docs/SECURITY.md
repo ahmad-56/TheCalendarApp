@@ -1,6 +1,8 @@
-# Peak Calendar security review · 17 December 2026
+# Peak Calendar security review · 18 December 2026
 
-**Release on hold.** Play Protect showed “Harmful app blocked” for the latest evaluation build, presumed to be 0.2.12. The file from the phone and Google's detection details were unavailable. The local review found no evidence of an added malicious payload. It could neither explain the classification nor establish that a later build would be accepted. Keep Play Protect enabled and stop if it warns. [Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)
+**Release on hold.** On 18 December the tester confirmed that Play Protect again showed “Harmful app blocked” for 0.2.13. The first report concerned the preceding evaluation build, presumed to be 0.2.12. The downloaded files and Google's detection details remain unavailable. Keep Play Protect enabled and stop at the warning. [Google's warning categories](https://developers.google.com/android/play-protect/warning-dev-guidance)
+
+The signing change did not resolve the reported warning. Android's separate [update certificate check](https://developer.android.com/studio/publish/app-signing) also prevents this release from replacing a debug installation in place. Do not uninstall or clear the existing app to investigate. Neither local testing nor an emulator install establishes a false positive.
 
 ## What changed in 0.2.12
 
@@ -33,10 +35,12 @@ These changes address risks found during review. None was established as the tri
 
 | Local APK | SHA-256 |
 | --- | --- |
-| 0.2.12 debug · reported version | `9203e273cb40b3185ebba84a708ab033abf5c32e33520a7150d2047b2aa7f308` |
-| 0.2.13 release · test candidate | `05cbf8ca37111b62482cab1a53fc610a348f998c89e5e0de61ca76f35e528c36` |
+| 0.2.12 debug · presumed first report | `9203e273cb40b3185ebba84a708ab033abf5c32e33520a7150d2047b2aa7f308` |
+| 0.2.13 release · repeat warning reported | `05cbf8ca37111b62482cab1a53fc610a348f998c89e5e0de61ca76f35e528c36` |
 
-1. Compare the original phone file with the archived APK using SHA-256 without installing it. If it differs, preserve the actual file and investigate the transfer path.
-2. If the evidence supports an appeal, use the exact flagged APK with [Google Play Protect's appeal form](https://support.google.com/googleplay/android-developer/contact/protectappeals). Get explicit approval before sending a build. Standard [VirusTotal submissions](https://docs.virustotal.com/docs/how-it-works) can be shared with others. Nothing was submitted.
-3. Test the candidate only on a separate test device or emulator. The release certificate differs from the debug certificate, so Android cannot update that install in place. Uninstalling would erase local data. Calendar and photo exports omit some information, including written notes. [Android app signing](https://developer.android.com/studio/publish/app-signing)
-4. Complete the [release checks](RELEASE.md) including Play-delivered testing before distribution. A signature and a successful local install do not establish Play Protect clearance.
+The four archived APKs were checked again on 18 December with apksigner and aapt2. All signatures verified. The signed 0.2.13 file is 2,010,073 bytes, code 15, with debugging disabled. No additional permission was introduced. The changed signing key and security fixes do not isolate a cause.
+
+1. Preserve the original download, exact warning, Android version and transfer source privately. Compare the downloaded file with this table using SHA-256. On Windows use `Get-FileHash -LiteralPath '.\Peak-Calendar-0.2.13.apk' -Algorithm SHA256` in the folder containing the phone copy. Never substitute the locally built file for this comparison.
+2. If it differs, stop and investigate file identity and transfer history. If it matches, keep the fingerprint and check any available Play Console policy notices against that version. Investigate any specific violation before requesting a review.
+3. If a review is warranted, use the exact flagged APK with [Google Play Protect's appeal form](https://support.google.com/googleplay/android-developer/contact/protectappeals). Obtain approval before submitting anything. The form requests a hash from VirusTotal and [standard submissions](https://docs.virustotal.com/docs/how-it-works) can share files with others. Nothing has been submitted.
+4. Keep distribution paused until the finding is resolved. Verify with Play Protect on a separate compatible phone and complete the [release checks](RELEASE.md), including Play-delivered testing. Preserve the existing debug install because exports omit private data such as written notes.
