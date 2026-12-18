@@ -121,7 +121,7 @@ class DayAgendaDialog : PlannerSheet() {
             card.addView(host.line().apply {
                 minimumHeight = host.dp(76)
                 setPadding(host.dp(10), host.dp(12), host.dp(9), host.dp(12))
-                background = host.ripple(style, Color.TRANSPARENT, 12)
+                background = host.ripple(style, if (event.starred) style.starSurface else Color.TRANSPARENT, 12)
                 val time = host.agendaTime(event, date)
                 val stacked = resources.configuration.fontScale > 1.25f ||
                     resources.configuration.screenWidthDp < 340 || time.length > 10
@@ -129,7 +129,7 @@ class DayAgendaDialog : PlannerSheet() {
                     addView(host.label(time, 14, style.ink, true).apply {
                         gravity = Gravity.CENTER
                         minimumHeight = host.dp(48)
-                        background = host.shape(fills[i % fills.size], 10, style.edge)
+                        background = host.shape(if (event.starred) style.starAccent else fills[i % fills.size], 10, style.edge)
                         setPadding(host.dp(5), host.dp(6), host.dp(5), host.dp(6))
                     }, host.dp(74), -2)
                 }

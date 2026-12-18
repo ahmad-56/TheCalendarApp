@@ -127,7 +127,12 @@ class DailyAgendaWidget : AppWidgetProvider() {
                     setTextViewText(R.id.widget_time, c.agendaTime(event, day))
                     setTextColor(R.id.widget_time, style.ink)
                     setInt(R.id.widget_event_color, "setColorFilter", event.displayColor)
-                    setTextViewText(R.id.widget_event_title, event.agendaTitle.take(180))
+                    // RemoteViews accepts color spans but cannot transport a drawable-backed ImageSpan.
+                    val title = event.agendaTitle.take(180)
+                    setTextViewText(R.id.widget_event_title, if (!event.starred) title else android.text.SpannableString(title).apply {
+                        val gold = if (style.dark) MonthGrid.STAR_GOLD else 0xffa76a00.toInt()
+                        setSpan(android.text.style.ForegroundColorSpan(gold), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    })
                     setTextColor(R.id.widget_event_title, style.ink)
                     val hasNote = event.prepNote.isNotBlank()
                     val gravity = if (hasNote) Gravity.BOTTOM else Gravity.CENTER_VERTICAL

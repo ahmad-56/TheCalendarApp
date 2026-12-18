@@ -58,7 +58,9 @@ class WidgetLayoutTest {
                 assertEquals(first.bottom, last.top)
                 assertTrue(last.height > 0 && last.bottom <= rows.height)
                 assertEquals(first.findViewById<View>(R.id.widget_time).width, last.findViewById<View>(R.id.widget_time).width)
-                assertEquals(review.agendaTitle, last.findViewById<TextView>(R.id.widget_event_title).text)
+                val starred = last.findViewById<TextView>(R.id.widget_event_title).text as android.text.Spanned
+                assertEquals(review.agendaTitle, starred.toString())
+                assertEquals(1, starred.getSpans(0, 1, android.text.style.ForegroundColorSpan::class.java).size)
                 for (entry in listOf(first, last)) {
                     for (id in listOf(R.id.widget_event_title, R.id.widget_prep)) {
                         val line = entry.findViewById<TextView>(id)

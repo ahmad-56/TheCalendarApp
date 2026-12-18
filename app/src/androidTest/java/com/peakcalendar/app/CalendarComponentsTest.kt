@@ -327,6 +327,9 @@ class CalendarComponentsTest {
                 fun labels(root: View) = root.descendants().filterIsInstance<android.widget.TextView>().map { it.text.toString() }
                 screen.display(week, day, CalendarStyle.CITRUS, events, WeekFields.ISO)
                 val agenda = body.findViewById<View>(R.id.agenda)
+                val caption = agenda.findViewById<android.widget.TextView>(R.id.today_caption)
+                val todayText = caption.text.toString()
+                assertTrue(todayText.startsWith(host.getString(R.string.today)))
                 val tomorrow = day.plusDays(1)
                 val relevant = setOf("A", "Breakfast", "Overnight", "Next week")
                 assertEquals(listOf("A", "Breakfast", "Overnight", "Overnight"), labels(agenda).filter { it in relevant })
@@ -347,6 +350,7 @@ class CalendarComponentsTest {
                 assertSame(tomorrowHeader, heading(tomorrow))
                 assertFalse(todayHeader.isSelected)
                 assertTrue(tomorrowHeader.isSelected)
+                assertEquals(todayText, caption.text.toString())
                 assertEquals(listOf("A", "Overnight"), labels(agenda).filter { it in relevant })
                 val background = tomorrowHeader.background as android.graphics.drawable.ColorDrawable
                 assertEquals(CalendarStyle.CITRUS.tileOne, background.color)
@@ -356,6 +360,17 @@ class CalendarComponentsTest {
                 screen.display(year, day, CalendarStyle.CITRUS, events, WeekFields.ISO)
                 assertNotNull(body.findViewById<View>(R.id.year_progress))
                 assertEquals(12, body.descendants().filterIsInstance<MonthPrint>().size)
+                val months = body.descendants().filterIsInstance<YearMonthTile>()
+                assertEquals(12, months.size)
+                assertEquals(1, months.count { it.isSelected })
+                for (width in listOf(156, 198, 268)) {
+                    for (month in months) {
+                        month.measure(View.MeasureSpec.makeMeasureSpec(host.dp(width), View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                        assertEquals(month.measuredWidth, month.measuredHeight)
+                        assertTrue(month.getChildAt(2).measuredHeight > 0)
+                    }
+                }
                 val monthName = day.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE,
                     host.resources.configuration.locales[0])
                 val openMonth = host.getString(R.string.open_month, monthName)

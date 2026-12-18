@@ -36,8 +36,14 @@ class HomeAgendaTest {
                 val numbers = java.text.NumberFormat.getIntegerInstance(host.resources.configuration.locales[0])
                 val last = LocalDate.of(2026, 12, 31)
                 home.bind(last, emptyList())
+                val caption = home.findViewById<TextView>(R.id.today_caption)
+                val today = caption.text.toString()
+                assertTrue(today.startsWith(host.getString(R.string.today)))
                 assertEquals(numbers.format(31), marker.dayNumber)
+                home.bind(last.plusDays(1), emptyList(), last)
+                assertEquals(today, caption.text.toString())
                 home.bind(last.plusDays(1), emptyList())
+                assertNotEquals(today, caption.text.toString())
                 assertEquals(numbers.format(1), marker.dayNumber)
             }
         }
@@ -69,6 +75,12 @@ class HomeAgendaTest {
                     fun labels() = home.tree().filterIsInstance<TextView>().filter { it.isShown }
                     for (size in listOf(410, 320, 410)) {
                         body.layoutAt(size)
+                        val add = home.findViewById<View>(R.id.add_event)
+                        assertEquals(host.dp(48), add.width)
+                        assertEquals(host.getString(R.string.add_event), add.contentDescription)
+                        val caption = home.findViewById<TextView>(R.id.today_caption)
+                        assertTrue(caption.width > 0 && caption.height > 0)
+                        assertEquals(0, caption.layout.getEllipsisCount(0))
                         assertTrue(home.height > host.dp(140))
                         assertTrue(a.height >= host.dp(48) && b.height >= host.dp(48))
                         assertTrue(kotlin.math.abs(a.width - b.width) <= 1)
@@ -78,7 +90,7 @@ class HomeAgendaTest {
                             assertEquals(left.height, right.height)
                             assertTrue(left.right < right.left || right.right < left.left)
                         }
-                        val names = labels().filter { it.text in events.map { item -> item.agendaTitle } }
+                        val names = labels().filter { it.text.toString() in events.map { item -> item.agendaTitle } }
                         assertEquals(listOf("School fair", "Train", "Train", "★ Exam", last.title),
                             names.map { it.text.toString() })
                         assertTrue(names.all { it.height > 0 && it.width > 0 && it.layout.getEllipsisCount(0) == 0 })
@@ -88,7 +100,9 @@ class HomeAgendaTest {
                     }
                     home.findViewById<View>(R.id.add_event).performClick()
                     assertEquals("add", action)
-                    (labels().single { it.text == early.agendaTitle }.parent.parent as View).performClick()
+                    val star = labels().single { it.text.toString() == early.agendaTitle }
+                    assertEquals(1, (star.text as android.text.Spanned).getSpans(0, 1, android.text.style.ImageSpan::class.java).size)
+                    (star.parent.parent as View).performClick()
                     assertEquals(early.id, action)
                     screen.updateEvents(page, day, listOf(early))
                     assertFalse(labels().any { it.text == train.title })
@@ -105,7 +119,7 @@ class HomeAgendaTest {
                     val following = selected.findViewById<View>(R.id.tomorrow_events_button)
                     assertTrue(first.contentDescription.startsWith(host.getString(R.string.tomorrow)))
                     assertTrue(following.contentDescription.startsWith(host.planDate(next.plusDays(1), false)))
-                    assertTrue(selected.tree().filterIsInstance<TextView>().any { it.text == early.agendaTitle })
+                    assertTrue(selected.tree().filterIsInstance<TextView>().any { it.text.toString() == early.agendaTitle })
                     screen.display(page, day, palette, events, WeekFields.ISO)
                     assertTrue(host.findViewById<View>(R.id.home_agenda).isShown)
                 }

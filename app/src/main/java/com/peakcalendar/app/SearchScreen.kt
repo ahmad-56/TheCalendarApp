@@ -281,8 +281,8 @@ internal class SearchScreen(private val host: MainActivity, private val store: E
                 previous = date
                 val name = names[item.calendarId].orEmpty()
                 val time = item.start?.let { timeLabel(it) } ?: getString(R.string.all_day)
-                result((if (item.starred) "★ " else "") + item.title, listOf(time, name, item.location)
-                    .filter { it.isNotBlank() }.joinToString(" · "), item.displayColor) {
+                result(eventTitle(item), listOf(time, name, item.location)
+                    .filter { it.isNotBlank() }.joinToString(" · "), item.displayColor, starred = item.starred) {
                     if (current()) {
                         remember()
                         showEvent(item)
@@ -332,9 +332,10 @@ internal class SearchScreen(private val host: MainActivity, private val store: E
         })
     }
 
-    private fun result(title: String, detail: String, color: Int, photo: Memory? = null, action: () -> Unit) = with(host) {
+    private fun result(title: CharSequence, detail: String, color: Int, photo: Memory? = null,
+                       starred: Boolean = false, action: () -> Unit) = with(host) {
         results.below(line().apply {
-            background = panel(style, style.surface, 16)
+            background = panel(style, if (starred) style.starSurface else style.surface, 16)
             setPadding(dp(14), dp(14), dp(16), dp(16))
             isFocusable = true
             minimumHeight = dp(56)

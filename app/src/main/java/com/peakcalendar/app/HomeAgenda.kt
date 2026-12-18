@@ -20,6 +20,7 @@ internal class HomeAgenda(
     private val host: Activity, private val style: CalendarStyle, private val edit: (CalendarEvent?) -> Unit
 ) : LinearLayout(host) {
     private val counts = NumberFormat.getIntegerInstance(resources.configuration.locales[0])
+    private val heading = AgendaHeading(host, style, R.string.your_agenda) { edit(null) }
     private val today = DayCard(false)
     private val tomorrow = DayCard(true)
     private val days = host.line()
@@ -40,18 +41,7 @@ internal class HomeAgenda(
     init {
         orientation = VERTICAL
         id = R.id.home_agenda
-        val title = host.label(host.getString(R.string.your_agenda), 21, style.ink, true).apply {
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-            letterSpacing = -.025f
-        }
-        val add = host.addEventAction(style) { edit(null) }
-        if (resources.configuration.fontScale > 1.35f) {
-            addView(title)
-            below(add, 4)
-        } else addView(host.line().apply {
-            grow(title)
-            addView(add)
-        })
+        addView(heading)
         days.addView(today, LayoutParams(0, -1, 1f))
         // A fixed-height spacer would constrain both match-parent columns to its height.
         days.dividerDrawable = android.graphics.drawable.GradientDrawable().apply {
@@ -69,6 +59,7 @@ internal class HomeAgenda(
 
     fun bind(date: LocalDate, events: List<CalendarEvent>, reference: LocalDate = date) {
         if (currentDay == date && referenceDay == reference && previous === events) return
+        heading.showToday(reference)
         referenceDay = reference
         val next = date.plusDays(1)
         val entries = events.byDay(date, next)
@@ -198,12 +189,12 @@ internal class HomeAgenda(
         val time = host.agendaTime(event, date)
         minimumHeight = host.dp(58)
         setPadding(host.dp(11), host.dp(10), host.dp(10), host.dp(10))
-        background = host.ripple(style, style.surface, 0)
+        background = host.ripple(style, if (event.starred) style.starSurface else style.surface, 0)
         addView(View(host).apply { background = host.shape(event.displayColor, 3) }, host.dp(4), -1)
         grow(host.stack().apply {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             addView(host.label(time, 13, style.muted, true).apply { fontFeatureSettings = "tnum" })
-            below(host.label(event.agendaTitle, 15, style.ink, true), 2)
+            below(host.label(host.eventTitle(event), 15, style.ink, true), 2)
         }, 8)
         contentDescription = listOfNotNull(event.title, time, if (event.starred) host.getString(R.string.star_event)
             else null, event.location.ifBlank { null }).joinToString(", ")
@@ -211,15 +202,3 @@ internal class HomeAgenda(
         onCalendarClick { edit(event) }
     }
 }
-
-internal fun android.content.Context.addEventAction(style: CalendarStyle, action: () -> Unit) =
-    peakButton(style, getString(R.string.add_event), true, action).apply {
-        id = R.id.add_event
-        textSize = 14f
-        setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.note_plus, 0, 0, 0)
-        compoundDrawableTintList = android.content.res.ColorStateList.valueOf(style.onHighlight)
-        compoundDrawablePadding = context.dp(4)
-        background = android.graphics.drawable.InsetDrawable(
-            context.ripple(style, style.highlight, style.controlRadius), 0, context.dp(3), 0, context.dp(3))
-        setPadding(context.dp(11), context.dp(6), context.dp(13), context.dp(6))
-    }

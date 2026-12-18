@@ -45,12 +45,7 @@ private fun Context.keyRow(style: CalendarStyle, event: CalendarEvent, now: Loca
     val count = countdown(event, now)
     val layout = resources.configuration
     val compact = layout.fontScale > 1.2f || layout.screenWidthDp < 360 || count.length > 13
-    val tint = when (style) {
-        CalendarStyle.SORBET -> 0xffede5ff.toInt()
-        CalendarStyle.CITRUS -> style.tileOne
-        CalendarStyle.MIDNIGHT -> style.cover
-    }
-    val tag = planTag(style, count, tint)
+    val tag = planTag(style, count, style.starAccent)
     return line().apply {
         id = R.id.key_event
         setPadding(dp(11), dp(10), dp(11), dp(10))
@@ -60,7 +55,7 @@ private fun Context.keyRow(style: CalendarStyle, event: CalendarEvent, now: Loca
         if (badge == null) addView(View(context).apply { setBackgroundColor(style.rule) },
             LinearLayout.LayoutParams(dp(1), dp(36)).apply { marginStart = dp(8) })
         grow(stack().apply {
-            addView(label(event.title, 16, style.ink, true))
+            addView(label(eventTitle(event), 16, style.ink, true))
             below(label(details, 13, style.muted), 2)
             if (compact) addView(tag, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
         }, 11)
@@ -100,7 +95,7 @@ internal class KeyDates(private val host: Activity, private val style: CalendarS
         val title = host.getString(if (hasStars) R.string.key_dates else R.string.no_stars)
         val header = host.line().apply {
             id = R.id.key_dates
-            setBackgroundColor(if (hasStars) style.tileTwo else style.surface)
+            setBackgroundColor(if (hasStars) style.starSurface else style.surface)
             foreground = host.ripple(style, Color.TRANSPARENT, 10)
             minimumHeight = host.dp(49)
             setPadding(host.dp(11), host.dp(5), host.dp(11), host.dp(5))

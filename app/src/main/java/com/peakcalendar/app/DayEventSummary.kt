@@ -1,9 +1,25 @@
 package com.peakcalendar.app
 
 import android.content.Context
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ImageSpan
 import java.time.LocalDate
 
 internal val CalendarEvent.agendaTitle get() = if (starred) "★ $title" else title
+
+/** Keep the original calendar color stripe and use a second, consistent cue for importance. */
+internal val CalendarStyle.starSurface get() = if (dark) 0xff493914.toInt() else 0xffffedb0.toInt()
+internal val CalendarStyle.starAccent get() = if (dark) 0xff755320.toInt() else MonthGrid.STAR_GOLD
+
+internal fun Context.eventTitle(event: CalendarEvent): CharSequence {
+    if (!event.starred) return event.title
+    val star = requireNotNull(getDrawable(R.drawable.key_star))
+    star.setBounds(0, 0, dp(17), dp(17))
+    return SpannableString(event.agendaTitle).apply {
+        setSpan(ImageSpan(star, ImageSpan.ALIGN_BOTTOM), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
 
 /** Reserve a preview slot for the first star, then keep the chosen events in agenda order. */
 internal fun List<CalendarEvent>.compactAgenda(): List<CalendarEvent> {

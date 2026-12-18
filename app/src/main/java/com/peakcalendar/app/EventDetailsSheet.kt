@@ -28,7 +28,7 @@ class EventDetailsSheet : PlannerSheet() {
         val inline = event.title.length <= (if (compact) 13 else 22) && !event.title.contains('\n')
         setHeading(if (inline) event.title else getString(heading))
         content.removeAllViews()
-        val card = host.planCard(style)
+        val card = host.planCard(style, if (event.starred) style.starSurface else style.surface)
         content.below(card, 4)
         if (!inline) card.addView(host.label(event.title, 19, style.ink, true).apply {
             setPadding(host.dp(12), host.dp(12), host.dp(12), 0)
@@ -39,7 +39,8 @@ class EventDetailsSheet : PlannerSheet() {
         val end = event.end?.let { host.timeLabel(it) }
         card.addView(host.line().apply {
             setPadding(host.dp(12), host.dp(14), host.dp(12), host.dp(14))
-            if (!compact) addView(host.dateTile(style, event.date, style.cover), host.dp(54), -2)
+            if (!compact) addView(host.dateTile(style, event.date,
+                if (event.starred) style.starAccent else style.cover), host.dp(54), -2)
             grow(host.stack().apply {
                 addView(host.label(date(event.date), 16, style.ink, true))
                 val same = event.endDate == event.date

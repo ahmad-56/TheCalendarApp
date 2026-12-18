@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 internal class EventTitleRow(context: Context, style: CalendarStyle, private val title: TextView) :
     LinearLayout(context) {
     private val field = title.background
+    private val starredField = context.shape(style.starSurface, style.controlRadius, style.starAccent)
+    private var starred = false
     private val radius = context.dp(style.controlRadius).toFloat()
     private val matrix = Matrix()
     private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -38,15 +40,21 @@ internal class EventTitleRow(context: Context, style: CalendarStyle, private val
         addView(title, LayoutParams(0, -2, 1f))
     }
 
-    fun onStarChanged(starred: Boolean) {
+    fun onStarChanged(starred: Boolean, animate: Boolean = true) {
+        this.starred = starred
         sweep.cancel()
-        if (starred && context.motionAllowed()) sweep.start()
+        if (starred && animate && context.motionAllowed()) sweep.start()
         invalidate()
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        field.setBounds(title.left, title.top, title.right, title.bottom)
-        field.draw(canvas)
+        if (starred) {
+            starredField.setBounds(0, 0, width, height)
+            starredField.draw(canvas)
+        } else {
+            field.setBounds(title.left, title.top, title.right, title.bottom)
+            field.draw(canvas)
+        }
         if (isShimmering) {
             val span = width * .56f
             val left = (width + span + height) * sweep.animatedFraction - span

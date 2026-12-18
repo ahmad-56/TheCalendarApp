@@ -476,7 +476,7 @@ class OnboardingPreviewDialog : DialogFragment() {
             val star = ImageButton(host).apply {
                 id = R.id.onboarding_star
                 setImageResource(if (event.starred) R.drawable.key_star else R.drawable.star_outline)
-                setColorFilter(style.ink)
+                if (!event.starred) setColorFilter(style.ink)
                 background = null
                 contentDescription = getString(if (event.starred) R.string.has_starred_event else R.string.onboarding_star)
                 if (!event.starred) onCalendarClick { go(Step.STARRED) }

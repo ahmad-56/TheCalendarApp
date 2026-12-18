@@ -12,8 +12,8 @@ Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. 
 
 - [x] **Home**. Replace counts alone with two day lists. Show all-day and timed events from visible calendars, stars, colors and counts. Make the titles readable before a tap. Keep the full sheet a tap away for notes and locations.
 - [x] **Calendar navigation**. Preserve the selected date across modes. Show the selected day and the next day side by side in every month. Let Today open the agenda when the current month is already on today.
-- [x] **Getting started**. Show Add event beside the heading and Import calendar when there are no visible events. Keep the import preview and system file picker.
-- [x] **Journal and Search**. Label Journal and New note. Keep Search as a magnifier and make the Journal date shortcut visible. Follow the finger between screens, restore the original page on cancellation and respect Reduce motion.
+- [x] **Getting started**. Use the plus button beside the agenda and show Import calendar when there are no visible events. Keep the import preview and system file picker.
+- [x] **Journal and Search**. Use labeled book and magnifier icons in the calendar header. Keep the Journal date shortcut visible. Follow the finger between screens, restore the original page on cancellation and respect Reduce motion.
 - [x] **Event details and reminders**. Use the end time on the last day of an overnight appointment in the day lists, sheet, evening summary and agenda widget when known. Keep the Now bar pinned to Calendar.
 - [x] **Month banners**. Give each month its own animated scene. Keep the date readable in all three themes and preserve the Journal slideshow.
 - [x] **Widgets**. Center the 1×1 and 2×2 dates, align times with tomorrow’s events, and offer a separate 4×2 seasonal banner. Test the three palettes and local month changes.
@@ -37,7 +37,9 @@ Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. 
 - [x] Keep the five-row Month calendar and align its loading state with the finished layout.
 - [x] Show seven compact days in Week with one expanded day, up to three events and access to the full agenda.
 - [x] Keep Find time, conflicts and event details accessible in portrait and landscape.
-- [x] Put Year progress in the banner, condense Key dates and align twelve equal month tiles with six weeks each.
+- [x] Put Year progress in the banner, condense Key dates and show twelve square month cards with up to six weeks each. Mark the current month with a dot and today with a circle.
+- [x] Keep the logo and Peak lettering aligned. Show the actual date beside the Month and Week agendas even after selecting another day.
+- [x] Give starred events a gold background and star while preserving each calendar’s color.
 - [x] Check rapid switches, 55 events on one day, the three palettes, 150% text, rotation and the APK on an emulator.
 - [ ] Check TalkBack, navigation and performance on physical phones.
 

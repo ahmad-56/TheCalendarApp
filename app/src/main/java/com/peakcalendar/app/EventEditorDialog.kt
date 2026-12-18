@@ -285,6 +285,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             foreground = android.graphics.drawable.InsetDrawable(icon, dp(10))
         }
         sync()
+        titleRow.onStarChanged(checked, animate = false)
         setOnCheckedChangeListener { _, on ->
             calendarHaptic()
             sync()

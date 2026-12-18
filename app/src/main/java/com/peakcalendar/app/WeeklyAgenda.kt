@@ -17,7 +17,7 @@ internal fun Context.weekEntry(style: CalendarStyle, date: LocalDate, event: Cal
     line().apply {
         minimumHeight = dp(if (compact) 52 else 65)
         setPadding(dp(10), dp(10), dp(8), dp(10))
-        background = ripple(style, Color.TRANSPARENT, 10)
+        background = ripple(style, if (event.starred) style.starSurface else Color.TRANSPARENT, 10)
         val start = when {
             event.start == null -> getString(R.string.all_day)
             event.date < date -> getString(R.string.ongoing_event)
@@ -36,7 +36,7 @@ internal fun Context.weekEntry(style: CalendarStyle, date: LocalDate, event: Cal
             LinearLayout.LayoutParams(dp(4), -1).apply { marginStart = if (wideText) 0 else dp(10) })
         grow(stack().apply {
             if (wideText) addView(label(listOfNotNull(start, end).joinToString(" – "), 14, style.muted))
-            addView(label(event.agendaTitle, 16, style.ink, true).apply {
+            addView(label(eventTitle(event), 16, style.ink, true).apply {
                 if (compact) {
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
@@ -57,6 +57,7 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
                             private val select: (LocalDate) -> Unit = {},
                             private val edit: (CalendarEvent?) -> Unit) : LinearLayout(host) {
     private val hint = host.label("", 13, style.ink)
+    private val agendaHeading = AgendaHeading(host, style, R.string.weekly_agenda) { edit(null) }
     private val cards = host.stack()
     private class DayViews(
         val section: LinearLayout, val heading: LinearLayout, val summary: TextView,
@@ -88,21 +89,7 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
     init {
         id = R.id.agenda
         orientation = VERTICAL
-        val title = host.label(host.getString(R.string.weekly_agenda), 21, style.ink, true).apply {
-            letterSpacing = -.035f
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        }
-        val add = host.addEventAction(style) { edit(null) }
-        addView(host.line().apply {
-            if (resources.configuration.fontScale > 1.35f) {
-                orientation = VERTICAL
-                addView(title)
-                below(add, 4)
-            } else {
-                grow(title)
-                addView(add)
-            }
-        })
+        addView(agendaHeading)
         cards.id = R.id.week_list
         cards.background = host.shape(style.surface, style.radius - 2)
         cards.clipToOutline = true
@@ -189,7 +176,7 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
         val events = plan.events
         val active = day == selected
         val count = resources.getQuantityString(R.plurals.event_count, events.size, events.size)
-        val preview = events.firstOrNull()?.agendaTitle ?: host.getString(R.string.open_day)
+        val preview = events.firstOrNull()?.let { host.eventTitle(it) } ?: host.getString(R.string.open_day)
         views.summary.text = when {
             active && day == today -> host.getString(R.string.today)
             active && events.isNotEmpty() -> day.month.getDisplayName(
@@ -236,6 +223,7 @@ internal class WeeklyAgenda(private val host: Activity, private val style: Calen
     }
 
     fun bind(date: LocalDate, today: LocalDate, days: Map<LocalDate, List<CalendarEvent>>) {
+        agendaHeading.showToday(today)
         val previous = selected
         selected = date
         if (days !== source) {

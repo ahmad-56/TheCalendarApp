@@ -73,7 +73,7 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         events = entries
         if (palette != style) {
             palette = style
-            background = host.ripple(style, style.surface, 24, style.edge)
+            background = null
             title.setTextColor(style.ink)
             timing.setTextColor(style.muted)
             arrow.setTextColor(style.ink)
@@ -95,10 +95,13 @@ internal class NowBar(private val host: Activity) : LinearLayout(host) {
         val event = next.event
         val ms = next.remainingMillis(now).coerceAtLeast(1)
         val minutes = (ms + 59_999) / 60_000
+        if (background == null || current?.starred != event.starred) {
+            background = host.ripple(style, if (event.starred) style.starSurface else style.surface, 24, style.edge)
+        }
         current = event
         timing.swapText(resources.getString(R.string.starts_in_minutes, minutes,
             host.timeLabel(requireNotNull(event.start))), number = true)
-        title.swapText(event.agendaTitle)
+        title.swapText(host.eventTitle(event))
         dial.bind(event.start, style.sun, android.graphics.Color.rgb(45, 38, 42), false)
         contentDescription = listOf(timing.text, title.text, resources.getString(R.string.your_agenda)).joinToString(", ")
         val entering = visibility != View.VISIBLE
