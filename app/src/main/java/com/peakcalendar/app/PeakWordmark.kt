@@ -34,16 +34,15 @@ internal class PeakWordmark(context: Context, style: CalendarStyle) : View(conte
         // not the transparent margin or the font's ascender and descender space.
         val inkRatio = 195f / 320f
         val gap = context.dp(3)
-        var side = context.dp(32)
+        val side = if (showName) minOf(context.dp(29), w * 29 / 104) else context.dp(32)
         if (showName) {
             lettering.textSize = 100f
             lettering.getTextBounds(name, 0, name.length, bounds)
-            val combinedWidth = bounds.width() + bounds.height() / inkRatio
-            val scale = minOf(side * inkRatio / bounds.height(), (w - context.dp(20) - gap) / combinedWidth)
-            lettering.textSize *= scale
+            // Keep the heavier word visually smaller than the calendar illustration.
+            val fitHeight = side * inkRatio * .8f / bounds.height()
+            val fitWidth = (w - context.dp(20) - gap - side).toFloat() / bounds.width()
+            lettering.textSize *= minOf(fitHeight, fitWidth)
             lettering.getTextBounds(name, 0, name.length, bounds)
-            // Font hinting changes the final pixel bounds. Size the mark to the rendered word.
-            side = kotlin.math.round(bounds.height() / inkRatio).toInt()
         }
         val left = (w - side - if (showName) bounds.width() + gap else 0) / 2
         val top = (h - side) / 2

@@ -97,7 +97,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
             background = ctx.shape(style.paper, 22, style.edge)
             setPadding(dp(16), dp(5), dp(16), dp(12))
             isFocusableInTouchMode = true
-            addView(sheetGrip(ctx, style, ::dismiss), -1, dp(18))
+            addView(sheetGrip(ctx, style, ::dismiss))
         }
         dial = EventDial(ctx)
         shell.addView(row().apply {

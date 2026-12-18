@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -27,6 +28,46 @@ import org.junit.runner.RunWith
 class CalendarComponentsTest {
     private fun View.descendants(): List<View> = if (this is ViewGroup)
         (0 until childCount).flatMap { getChildAt(it).descendants() } + this else listOf(this)
+
+    @Suppress("DEPRECATION")
+    @Test fun sheetHandleAcceptsTapsAndDownwardSwipesOnly() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { host ->
+                val manager = host.fragmentManager
+                fun gesture(view: View, dx: Int, dy: Int, end: Int = MotionEvent.ACTION_UP) {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    fun send(action: Int, x: Int, y: Int) {
+                        val e = MotionEvent.obtain(now, now, action, host.dp(10 + x).toFloat(), host.dp(10 + y).toFloat(), 0)
+                        try { view.dispatchTouchEvent(e) } finally { e.recycle() }
+                    }
+                    send(MotionEvent.ACTION_DOWN, 0, 0)
+                    send(MotionEvent.ACTION_MOVE, dx, dy)
+                    send(end, dx, dy)
+                    manager.executePendingTransactions()
+                }
+                val tag = "grip-test"
+                val editor = EventEditorDialog.new(LocalDate.now(), null, CalendarStyle.CITRUS)
+                editor.show(manager, tag)
+                manager.executePendingTransactions()
+                val grip = editor.dialog.findViewById<View>(R.id.sheet_grip)
+                assertEquals(if (host.motionAllowed()) R.style.AgendaSheetMotion else 0,
+                    editor.dialog.window!!.attributes.windowAnimations)
+                gesture(grip, 65, 1)
+                gesture(grip, 0, -54)
+                gesture(grip, 0, 52, MotionEvent.ACTION_CANCEL)
+                assertSame(editor, manager.findFragmentByTag(tag))
+                gesture(grip, 1, 1)
+                assertNull(manager.findFragmentByTag(tag))
+                for (dy in listOf(0, 55)) {
+                    DayAgendaDialog.open(host, LocalDate.now(), CalendarStyle.CITRUS)
+                    manager.executePendingTransactions()
+                    val sheet = manager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                    gesture(sheet.dialog.findViewById(R.id.sheet_grip), 0, dy)
+                    assertNull(manager.findFragmentByTag(DayAgendaDialog.TAG))
+                }
+            }
+        }
+    }
 
     @Test fun invalidSaveUsesOneEditorNoticeAndCancellingReminderKeepsDraft() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

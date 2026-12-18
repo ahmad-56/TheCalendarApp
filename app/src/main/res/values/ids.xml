@@ -1,4 +1,5 @@
 <resources>
+    <item type="id" name="sheet_grip" />
     <item type="id" name="settings" />
     <item type="id" name="import_calendar" />
     <item type="id" name="first_weekday" />

@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.Window
 import android.widget.*
 
@@ -46,15 +47,36 @@ internal fun Context.timeRange(range: Opening) =
     getString(R.string.plan_range, planTime(range.start.toLocalTime()), planTime(range.end.toLocalTime()))
 
 internal fun sheetGrip(host: Context, style: CalendarStyle, close: () -> Unit) = FrameLayout(host).apply {
+    id = R.id.sheet_grip
+    layoutParams = LinearLayout.LayoutParams(-1, host.dp(30))
     addView(View(host).apply { background = host.shape(style.muted, 3) },
         FrameLayout.LayoutParams(host.dp(38), host.dp(4), Gravity.CENTER))
-    contentDescription = host.getString(R.string.done)
-    setOnClickListener { close() }
-    var down = 0f
+    contentDescription = host.getString(R.string.dismiss_sheet)
+    isFocusable = true
+    onCalendarClick(close)
+    val slop = ViewConfiguration.get(host).scaledTouchSlop
+    var startX = 0f
+    var startY = 0f
+    var tracking = false
+    var moved = false
     setOnTouchListener { gripView, e ->
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> down = e.rawY
-            MotionEvent.ACTION_UP -> if (e.rawY - down > host.dp(36)) gripView.performClick()
+            MotionEvent.ACTION_DOWN -> {
+                startX = e.rawX
+                startY = e.rawY
+                tracking = true
+                moved = false
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> tracking = false
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (tracking) {
+                val dx = kotlin.math.abs(e.rawX - startX)
+                val dy = e.rawY - startY
+                if (dx > slop || kotlin.math.abs(dy) > slop) moved = true
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    tracking = false
+                    if (!moved || (dy > host.dp(36) && dy > dx)) gripView.performClick()
+                }
+            }
         }
         true
     }
@@ -92,7 +114,7 @@ abstract class PlannerSheet : DialogFragment() {
             setPadding(host.dp(16), host.dp(5), host.dp(16), host.dp(12))
             background = host.shape(style.paper, 22, style.edge)
         }
-        shell.addView(sheetGrip(host, style, ::dismiss), -1, host.dp(18))
+        shell.addView(sheetGrip(host, style, ::dismiss))
         title = host.label(getString(heading), 23, style.ink, true).apply {
             contentDescription = getString(R.string.visible_scope, text)
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true

@@ -20,7 +20,7 @@ Calendar opens first. Settings → Calendar → Default view sets the initial ta
 
 | Screen or control | Design and behavior |
 | --- | --- |
-| Masthead | The calendar header scrolls with the page. Center the Peak wordmark and logo in one outlined box, matching their visible heights. Use labeled 48 dp icon controls for Journal, Search, theme and Settings. Keep the **Beta Version** label in Journal and Search. |
+| Masthead | The calendar header scrolls with the page. Center the icon and Peak lettering together in one outlined box. Aim for letters about 80% as tall as the visible icon. Use labeled 48 dp icon controls for Journal, Search, theme and Settings. Keep the **Beta Version** label in Journal and Search. |
 | Agenda heading | In Month and Week, put today’s local date beside the heading and a plus button at the end. Move the date below the heading when space is tight. The date always follows the device clock. The plus button uses the selected day. |
 | Starred events | Use a gold star and a warm gold background. Keep calendar colors on the event stripe. Unstarring restores the regular surface. |
 | Month | Shows five rows of dates. If the month extends into a sixth week, move those dates into the first row while retaining their weekday columns. Adjacent-month dates use muted ink. A starred event gives each day it covers a gold fill. The selected date has a thicker outline, and removing the last star restores its normal color. Keep the event underline. |
@@ -43,7 +43,8 @@ Calendar opens first. Settings → Calendar → Default view sets the initial ta
 ### Interaction standards
 
 - Slide Calendar and Journal together under the header as the finger moves. Keep the calendar selection and scroll position intact. Let short or interrupted drags settle back. Reverse the slide for Back. Leave edge gestures and vertical scrolling to Android. When motion is disabled, switch instantly on release or tap.
-- The agenda sheet opens on the tapped day, switches by tab or horizontal swipe and closes with a downward swipe on the grip. List events by time. Open the summary for full notes.
+- The agenda sheet opens on the tapped day and switches by tab or horizontal swipe. List events by time. Open the summary for full notes.
+- Tap a sheet’s gray handle or swipe down on it to dismiss. Slide the sheet down on exit unless motion is reduced.
 - The editor flows from title to calendar/color, all-day toggle, date and time pair, location, star, preparation and reminders. Disclosure reveals notes and template controls. Keep Cancel and Save reachable above the keyboard and place destructive actions away from Save.
 - Ask before opening the photo picker or requesting online map tiles. Let the system picker grant access to the chosen file. Keep notification prompts tied to a user action. Refresh permission status on return from Android settings.
 - Use one temporary notice per outcome. Confirm successful writes after persistence and report errors in the foreground. Deletion offers a timed Undo with all delivery flags intact.
