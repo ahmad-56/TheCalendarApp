@@ -108,6 +108,16 @@ abstract class PlannerSheet : DialogFragment() {
     protected open fun action(): View? = null
     protected open fun beforeList(): View? = null
 
+    protected open fun headingView(): View = host.line().apply {
+        mark = host.planIcon(icon, 29)
+        addView(mark)
+        title = host.label(getString(heading), 23, style.ink, true).apply {
+            contentDescription = getString(R.string.visible_scope, text)
+            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        }
+        grow(title, 8)
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         style = arguments?.getString("style")?.let(CalendarStyle::valueOf) ?: host.currentCalendarStyle()
         val shell = sheetLayout().apply {
@@ -115,14 +125,8 @@ abstract class PlannerSheet : DialogFragment() {
             background = host.shape(style.paper, 22, style.edge)
         }
         shell.addView(sheetGrip(host, style, ::dismiss))
-        title = host.label(getString(heading), 23, style.ink, true).apply {
-            contentDescription = getString(R.string.visible_scope, text)
-            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        }
         shell.addView(host.line().apply {
-            mark = host.planIcon(icon, 29)
-            addView(mark)
-            grow(title, 8)
+            grow(headingView())
             addView(host.closeSheetButton(style, ::dismiss), host.dp(48), host.dp(48))
         })
         beforeList()?.let { shell.below(it) }

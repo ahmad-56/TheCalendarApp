@@ -2,7 +2,6 @@ package com.peakcalendar.app
 
 import android.app.Activity
 import android.app.Dialog
-import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -11,6 +10,7 @@ import android.view.ViewConfiguration
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.time.LocalDate
+import java.time.format.TextStyle
 import kotlin.math.abs
 
 @Suppress("DEPRECATION")
@@ -21,8 +21,12 @@ class DayAgendaDialog : PlannerSheet() {
         else LocalDate.ofEpochDay(arguments.getLong("first"))
     private var offset = 0
     private val day get() = first.plusDays(offset.toLong())
-    private var tabs = emptyList<TextView>()
-    private var shown: List<CalendarEvent>? = null
+    private var tabs = emptyList<AgendaTab>()
+    private lateinit var dateBadge: LinearLayout
+    private lateinit var weekday: TextView
+    private lateinit var count: TextView
+    private var source: List<CalendarEvent>? = null
+    private var days = emptyMap<LocalDate, List<CalendarEvent>>()
     private var shownDay: LocalDate? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -58,19 +62,46 @@ class DayAgendaDialog : PlannerSheet() {
         }
     }
 
+    override fun headingView() = host.line().apply {
+        dateBadge = host.stack().apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        addView(dateBadge, host.dp(if (resources.configuration.fontScale > 1.25f) 68 else 54), -2)
+        val compact = resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale > 1.25f
+        weekday = host.label("", if (compact) 21 else 26, style.ink, true).apply {
+            id = R.id.agenda_date
+            letterSpacing = -.025f
+            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        }
+        count = host.label("", 14, style.muted).apply { id = R.id.agenda_count }
+        grow(host.stack().apply { addView(weekday); below(count, 1) }, 11)
+    }
+
     override fun beforeList(): View? {
         if (arguments.getBoolean("single") || first.plusDays(1).year > 9999) return null
         return host.line().apply {
+            setPadding(0, host.dp(6), 0, 0)
             tabs = (0..1).map { index ->
-                host.peakButton(style, "") { choose(index) }.also { grow(it, index * 8) }
+                AgendaTab(host, style, index) { choose(index) }.also { grow(it, index * 8) }
             }
         }
     }
 
-    override fun action() = host.peakButton(style, getString(R.string.add_event), true) {
-        dismiss()
-        host.editEventOn(day, null)
-    }.apply { id = R.id.add_event }
+    override fun action() = host.line().apply {
+        id = R.id.add_event
+        contentDescription = getString(R.string.add_event)
+        minimumHeight = host.dp(51)
+        gravity = Gravity.CENTER
+        background = host.panel(style, style.highlight, 12)
+        setPadding(host.dp(8), host.dp(9), host.dp(11), host.dp(12))
+        addView(host.planIcon(R.drawable.note_plus, 21, style.onHighlight))
+        addView(host.label(getString(R.string.add_event), 16, style.onHighlight, true),
+            LinearLayout.LayoutParams(-2, -2).apply { marginStart = host.dp(5) })
+        isFocusable = true
+        useAgendaPress()
+        onCalendarClick {
+            dismiss()
+            host.editEventOn(day, null)
+        }
+    }
 
     private fun choose(value: Int) {
         if (offset == value) return
@@ -90,63 +121,40 @@ class DayAgendaDialog : PlannerSheet() {
     }
 
     override fun populate() {
-        val date = day
-        val entries = if (store.loading) null else store.events.onDate(date)
-        if (date == shownDay && entries == shown) return
+        val anchor = first
+        val date = anchor.plusDays(offset.toLong())
+        val events = if (store.loading) null else store.events
+        if (date == shownDay && events === source) return
+        // Both badges and the list use the same snapshot, including overnight events.
+        if (events !== source || days.keys.firstOrNull() != anchor || shownDay == null) {
+            source = events
+            days = events?.byDay(anchor, if (tabs.isEmpty()) anchor else anchor.plusDays(1)).orEmpty()
+        }
+        val entries = days[date]
         val direction = shownDay?.let { date.compareTo(it) } ?: 0
         shownDay = date
-        shown = entries
         val today = LocalDate.now()
+        val locale = resources.configuration.locales[0]
+        dateBadge.removeAllViews()
+        dateBadge.addView(host.dateTile(style, date, if (offset == 0) style.tileOne else style.tileTwo))
+        weekday.text = date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+        weekday.contentDescription = host.calendarDate(date, year = date.year != today.year)
+        val total = entries?.let { resources.getQuantityString(R.plurals.event_count, it.size, it.size) }
+        count.text = if (date.year == today.year || total == null) total else "${date.year} · $total"
+        count.visibility = if (total == null) View.GONE else View.VISIBLE
         tabs.forEachIndexed { i, tab ->
-            tab.text = host.agendaDayName(first.plusDays(i.toLong()), today)
-            tab.isSelected = i == offset
-            tab.setTextColor(if (tab.isSelected) style.onHighlight else style.ink)
-            tab.background = host.ripple(style, if (tab.isSelected) style.highlight else style.surface,
-                style.controlRadius, style.edge)
+            val target = anchor.plusDays(i.toLong())
+            tab.bind(host.agendaDayName(target, today), days[target]?.size, i == offset)
         }
         content.removeAllViews()
         if (direction != 0) content.revealText(direction)
-        content.below(host.label(host.calendarDate(date, year = date.year != today.year), 15, style.ink, true)
-            .apply { id = R.id.agenda_date })
-        val card = host.planCard(style)
-        content.below(card)
         if (entries.isNullOrEmpty()) {
-            card.addView(host.label(getString(if (entries == null) R.string.calendar_loading else R.string.no_events),
-                15, style.muted).apply { gravity = Gravity.CENTER; minimumHeight = host.dp(72) })
+            content.below(host.label(getString(if (entries == null) R.string.calendar_loading else R.string.no_events),
+                15, style.muted).apply { gravity = Gravity.CENTER; minimumHeight = host.dp(96) })
             return
         }
-        val fills = listOf(style.cover, style.tileOne, style.tileTwo)
-        entries.forEachIndexed { i, event ->
-            if (i > 0) card.separator(style)
-            card.addView(host.line().apply {
-                minimumHeight = host.dp(76)
-                setPadding(host.dp(10), host.dp(12), host.dp(9), host.dp(12))
-                background = host.ripple(style, if (event.starred) style.starSurface else Color.TRANSPARENT, 12)
-                val time = host.agendaTime(event, date)
-                val stacked = resources.configuration.fontScale > 1.25f ||
-                    resources.configuration.screenWidthDp < 340 || time.length > 10
-                if (!stacked) {
-                    addView(host.label(time, 14, style.ink, true).apply {
-                        gravity = Gravity.CENTER
-                        minimumHeight = host.dp(48)
-                        background = host.shape(if (event.starred) style.starAccent else fills[i % fills.size], 10, style.edge)
-                        setPadding(host.dp(5), host.dp(6), host.dp(5), host.dp(6))
-                    }, host.dp(74), -2)
-                }
-                grow(host.stack().apply {
-                    if (stacked) addView(host.label(time, 14, style.muted, true))
-                    addView(host.label(event.title, 16, style.ink, true))
-                    for (note in listOf(event.location, event.prepNote).filter { it.isNotBlank() })
-                        below(host.label(note, 14, style.muted), 2)
-                }, if (stacked) 0 else 11)
-                if (event.starred) addView(host.planIcon(R.drawable.key_star, 21))
-                addView(host.planIcon(R.drawable.month_next, 17, style.ink))
-                contentDescription = listOf(event.agendaTitle, time, event.location, event.prepNote)
-                    .filter { it.isNotBlank() }.joinToString(", ")
-                isFocusable = true
-                onCalendarClick { host.showEvent(event) }
-            })
-        }
+        content.below(host.agendaTimeline(style, date, entries) { host.showEvent(it) }, 12)
+        content.addView(android.widget.Space(host), -1, host.dp(9))
     }
 
     companion object {

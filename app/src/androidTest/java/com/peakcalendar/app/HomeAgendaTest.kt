@@ -149,13 +149,86 @@ class HomeAgendaTest {
                 assertNull(close.background)
                 assertEquals(host.dp(48), close.layoutParams.width)
                 fun assertDate(day: LocalDate) {
+                    val label = root.findViewById<TextView>(R.id.agenda_date)
+                    assertEquals(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, host.resources.configuration.locales[0]),
+                        label.text.toString())
                     assertEquals(host.calendarDate(day, year = day.year != today.year),
-                        root.findViewById<TextView>(R.id.agenda_date).text.toString())
+                        label.contentDescription)
                 }
                 assertDate(second)
-                root.tree().filterIsInstance<TextView>().single { it.text == host.planDate(first, false) }.performClick()
+                val tab = root.findViewById<View>(R.id.agenda_first_tab)
+                assertTrue(tab.contentDescription.startsWith(host.planDate(first, false)))
+                tab.performClick()
                 assertDate(first)
                 sheet.dismiss()
+            }
+        }
+    }
+
+    @Test fun dayBadgesKeepSpaceBesideLabelsAndStackWithLargeText() {
+        val test = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        test.runOnMainSync {
+            val context = test.targetContext
+            for (scale in listOf(1f, 1.6f)) {
+                val config = android.content.res.Configuration(context.resources.configuration).apply { fontScale = scale }
+                val themed = context.createConfigurationContext(config)
+                val tab = AgendaTab(themed, CalendarStyle.CITRUS, 1) {}
+                tab.bind(themed.getString(R.string.tomorrow), 12, true)
+                tab.layoutAt(if (scale == 1f) 158 else 136)
+                val label = tab.getChildAt(0) as TextView
+                val count = tab.getChildAt(1) as TextView
+                assertEquals("12", count.text.toString())
+                if (scale == 1f) {
+                    assertTrue(label.paddingEnd >= themed.dp(6))
+                    assertTrue(label.bottom > count.top)
+                } else assertTrue(count.top >= label.bottom)
+                assertTrue(count.bottom <= tab.height && count.left >= 0 && count.right <= tab.width)
+            }
+        }
+    }
+
+    @Test fun timelineFollowsBothDatesAndUpdatesTheOtherBadgeBeforeSwitching() {
+        val first = LocalDate.of(2034, 12, 31)
+        val second = first.plusDays(1)
+        val train = CalendarEvent(java.util.UUID.randomUUID().toString(), "Overnight train", first,
+            LocalTime.of(21, 0), LocalTime.of(6, 30), EventColor.LEAF, "", second)
+        val fair = CalendarEvent(java.util.UUID.randomUUID().toString(), "School fair", second,
+            null, null, EventColor.CORAL, "", starred = true, prepNote = "Bring sketches", location = "Hall B")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val ready = CountDownLatch(1)
+            scenario.onActivity { EventStore.get(it.application).refreshReminders { ready.countDown() } }
+            assertTrue(ready.await(30, TimeUnit.SECONDS))
+            scenario.onActivity { host ->
+                val store = EventStore.get(host.application)
+                val a = store.events.onDate(first).size
+                val b = store.events.onDate(second).size
+                fun events(n: Int) = host.resources.getQuantityString(R.plurals.event_count, n, n)
+                try {
+                    store.write(train.id, train)
+                    DayAgendaDialog.open(host, first, CalendarStyle.CITRUS)
+                    val sheet = host.fragmentManager.findFragmentByTag(DayAgendaDialog.TAG) as DayAgendaDialog
+                    val root = sheet.dialog.window!!.decorView
+                    val firstTab = root.findViewById<View>(R.id.agenda_first_tab)
+                    val secondTab = root.findViewById<View>(R.id.agenda_second_tab)
+                    val count = root.findViewById<TextView>(R.id.agenda_count)
+                    assertTrue(count.text.endsWith(events(a + 1)))
+                    assertTrue(secondTab.contentDescription.contains(events(b + 1)))
+                    store.write(fair.id, fair)
+                    assertTrue(secondTab.contentDescription.contains(events(b + 2)))
+                    assertTrue(firstTab.contentDescription.contains(events(a + 1)))
+                    repeat(3) { secondTab.performClick(); firstTab.performClick() }
+                    secondTab.performClick()
+                    assertTrue(count.text.endsWith(events(b + 2)))
+                    val list = root.tree().filterIsInstance<Timeline>().single()
+                    val rows = list.tree().filterIsInstance<TextView>().map { it.text.toString() }
+                    assertTrue(rows.indexOf(fair.agendaTitle) in 0 until rows.indexOf(train.title))
+                    assertTrue(rows.containsAll(listOf(fair.location, fair.prepNote)))
+                    assertEquals(b + 2, list.childCount)
+                    sheet.dismiss()
+                } finally {
+                    store.write(fair.id, null)
+                    store.write(train.id, null)
+                }
             }
         }
     }

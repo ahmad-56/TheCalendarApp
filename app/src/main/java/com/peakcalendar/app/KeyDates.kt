@@ -154,7 +154,8 @@ internal class KeyDates(private val host: Activity, private val style: CalendarS
     }
 }
 
-private class Timeline @JvmOverloads constructor(context: Context, style: CalendarStyle = context.currentCalendarStyle()) : LinearLayout(context) {
+@Suppress("ViewConstructor")
+internal class Timeline(context: Context, style: CalendarStyle, private val markerInset: Int = 36) : LinearLayout(context) {
     private val connector = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = style.muted
         strokeWidth = context.dp(1).toFloat()
@@ -169,7 +170,7 @@ private class Timeline @JvmOverloads constructor(context: Context, style: Calend
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (childCount < 2) return
-        val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - context.dp(36) else context.dp(36)
+        val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - context.dp(markerInset) else context.dp(markerInset)
         canvas.drawLine(x.toFloat(), getChildAt(0).height / 2f, x.toFloat(),
             height - getChildAt(childCount - 1).height / 2f, connector)
     }

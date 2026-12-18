@@ -13,6 +13,9 @@
     <item type="id" name="week_mode" />
     <item type="id" name="agenda" />
     <item type="id" name="agenda_date" />
+    <item type="id" name="agenda_count" />
+    <item type="id" name="agenda_first_tab" />
+    <item type="id" name="agenda_second_tab" />
     <item type="id" name="today_caption" />
     <item type="id" name="add_event" />
     <item type="id" name="event_title_field" />
