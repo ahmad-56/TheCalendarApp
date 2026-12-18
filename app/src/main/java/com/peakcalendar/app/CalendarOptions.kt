@@ -109,7 +109,7 @@ internal fun Context.defaultReminderControl(style: CalendarStyle, initial: Set<I
 internal fun Context.alertOptions(style: CalendarStyle, box: LinearLayout, current: Set<Int>): MutableSet<Int> {
     val selected = current.toMutableSet()
     box.below(label(getString(R.string.earlier_alert), 14, style.muted))
-    for (lead in (listOf(0, 5, 15, 30, 60, 1440) + current).distinct().sorted()) {
+    for (lead in (listOf(0, 5, 15, 30, 60) + dayPresets + current).distinct().sorted()) {
         box.addView(CheckBox(this).apply {
             text = ReminderPickerDialog.label(this@alertOptions, lead)
             setTextColor(style.ink)

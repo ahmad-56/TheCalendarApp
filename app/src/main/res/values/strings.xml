@@ -127,6 +127,20 @@
     <string name="preview_blocked">Notifications are turned off. Open Notification settings to enable event reminders.</string>
     <string name="reminder_off">No reminder</string>
     <string name="reminder_lead_time">Reminder lead time</string>
+    <string name="reminder_custom">Enter days or weeks before the event</string>
+    <string name="reminder_presets">Back to reminder presets</string>
+    <string name="reminder_amount">Amount</string>
+    <string name="reminder_days">Days</string>
+    <string name="reminder_weeks">Weeks</string>
+    <string name="reminder_range">Enter a whole number from 1 to %1$d.</string>
+    <string name="ruler_day">%1$dd</string>
+    <string name="ruler_week">%1$dw</string>
+    <plurals name="lead_days">
+        <item quantity="one">%d day</item><item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="lead_weeks">
+        <item quantity="one">%d week</item><item quantity="other">%d weeks</item>
+    </plurals>
     <string name="before_event">%1$s before</string>
     <plurals name="lead_hours">
         <item quantity="one">%d hour</item><item quantity="other">%d hours</item>
@@ -137,7 +151,7 @@
     <string name="all_day_reminder_base">All-day reminders use 9 AM on the event date.</string>
     <string-array name="reminder_offsets">
         <item>None</item><item>At event start</item><item>5 minutes before</item>
-        <item>15 minutes before</item><item>30 minutes before</item><item>1 hour before</item><item>1 day before</item>
+        <item>15 minutes before</item><item>30 minutes before</item><item>1 hour before</item>
     </string-array>
     <string name="ongoing_event">Ongoing</string>
     <string name="weekly_agenda">Weekly agenda</string>

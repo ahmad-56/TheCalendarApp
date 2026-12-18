@@ -7,6 +7,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.Switch
 import androidx.test.core.app.ActivityScenario
@@ -54,7 +56,7 @@ class EventEditorFlowTest {
             lateinit var ruler: ReminderRuler
             var picked = 30
             scenario.onActivity { host ->
-                ruler = ReminderRuler(host, CalendarStyle.CITRUS, (0..60).toList())
+                ruler = ReminderRuler(host, CalendarStyle.CITRUS)
                 ruler.display(30, false)
                 ruler.onPick = { picked = it }
                 host.setContentView(ruler)
@@ -87,9 +89,106 @@ class EventEditorFlowTest {
                 touch(MotionEvent.ACTION_DOWN, 0)
                 touch(MotionEvent.ACTION_MOVE, -6)
                 assertEquals(42, picked)
-                touch(MotionEvent.ACTION_MOVE, -40)
+                touch(MotionEvent.ACTION_MOVE, -24)
                 assertEquals(60, picked)
-                touch(MotionEvent.ACTION_UP, -40)
+                touch(MotionEvent.ACTION_MOVE, -ruler.max)
+                assertEquals(52 * WEEK_MINUTES, picked)
+                touch(MotionEvent.ACTION_UP, -ruler.max)
+            }
+        }
+    }
+
+    @Test fun dayPresetsAndTypedWeeksSurviveRotationAndSave() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) runner.uiAutomation.grantRuntimePermission(
+            app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        val event = CalendarEvent(java.util.UUID.randomUUID().toString(), "Portfolio review",
+            tomorrow.plusDays(35), LocalTime.of(10, 30), LocalTime.of(11, 30), EventColor.LEAF, "",
+            reminders = setOf(30))
+        fun MainActivity.sheet() = (editor().childFragmentManager.findFragmentByTag("reminder") as ReminderPickerDialog).dialog
+        fun android.app.Dialog.done() {
+            val views = arrayListOf<View>()
+            window!!.decorView.findViewsWithText(views, app.getString(R.string.done), View.FIND_VIEWS_WITH_TEXT)
+            views.filterIsInstance<Button>().single().performClick()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.ready()
+            try {
+                scenario.onActivity { host ->
+                    host.editEventOn(event.date, event)
+                    val editor = host.editor()
+                    editor.dialog.findViewById<Button>(R.id.event_reminder).performClick()
+                    editor.childFragmentManager.executePendingTransactions()
+                }
+                runner.waitForIdleSync()
+                scenario.onActivity { host ->
+                    val dialog = host.sheet()
+                    val strip = dialog.findViewById<HorizontalScrollView>(R.id.reminder_presets)
+                    val pencil = dialog.findViewById<View>(R.id.reminder_custom)
+                    assertTrue(strip.isShown && strip.canScrollHorizontally(1))
+                    assertEquals(strip.parent, pencil.parent)
+                    assertFalse(dialog.findViewById<View>(R.id.reminder_amount).isShown)
+                    val ruler = dialog.findViewById<ReminderRuler>(R.id.reminder_slider)
+                    for (lead in dayPresets) {
+                        val views = arrayListOf<View>()
+                        dialog.window!!.decorView.findViewsWithText(views, ReminderPickerDialog.label(host, lead),
+                            View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                        val button = views.filterIsInstance<Button>().single()
+                        button.performClick()
+                        assertTrue(button.isSelected)
+                        assertEquals(lead, ReminderScale.minutes(ruler.progress))
+                    }
+                }
+                capture("week")
+                scenario.onActivity { host ->
+                    val dialog = host.sheet()
+                    dialog.findViewById<View>(R.id.reminder_custom).performClick()
+                    val amount = dialog.findViewById<EditText>(R.id.reminder_amount)
+                    assertFalse(dialog.findViewById<View>(R.id.reminder_presets).isShown)
+                    assertTrue(amount.isShown)
+                    assertEquals("1", amount.text.toString())
+                    assertTrue(dialog.findViewById<Button>(R.id.reminder_weeks).isSelected)
+                    amount.setText("0")
+                    dialog.done()
+                    assertTrue(dialog.isShowing)
+                    assertNotNull(amount.error)
+                    amount.setText("2")
+                    dialog.findViewById<Button>(R.id.reminder_days).performClick()
+                    val ruler = dialog.findViewById<ReminderRuler>(R.id.reminder_slider)
+                    assertEquals(2 * DAY_MINUTES, ReminderScale.minutes(ruler.progress))
+                    dialog.findViewById<Button>(R.id.reminder_weeks).performClick()
+                    assertEquals(2 * WEEK_MINUTES, ReminderScale.minutes(ruler.progress))
+                }
+                capture("custom")
+                scenario.recreate()
+                scenario.onActivity { host ->
+                    val dialog = host.sheet()
+                    val amount = dialog.findViewById<EditText>(R.id.reminder_amount)
+                    assertTrue(amount.isShown)
+                    assertEquals("2", amount.text.toString())
+                    assertTrue(dialog.findViewById<Button>(R.id.reminder_weeks).isSelected)
+                    dialog.done()
+                    val editor = host.editor()
+                    editor.childFragmentManager.executePendingTransactions()
+                    val field = editor.dialog.findViewById<Button>(R.id.event_reminder)
+                    assertEquals("2 weeks before", field.text.toString())
+                    editor.dialog.findViewById<Button>(R.id.save_event).performClick()
+                }
+                scenario.ready()
+                scenario.onActivity { host ->
+                    val saved = EventStore.get(app).events.single { it.id == event.id }
+                    assertEquals(setOf(2 * WEEK_MINUTES), saved.reminders)
+                    val expected = event.date.minusWeeks(2).atTime(event.start).atZone(java.time.ZoneId.systemDefault())
+                    assertEquals(expected.toInstant().toEpochMilli(), EventReminders.trigger(saved.date, saved.start, saved.reminders.single()))
+                    host.editEventOn(saved.date, saved)
+                    val editor = host.editor()
+                    editor.dialog.findViewById<Button>(R.id.event_reminder).performClick()
+                    editor.childFragmentManager.executePendingTransactions()
+                    val ruler = host.sheet().findViewById<ReminderRuler>(R.id.reminder_slider)
+                    assertEquals(2 * WEEK_MINUTES, ReminderScale.minutes(ruler.progress))
+                }
+            } finally {
+                scenario.onActivity { EventStore.get(app).write(event.id, null) }
+                scenario.ready()
             }
         }
     }

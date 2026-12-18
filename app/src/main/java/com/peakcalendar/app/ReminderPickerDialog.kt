@@ -5,7 +5,6 @@ import android.app.DialogFragment
 import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -18,6 +17,7 @@ import java.time.ZoneId
 class ReminderPickerDialog : DialogFragment() {
     private var minutes: Int? = null
     private var lastLead = 30
+    private lateinit var shortcuts: ReminderShortcuts
 
     override fun onCreateDialog(saved: Bundle?): Dialog {
         val ctx = activity
@@ -75,13 +75,11 @@ class ReminderPickerDialog : DialogFragment() {
             setPadding(ctx.dp(2), ctx.dp(6), 0, 0)
         })
         val readout = LeadReadout(ctx, style)
-        val slider = ReminderRuler(ctx, style, sliderMinutes)
+        val slider = ReminderRuler(ctx, style)
         content.below(readout, 14)
         content.below(slider, 8)
-        val quick = listOf(15, 30, 60)
-        val buttons = mutableListOf<Button>()
         fun update(animateSlider: Boolean = false) {
-            val instant = minutes?.let { start.minusMinutes(it.toLong()) }
+            val instant = minutes?.let { start.reminderTime(it) }
             val previous = lastLead
             lastLead = minutes ?: previous
             enabled.isChecked = minutes != null
@@ -89,70 +87,63 @@ class ReminderPickerDialog : DialogFragment() {
             readout.showLead(if (minutes == null) getString(R.string.reminder_lead_time) else lead, lastLead - previous)
             if (android.os.Build.VERSION.SDK_INT >= 30) slider.stateDescription = lead
             else slider.contentDescription = getString(R.string.reminder_choice, lead)
-            slider.display(sliderMinutes.indexOf(lastLead).coerceAtLeast(0), animateSlider)
+            slider.display(ReminderScale.index(lastLead), animateSlider)
             clock.text = instant?.let { ctx.timeLabel(it.toLocalTime()) } ?: getString(R.string.reminder_off)
             date.text = instant?.let { ctx.calendarDate(it.toLocalDate(), year = it.year != LocalDate.now().year) }
             date.visibility = if (instant == null) android.view.View.GONE else android.view.View.VISIBLE
             mutedBell.visibility = if (instant == null) android.view.View.VISIBLE else android.view.View.GONE
             dial.visibility = if (instant == null) android.view.View.GONE else android.view.View.VISIBLE
             if (instant != null) dial.bind(instant.toLocalTime(), style.cover, style.ink, false)
-            buttons.forEachIndexed { index, button ->
-                val active = quick[index] == minutes
-                if (button.isSelected == active && button.text.isNotEmpty()) return@forEachIndexed
-                button.isSelected = active
-                button.setTextColor(if (button.isSelected) style.onHighlight else style.ink)
-                button.background = ctx.ripple(style, if (button.isSelected) style.highlight else style.surface,
-                    style.controlRadius, style.edge)
-            }
+            shortcuts.bind(minutes)
         }
-        val stacked = resources.configuration.run { screenWidthDp / fontScale.coerceAtLeast(1f) < 295 }
-        content.below(ctx.line().apply {
-            if (stacked) orientation = LinearLayout.VERTICAL
-            for (lead in quick) {
-                val choice = ctx.peakButton(style, ctx.durationText(lead)) {
-                    minutes = lead
-                    update(animateSlider = true)
-                }.apply {
-                    textSize = 14f
-                    contentDescription = label(ctx, lead)
-                }
-                buttons += choice
-                if (stacked) below(choice, 5) else grow(choice, if (lead == quick.first()) 0 else 7)
-            }
-        })
+        shortcuts = ReminderShortcuts(ctx, style) { lead ->
+            minutes = lead
+            update(animateSlider = true)
+        }
+        shortcuts.attach(content, saved)
         enabled.setOnClickListener {
+            shortcuts.closeInput()
             slider.stopMotion()
             enabled.calendarHaptic()
             minutes = if (enabled.isChecked) lastLead else null
             update()
         }
         slider.onPick = {
+            shortcuts.closeInput()
             minutes = it
             update()
         }
         update()
         shell.addView(ScrollView(ctx).apply { addView(content) }, LinearLayout.LayoutParams(-1, -2, 1f))
         shell.addView(PopupActions(ctx, style, R.string.done, android.R.string.cancel, ::dismiss) {
+            if (!shortcuts.valid()) return@PopupActions
             dismiss()
             (parentFragment as EventEditorDialog).pickedReminder(minutes)
         })
-        return ctx.eventSheet(style, shell)
+        return ctx.calendarSheet(style, shell)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         out.putInt("lastLead", lastLead)
         out.putInt("minutes", minutes ?: -1)
+        shortcuts.save(out)
     }
 
     companion object {
-        private val leads = listOf(null, 0, 5, 15, 30, 60, 1440)
-        private val sliderMinutes = (0..60).toList() + (65..180 step 5) + (195..360 step 15) + (420..1440 step 60)
+        private val leads = listOf(null, 0, 5, 15, 30, 60)
+
+        internal fun dayLabel(ctx: Context, minutes: Int): String {
+            val weeks = minutes % WEEK_MINUTES == 0
+            val count = minutes / if (weeks) WEEK_MINUTES else DAY_MINUTES
+            return ctx.resources.getQuantityString(if (weeks) R.plurals.lead_weeks else R.plurals.lead_days, count, count)
+        }
 
         internal fun label(ctx: Context, minutes: Int?): String {
             val preset = leads.indexOf(minutes)
             if (preset >= 0) return ctx.resources.getStringArray(R.array.reminder_offsets)[preset]
             val total = requireNotNull(minutes)
+            if (total % DAY_MINUTES == 0) return ctx.getString(R.string.before_event, dayLabel(ctx, total))
             val hours = total / 60
             val remainder = total % 60
             val parts = listOfNotNull(

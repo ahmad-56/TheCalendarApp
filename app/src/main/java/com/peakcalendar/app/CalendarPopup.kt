@@ -11,7 +11,7 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.*
 
-internal fun Context.eventSheet(style: CalendarStyle, shell: LinearLayout): Dialog {
+internal fun Context.calendarSheet(style: CalendarStyle, shell: LinearLayout): Dialog {
     val theme = if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight
     return Dialog(this, theme).apply {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -19,12 +19,11 @@ internal fun Context.eventSheet(style: CalendarStyle, shell: LinearLayout): Dial
         window?.apply {
             setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            // Size the window before show(). A later resize shifts its left edge during entry.
+            setLayout(minOf(resources.displayMetrics.widthPixels, dp(560)), ViewGroup.LayoutParams.WRAP_CONTENT)
             setWindowAnimations(if (motionAllowed()) R.style.AgendaSheetMotion else 0)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-        }
-        setOnShowListener {
-            window?.setLayout(minOf(resources.displayMetrics.widthPixels, dp(560)), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
     }
 }
@@ -97,10 +96,8 @@ internal fun calendarPopup(ctx: Context, style: CalendarStyle, title: String, co
     panel.addView(actions)
     dialog.setContentView(panel)
     dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-    dialog.setOnShowListener {
-        dialog.window?.setLayout(minOf(ctx.resources.displayMetrics.widthPixels - ctx.dp(24), ctx.dp(460)),
-            ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
+    dialog.window?.setLayout(minOf(ctx.resources.displayMetrics.widthPixels - ctx.dp(24), ctx.dp(460)),
+        ViewGroup.LayoutParams.WRAP_CONTENT)
     return dialog
 }
 

@@ -3,14 +3,11 @@ package com.peakcalendar.app
 import android.app.Dialog
 import android.app.DialogFragment
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.Window
 import android.view.animation.DecelerateInterpolator
 import android.widget.*
 
@@ -167,15 +164,7 @@ abstract class PlannerSheet : DialogFragment() {
         }
         shell.addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
         action()?.let { shell.below(it, 6) }
-        return Dialog(host, if (style.dark) R.style.CalendarDialogDark else R.style.CalendarDialogLight).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setContentView(shell)
-            window?.apply {
-                setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                setWindowAnimations(if (host.motionAllowed()) R.style.AgendaSheetMotion else 0)
-            }
-        }
+        return host.calendarSheet(style, shell)
     }
 
     protected fun setHeading(value: String) {
@@ -186,7 +175,6 @@ abstract class PlannerSheet : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels, host.dp(560)), -2)
         store.observe(refresh)
         refresh()
     }

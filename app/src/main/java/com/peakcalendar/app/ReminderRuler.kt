@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.util.SparseArray
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -18,9 +19,7 @@ import kotlin.math.roundToInt
 
 /** Keep SeekBar's keyboard and accessibility actions. Touch moves the ticks under a fixed pointer. */
 @Suppress("ViewConstructor")
-internal class ReminderRuler(
-    ctx: Context, private val style: CalendarStyle, private val leads: List<Int>
-) : SeekBar(ctx) {
+internal class ReminderRuler(ctx: Context, private val style: CalendarStyle) : SeekBar(ctx) {
     private val density = resources.displayMetrics.density
     private val step = 11f * density * resources.configuration.fontScale.coerceAtLeast(1f)
     private val guide = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -29,14 +28,21 @@ internal class ReminderRuler(
         typeface = resources.getFont(R.font.dm_sans_medium)
         strokeCap = Paint.Cap.ROUND
     }
-    private val labels = leads.map {
-        when {
-            it <= 60 && it % 5 == 0 -> it.toString()
-            it in 61..180 && it % 30 == 0 -> ctx.durationText(it)
-            it in 181..360 && it % 60 == 0 -> ctx.durationText(it)
-            it > 360 && it % 180 == 0 -> ctx.durationText(it)
-            else -> null
+    private val labels = SparseArray<String>()
+    private fun tickLabel(index: Int): String? {
+        labels[index]?.let { return it }
+        val lead = ReminderScale.minutes(index)
+        val label = when {
+            lead <= 60 && lead % 5 == 0 -> lead.toString()
+            lead in 61..180 && lead % 30 == 0 -> context.durationText(lead)
+            lead in 181..360 && lead % 60 == 0 -> context.durationText(lead)
+            lead in 361 until DAY_MINUTES && lead % 180 == 0 -> context.durationText(lead)
+            lead == DAY_MINUTES -> context.getString(R.string.ruler_day, 1)
+            lead >= WEEK_MINUTES && lead % WEEK_MINUTES == 0 -> context.getString(R.string.ruler_week, lead / WEEK_MINUTES)
+            else -> return null
         }
+        labels.put(index, label)
+        return label
     }
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private val sign get() = if (layoutDirection == LAYOUT_DIRECTION_RTL) -1 else 1
@@ -46,13 +52,15 @@ internal class ReminderRuler(
     private var dragged = false
     private var velocity: VelocityTracker? = null
     private var settle: ValueAnimator? = null
+    private var pulse: ValueAnimator? = null
+    private var lift = 0f
     private var lastTick = 0L
     var onPick: (Int) -> Unit = {}
 
     init {
         id = R.id.reminder_slider
         isSaveEnabled = false // The dialog restores the lead, including the off state.
-        max = leads.lastIndex
+        max = ReminderScale.index(52 * WEEK_MINUTES)
         keyProgressIncrement = 1
         thumb = null
         progressDrawable = null
@@ -65,8 +73,8 @@ internal class ReminderRuler(
                 if (!fromUser) return
                 settle?.cancel()
                 offset = index.toFloat()
-                onPick(leads[index])
-                invalidate()
+                settleAt(index, true, false)
+                onPick(ReminderScale.minutes(index))
             }
         })
     }
@@ -81,12 +89,19 @@ internal class ReminderRuler(
     fun display(index: Int, animate: Boolean) {
         if (progress == index && !animate) return
         settle?.cancel()
+        // A typed lead can exceed the initial year of ticks without allocating a huge list.
+        if (index > max) {
+            max = index
+            keyProgressIncrement = 1
+        }
         progress = index
         settleAt(index, animate && isLaidOut, false)
     }
 
     fun stopMotion() {
         settle?.cancel()
+        pulse?.cancel()
+        lift = 0f
         move(progress.toFloat(), false)
     }
 
@@ -101,7 +116,7 @@ internal class ReminderRuler(
                 calendarHaptic(HapticFeedbackConstants.CLOCK_TICK)
                 lastTick = now
             }
-            onPick(leads[next])
+            onPick(ReminderScale.minutes(next))
         }
     }
 
@@ -109,13 +124,23 @@ internal class ReminderRuler(
         settle?.cancel()
         val target = index.coerceIn(0, max).toFloat()
         val distance = abs(target - offset)
-        if (!animate || distance < .02f || !context.motionAllowed()) {
+        if (!animate || !context.motionAllowed()) {
             move(target, select)
             return
         }
-        settle = ValueAnimator.ofFloat(offset, target).apply {
-            duration = (120 + 14 * distance).toLong().coerceAtMost(310)
-            interpolator = DecelerateInterpolator(1.6f)
+        val travel = (130 + 15 * distance).toLong().coerceAtMost(380)
+        // Bounce the painted pointer only. The selected time must never overshoot.
+        pulse?.cancel()
+        pulse = ValueAnimator.ofFloat(lift, 1f, -.18f, 0f).apply {
+            duration = travel + 90
+            addUpdateListener { lift = it.animatedValue as Float; invalidate() }
+            start()
+        }
+        if (distance < .02f) return move(target, select)
+        val from = if (select) offset else offset.coerceIn(target - 28, target + 28)
+        settle = ValueAnimator.ofFloat(from, target).apply {
+            duration = travel
+            interpolator = android.view.animation.PathInterpolator(.22f, .72f, .26f, 1f)
             addUpdateListener { move(it.animatedValue as Float, select) }
             start()
         }
@@ -127,6 +152,9 @@ internal class ReminderRuler(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 settle?.cancel()
+                pulse?.cancel()
+                lift = 0f
+                invalidate()
                 down = event.x
                 last = down
                 dragged = false
@@ -178,7 +206,7 @@ internal class ReminderRuler(
 
     override fun onDetachedFromWindow() {
         endTouch()
-        settle?.cancel()
+        stopMotion()
         super.onDetachedFromWindow()
     }
 
@@ -193,17 +221,22 @@ internal class ReminderRuler(
         for (i in maxOf(0, pivot - range)..minOf(max, pivot + range)) {
             val x = center + sign * (i - offset) * step
             val fade = ((center - abs(x - center) - unit) / (3 * step)).coerceIn(0f, 1f)
-            val label = labels[i]
+            val label = tickLabel(i)
+            val proximity = (1f - abs(i - offset) / 3f).coerceAtLeast(0f)
             guide.color = if (label == null) style.muted else style.ink
             guide.alpha = (255 * fade).roundToInt()
             guide.strokeWidth = density * if (label == null) 1.4f else 2f
-            canvas.drawLine(x, bottom, x, bottom - density * (if (label == null) 14 else 26), guide)
+            val tick = if (label == null) 14f + 10f * proximity else 26f
+            canvas.drawLine(x, bottom, x, bottom - density * tick, guide)
             if (label != null) canvas.drawText(label, x, bottom - density * 36f, guide)
         }
         guide.color = style.edge
-        canvas.drawRoundRect(center - 4*density, bottom - 32*density, center + 4*density, bottom + 3*density, unit, unit, guide)
+        val top = bottom - (32f + 3f * lift) * density
+        val radius = (4f + 1.5f * lift) * density
+        canvas.drawRoundRect(center - radius, top, center + radius, bottom + 3*density, unit, unit, guide)
         guide.color = if (style.dark) style.highlight else style.cover
-        canvas.drawRoundRect(center - 2*density, bottom - 30*density, center + 2*density, bottom + density, unit, unit, guide)
+        canvas.drawRoundRect(center - radius + 2*density, top + 2*density,
+            center + radius - 2*density, bottom + density, unit, unit, guide)
         canvas.restoreToCount(saved)
     }
 }

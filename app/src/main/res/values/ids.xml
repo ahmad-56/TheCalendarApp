@@ -34,6 +34,11 @@
     <item type="id" name="all_day_control" />
     <item type="id" name="event_reminder" />
     <item type="id" name="reminder_slider" />
+    <item type="id" name="reminder_custom" />
+    <item type="id" name="reminder_presets" />
+    <item type="id" name="reminder_amount" />
+    <item type="id" name="reminder_days" />
+    <item type="id" name="reminder_weeks" />
     <item type="id" name="developer_mode" />
     <item type="id" name="month_slideshow" />
     <item type="id" name="banner_image" />

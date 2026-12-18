@@ -260,7 +260,7 @@ class EventEditorDialog : DialogFragment(), EventDatePicker.Listener, EventTimeP
         allDay.setOnCheckedChangeListener { control, _ -> control.calendarHaptic(); refresh() }
         refresh()
         shell.addView(PopupActions(ctx, style, R.string.save, android.R.string.cancel, ::dismiss, ::save))
-        return ctx.eventSheet(style, shell)
+        return ctx.calendarSheet(style, shell)
     }
 
     private fun starToggle(checked: Boolean, titleRow: EventTitleRow) = CheckBox(ctx).apply {

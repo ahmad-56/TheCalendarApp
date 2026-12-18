@@ -36,7 +36,7 @@ internal object EventReminders {
 
     fun trigger(day: LocalDate, time: LocalTime?, minutes: Int): Long =
         day.atTime(time ?: LocalTime.of(9, 0)).atZone(ZoneId.systemDefault())
-            .minusMinutes(minutes.toLong()).toInstant().toEpochMilli()
+            .reminderTime(minutes).toInstant().toEpochMilli()
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 

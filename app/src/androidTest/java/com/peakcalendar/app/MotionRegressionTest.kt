@@ -18,6 +18,38 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @Suppress("DEPRECATION")
 class MotionRegressionTest {
+    @Test fun dialogsStartAtTheirFinalWidthAndSheetEdgesStayFixed() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val drawn = java.util.concurrent.CountDownLatch(1)
+            val positions = mutableSetOf<Pair<Int, Int>>()
+            scenario.onActivity { host ->
+                val style = CalendarStyle.CITRUS
+                val panel = host.stack()
+                val sheet = host.calendarSheet(style, panel)
+                panel.addView(sheetGrip(host, style, sheet::dismiss))
+                val width = host.resources.displayMetrics.widthPixels
+                assertEquals(minOf(width, host.dp(560)), sheet.window!!.attributes.width)
+                val popup = calendarPopup(host, style, "Settings", host.stack())
+                assertEquals(minOf(width - host.dp(24), host.dp(460)), popup.window!!.attributes.width)
+                val start = android.os.SystemClock.uptimeMillis()
+                panel.viewTreeObserver.addOnPreDrawListener {
+                    val location = IntArray(2)
+                    panel.getLocationOnScreen(location)
+                    positions.add(location[0] to panel.width)
+                    if (android.os.SystemClock.uptimeMillis() - start < 400) panel.postInvalidateOnAnimation()
+                    else {
+                        panel.post { sheet.dismiss() }
+                        drawn.countDown()
+                    }
+                    true
+                }
+                sheet.show()
+            }
+            assertTrue(drawn.await(8, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(1, positions.size)
+        }
+    }
+
     @Test fun sheetDragReturnsOnCancelAndDaySwitchesRespectMotion() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { host ->
