@@ -10,19 +10,21 @@ Need an hour this week? **Find time** looks for gaps across your visible calenda
 
 Swipe left from the calendar to open **Journal** on the same day. Save a photo, add a caption, or write a note. Search finds both plans and memories.
 
+Meet **Scout**, Peak’s fox. You can spot Scout in [all twelve monthly scenes](docs/screenshots/0.2.8/banners-sorbet.png).
+
 Long-press your home screen and choose **Widgets → Peak Calendar**. Pin a small date, tomorrow’s agenda, or [Peak Seasons](docs/screenshots/0.2.10/widgets-sorbet.png) for an illustrated date that changes with the month.
 
 ## Run it on Android
 
-Peak is in development for phones running Android 8.0 or newer. It hasn’t launched on Google Play yet.
+Peak is in development for phones running Android 8.0 or newer. **Distribution is paused** while we investigate a [Play Protect warning](docs/SECURITY.md). Keep Play Protect enabled and stop if it blocks installation. Use an isolated emulator for development.
 
-Open the project folder in Android Studio, install Android SDK Platform 36, and let Gradle sync. Select **app**, choose a phone or emulator, and click **Run**.
+Open the project folder in Android Studio, install Android SDK Platform 36, and let Gradle sync. Select **app**, choose the emulator, and click **Run**.
 
 You can also build and install it from PowerShell with JDK 21 and the Android SDK set up.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb -e install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ## Your data
