@@ -1,8 +1,8 @@
 # Peak Calendar
 
-Peak is an Android calendar with a photo journal. Month shows **Today** and **Tomorrow** side by side. Prefer to start in Week or Year? Choose **Settings → Calendar → Default view**. It works offline without an account.
+Peak Calendar is an Android calendar app with a photo journal. It has all the basic calendar app features plus has other planned really cool features like the Picture Journal.
 
-| Month | Week | Year | Journal |
+| Month | Week | Year | Journal (Beta)|
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/0.2.11/month.png" alt="December with the fox and gondola above the calendar and two-day agenda" width="190"> | <img src="docs/screenshots/0.2.11/week.png" alt="Seven-day agenda with Thursday expanded" width="190"> | <img src="docs/screenshots/0.2.11/year.png" alt="Year progress, key dates and month tiles" width="190"> | <img src="docs/screenshots/0.2.5/journal.png" alt="Daily photos in the journal" width="190"> |
 
