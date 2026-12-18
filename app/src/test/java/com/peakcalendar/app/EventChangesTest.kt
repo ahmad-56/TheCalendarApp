@@ -103,6 +103,24 @@ class EventChangesTest {
         assertEquals(listOf(2, 1, 1), events.countsByDay(day, next.plusDays(1)).toList())
     }
 
+    @Test fun monthMarksUseFourAgendaColorsWithoutDroppingDuplicatesOrImportedColors() {
+        val next = day.plusDays(1)
+        val imported = 0xff2387be.toInt()
+        val trip = event.copy(id = "trip", date = day.minusYears(1), endDate = next,
+            start = null, end = null, importedColor = imported)
+        val meetings = listOf(EventColor.CORAL, EventColor.CORAL, EventColor.VIOLET, EventColor.OCEAN)
+            .mapIndexed { i, color -> event.copy(id = "e$i", start = LocalTime.of(8 + i, 0), color = color) }
+        val lateStar = event.copy(id = "star", starred = true)
+        val events = listOf(lateStar) + meetings.reversed() + trip
+        val marks = events.monthEventColors(day, next.plusDays(1))
+        assertEquals(listOf(imported, EventColor.CORAL.argb, EventColor.CORAL.argb, EventColor.VIOLET.argb),
+            marks[0].toList())
+        assertEquals(listOf(imported), marks[1].toList())
+        assertEquals(emptyList<Int>(), marks[2].toList())
+        assertEquals(6, events.countsByDay(day, day).single())
+        assertEquals(1, events.countsByDay(day, day, starredOnly = true).single())
+    }
+
     @Test fun agendaGroupsKeepEachDayInOrderAndIncludeOverlappingEvents() {
         val last = day.plusDays(6)
         val spanning = event.copy(id = "spanning", date = day.minusDays(1), endDate = day.plusDays(1))

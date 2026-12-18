@@ -171,7 +171,7 @@ class CalendarComponentsTest {
             val buttons = month.descendants().filterIsInstance<Button>()
             assertEquals(35, buttons.size)
             val first = buttons.first()
-            assertEquals(listOf(first), buttons.filter { it.paint.isUnderlineText })
+            assertFalse(buttons.any { it.paint.isUnderlineText })
             assertEquals(style.muted, first.currentTextColor)
             assertTrue(first.contentDescription.contains(instrumentation.targetContext.resources
                 .getQuantityString(R.plurals.event_count, 1, 1)))
@@ -181,37 +181,58 @@ class CalendarComponentsTest {
             val selected = buttons.single { it.isSelected }
             val size = instrumentation.targetContext.dp(48)
             val exact = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
-            selected.measure(exact, exact)
-            selected.layout(0, 0, size, size)
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            selected.draw(Canvas(bitmap))
-            assertEquals(style.highlight, bitmap.getPixel(size / 4, size / 3))
-            first.measure(exact, exact)
-            first.layout(0, 0, size, size)
-            first.draw(Canvas(bitmap))
             val pixels = IntArray(size * size)
-            bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
-            assertFalse("The date face must be free of event dots", event.displayColor in pixels)
+            val shades = EventColor.entries.map { it.argb }.toSet() + event.displayColor
+            fun marks(button: Button): List<Int> {
+                button.measure(exact, exact)
+                button.layout(0, 0, size, size)
+                bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+                button.draw(Canvas(bitmap))
+                bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+                // Count runs below the number so same-color neighboring dashes stay distinct.
+                val y = (button.baseline until size).maxBy { row ->
+                    (0 until size).count { pixels[row * size + it] in shades }
+                }
+                return (0 until size).mapNotNull { x ->
+                    val pos = y * size + x
+                    pixels[pos].takeIf { it in shades && (x == 0 || pixels[pos - 1] != it) }
+                }
+            }
+            assertTrue(marks(selected).isEmpty())
+            assertEquals(style.highlight, bitmap.getPixel(size / 4, size / 3))
+            assertEquals(listOf(event.displayColor), marks(first))
             val trip = event.copy(endDate = today)
             val meeting = event.copy(id = "meeting", date = today, endDate = today)
             month.update(CalendarPage(today), today, listOf(trip, meeting))
-            assertEquals(buttons.take(4), buttons.filter { it.paint.isUnderlineText })
+            assertEquals(buttons.take(4), buttons.filter { marks(it).isNotEmpty() })
+            assertEquals(listOf(event.displayColor, event.displayColor), marks(selected))
             assertTrue(selected.contentDescription.contains(instrumentation.targetContext.resources
                 .getQuantityString(R.plurals.event_count, 2, 2)))
             month.update(CalendarPage(today), today, listOf(meeting))
-            assertEquals(listOf(selected), buttons.filter { it.paint.isUnderlineText })
+            assertTrue(marks(first).isEmpty())
+            assertEquals(listOf(event.displayColor), marks(selected))
+            val busy = EventColor.entries.mapIndexed { index, color ->
+                meeting.copy(id = "entry-$index", color = color, importedColor = null,
+                    start = java.time.LocalTime.of(index + 9, 0), starred = index == 4)
+            }
+            month.update(CalendarPage(today), today, busy.reversed())
+            assertEquals(busy.take(4).map { it.displayColor }, marks(selected))
+            assertEquals(MonthGrid.STAR_GOLD, bitmap.getPixel(size / 4, size / 3))
+            assertTrue(selected.contentDescription.contains(month.resources.getQuantityString(R.plurals.event_count, 5, 5)))
             val star = meeting.copy(starred = true, endDate = today.plusDays(1))
             month.update(CalendarPage(today), today, listOf(star))
-            selected.draw(Canvas(bitmap))
+            assertEquals(listOf(event.displayColor), marks(selected))
             assertEquals(MonthGrid.STAR_GOLD, bitmap.getPixel(size / 4, size / 3))
             val label = instrumentation.targetContext.getString(R.string.has_starred_event)
             assertEquals(2, buttons.count { it.contentDescription.contains(label) })
             month.update(CalendarPage(today), today, listOf(meeting))
-            selected.draw(Canvas(bitmap))
+            assertEquals(listOf(event.displayColor), marks(selected))
             assertEquals(style.highlight, bitmap.getPixel(size / 4, size / 3))
-            assertTrue(selected.paint.isUnderlineText)
+            month.update(CalendarPage(today), today, listOf(meeting.copy(importedColor = null)))
+            assertEquals(listOf(EventColor.LEAF.argb), marks(selected))
             month.update(CalendarPage(today), today, emptyList())
-            assertFalse(buttons.any { it.paint.isUnderlineText })
+            assertTrue(buttons.all { marks(it).isEmpty() })
         }
     }
 

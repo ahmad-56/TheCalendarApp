@@ -47,6 +47,22 @@ internal fun List<CalendarEvent>.nextEvent(now: LocalDateTime): CalendarEvent? {
 internal fun List<CalendarEvent>.onDate(date: LocalDate) =
     filter { it.occursOn(date) }.sortedWith(agendaOrder)
 
+/** Match the agenda, keeping repeated colors separate and clipping long spans to this grid. */
+internal fun List<CalendarEvent>.monthEventColors(first: LocalDate, last: LocalDate): Array<IntArray> {
+    val start = first.toEpochDay()
+    val end = last.toEpochDay()
+    val limit = 4
+    val colors = Array((end - start + 1).toInt()) { ArrayList<Int>(limit) }
+    val visible = filter { it.date <= last && it.endDate >= first }.sortedWith(agendaOrder)
+    for (event in visible) {
+        for (day in maxOf(start, event.date.toEpochDay())..minOf(end, event.endDate.toEpochDay())) {
+            val marks = colors[(day - start).toInt()]
+            if (marks.size < limit) marks.add(event.displayColor)
+        }
+    }
+    return Array(colors.size) { colors[it].toIntArray() }
+}
+
 internal fun List<CalendarEvent>.byDay(first: LocalDate, last: LocalDate): Map<LocalDate, List<CalendarEvent>> {
     if (first == last) return mapOf(first to onDate(first))
     val days = (0L..last.toEpochDay() - first.toEpochDay()).map(first::plusDays)

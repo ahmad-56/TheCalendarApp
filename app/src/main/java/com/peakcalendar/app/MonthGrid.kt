@@ -2,6 +2,7 @@ package com.peakcalendar.app
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.LayerDrawable
@@ -35,6 +36,7 @@ internal class MonthGrid(
     private val buttons = mutableMapOf<LocalDate, DateButton>()
     private var counts = IntArray(0)
     private var stars = IntArray(0)
+    private var underlines = emptyArray<IntArray>()
     private var indexedEvents: List<CalendarEvent>? = null
     private var describedToday: LocalDate? = null
     private val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
@@ -81,6 +83,7 @@ internal class MonthGrid(
             indexedEvents = events
             counts = events.countsByDay(firstDay, lastDay)
             stars = events.countsByDay(firstDay, lastDay, starredOnly = true)
+            underlines = events.monthEventColors(firstDay, lastDay)
         }
         describedToday = today
         for ((date, button) in buttons) {
@@ -112,7 +115,7 @@ internal class MonthGrid(
                 if (button.contentDescription != description) button.contentDescription = description
             }
             button.isSelected = selected
-            button.bind(fill, ink, selected || date == today, underline = count > 0,
+            button.bind(fill, ink, selected || date == today, underlines[index],
                 selectedStar = starred && selected)
         }
     }
@@ -137,6 +140,9 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
     private var fill = palette.paper
     private var emphasized = false
     private var selectedStar = false
+    private var marks = IntArray(0)
+    private val marker = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val unit = resources.displayMetrics.density
 
     private fun face(pressed: Boolean = false, focused: Boolean = false): LayerDrawable {
         val offset = if (pressed) depth else 0
@@ -159,7 +165,7 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
         }
     }
 
-    fun bind(color: Int, ink: Int, strong: Boolean, underline: Boolean, selectedStar: Boolean) {
+    fun bind(color: Int, ink: Int, strong: Boolean, eventColors: IntArray, selectedStar: Boolean) {
         if (background !is StateListDrawable || fill != color || emphasized != strong || this.selectedStar != selectedStar) {
             this.selectedStar = selectedStar
             fill = color
@@ -172,9 +178,9 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
             }
         }
         if (currentTextColor != ink) setTextColor(ink)
-        if (paint.isUnderlineText != underline) {
-            paintFlags = if (underline) paintFlags or Paint.UNDERLINE_TEXT_FLAG
-                else paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+        if (!marks.contentEquals(eventColors)) {
+            marks = eventColors
+            invalidate()
         }
     }
 
@@ -205,7 +211,32 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
         val offset = if (isPressed) depth / 2f else -depth / 2f
         canvas.translate(offset, offset)
         super.onDraw(canvas)
+        if (marks.isNotEmpty()) drawUnderlines(canvas)
         canvas.restoreToCount(save)
+    }
+
+    private fun drawUnderlines(canvas: Canvas) {
+        val gap = 2f * unit
+        val span = minOf(width - 14f * unit, (12 + 4 * marks.size) * unit)
+        val dash = (span - gap * (marks.size - 1)) / marks.size
+        if (dash <= 0f) return
+        val radius = minOf(1.5f * unit, dash / 2f)
+        val y = minOf(baseline + 4.5f * unit, height - 10f * unit)
+        val surface = Color.luminance(fill)
+        for (i in marks.indices) {
+            val column = if (layoutDirection == LAYOUT_DIRECTION_RTL) marks.lastIndex - i else i
+            val x = (width - span) / 2f + column * (dash + gap)
+            // Outline pale imports on paper and dark colors on Midnight without changing their hue.
+            val light = Color.luminance(marks[i])
+            if (maxOf(light, surface) + .05f < 2f * (minOf(light, surface) + .05f)) {
+                val rim = .65f * unit
+                marker.color = if (surface > .18f) 0x99000000.toInt() else 0x99ffffff.toInt()
+                canvas.drawRoundRect(x - rim, y - radius - rim, x + dash + rim, y + radius + rim,
+                    radius + rim, radius + rim, marker)
+            }
+            marker.color = marks[i]
+            canvas.drawRoundRect(x, y - radius, x + dash, y + radius, radius, radius, marker)
+        }
     }
 }
 
