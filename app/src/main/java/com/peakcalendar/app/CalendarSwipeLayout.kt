@@ -17,7 +17,7 @@ internal class CalendarSwipeLayout(context: Context, attrs: AttributeSet) : Line
     var cancelPreview: (() -> Unit)? = null
     private val viewport by lazy { findViewById<View>(R.id.pages) }
     private val calendar by lazy { findViewById<View>(R.id.calendar_page) }
-    private val journal by lazy { findViewById<View>(R.id.journal_scroll) }
+    private val journal by lazy { findViewById<View>(R.id.journal_page) }
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val edge = context.dp(24)
     private val pageGap = context.dp(6)

@@ -34,7 +34,9 @@ internal class CalendarScreen(
     private val toggleJournal: () -> Unit = {}
 ) {
     private val root = host.findViewById<CalendarSwipeLayout>(R.id.outer)
-    private val head = host.findViewById<LinearLayout>(R.id.masthead)
+    private val calendarHead = host.findViewById<LinearLayout>(R.id.masthead)
+    private val pageHead = host.findViewById<LinearLayout>(R.id.page_header)
+    private val head get() = if (tab == 0) calendarHead else pageHead
     private val body = host.findViewById<LinearLayout>(R.id.calendar_content)
     private val pages = host.findViewById<FrameLayout>(R.id.pages)
     private var tab = 0
@@ -88,15 +90,14 @@ internal class CalendarScreen(
         if (Build.VERSION.SDK_INT >= 29) root.isForceDarkAllowed = false
         host.window.applyCalendarBars(colors)
         val maxWidth = if (config.screenWidthDp > 780) dp(780) else MATCH_PARENT
-        head.layoutParams.width = maxWidth
         pages.layoutParams.width = maxWidth
-        head.inset(16, 8)
         masthead()
     }
 
     fun selectTab(index: Int) {
         if (index == tab) return
         val turnPage = tab != 2 && index != 2
+        head.removeAllViews()
         tab = index
         if (index != 0) nowBar.pause()
         else if (host is MainActivity) updateUpcoming(EventStore.get(host.application).events)
@@ -260,6 +261,7 @@ internal class CalendarScreen(
     }
 
     private fun masthead() {
+        head.inset(16, 8)
         head.removeAllViews()
         root.prepareJournal = { (host as? MainActivity)?.prepareJournalSwipe() }
         root.cancelPreview = { (host as? MainActivity)?.cancelJournalSwipe() }
@@ -282,14 +284,28 @@ internal class CalendarScreen(
             }, dp(48), dp(48))
         }
         if (tab == 0) {
-            head.addView(ImageView(host).apply {
+            head.addView(row().apply {
                 background = android.graphics.drawable.InsetDrawable(
                     host.shape(colors.iconBackground, colors.controlRadius, colors.edge), dp(2))
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                setImageResource(colors.artwork)
+                inset(8, 0)
                 contentDescription = string(R.string.app_name)
                 if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-            }, dp(48), dp(48))
+                addView(ImageView(host).apply { setImageResource(colors.artwork) }, dp(32), dp(32))
+                val room = config.screenWidthDp - 32 - 4 * 48 - 6 - 2 * 8 - 32
+                if (room >= 40) {
+                    gap(3)
+                    addView(host.label(string(R.string.short_brand), 26, colors.ink, true).apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        setSingleLine()
+                        // Match the painted logo inside the 32dp icon, excluding transparent margins.
+                        val bounds = android.graphics.Rect()
+                        paint.getTextBounds(text.toString(), 0, text.length, bounds)
+                        val fitHeight = dp(19).toFloat() / bounds.height().coerceAtLeast(1)
+                        val fitWidth = dp(room - 4) / paint.measureText(text.toString())
+                        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize * minOf(fitHeight, fitWidth))
+                    })
+                }
+            }, WRAP_CONTENT, dp(48))
         } else action(R.id.page_back, R.string.back_peak, R.drawable.month_previous, colors.surface) {
             (host as? MainActivity)?.returnFromPage()
         }
@@ -461,6 +477,7 @@ internal class CalendarScreen(
 
     private fun yearGrid(year: Int, today: LocalDate, width: Int): LinearLayout {
         val grid = column()
+        val monthColors = intArrayOf(colors.cover, colors.tileOne, colors.tileTwo)
         val columns = ((width + 8) / (156 * config.fontScale.coerceAtLeast(1f) + 8)).toInt().coerceIn(1, 4)
         for (months in (1..12).chunked(columns)) {
             val tiles = row().apply { gravity = Gravity.TOP }
@@ -469,7 +486,7 @@ internal class CalendarScreen(
                 val month = YearMonth.of(year, monthNumber)
                 val name = month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
                 val tile = column().apply {
-                    background = host.panel(colors, colors.surface, colors.radius)
+                    background = host.panel(colors, monthColors[(monthNumber - 1) % monthColors.size], colors.radius)
                     setPadding(dp(7), dp(10), dp(10), dp(12))
                     contentDescription = string(R.string.open_month, name)
                     isFocusable = true
@@ -478,9 +495,9 @@ internal class CalendarScreen(
                 }
                 val current = month == YearMonth.from(today)
                 if (current) currentMonth = tile
-                tile.addView(host.label(name, 17, colors.ink, true).apply {
+                tile.addView(host.label(name, 17, if (current) colors.onHighlight else colors.ink, true).apply {
                     inset(4, 1)
-                    if (current) background = host.shape(colors.tileOne, 7)
+                    if (current) background = host.shape(colors.highlight, 7)
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
