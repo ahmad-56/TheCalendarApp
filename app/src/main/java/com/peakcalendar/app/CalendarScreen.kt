@@ -15,7 +15,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import java.text.NumberFormat
@@ -284,28 +283,8 @@ internal class CalendarScreen(
             }, dp(48), dp(48))
         }
         if (tab == 0) {
-            head.addView(row().apply {
-                background = android.graphics.drawable.InsetDrawable(
-                    host.shape(colors.iconBackground, colors.controlRadius, colors.edge), dp(2))
-                inset(8, 0)
-                contentDescription = string(R.string.app_name)
-                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-                addView(ImageView(host).apply { setImageResource(colors.artwork) }, dp(32), dp(32))
-                val room = config.screenWidthDp - 32 - 4 * 48 - 6 - 2 * 8 - 32
-                if (room >= 40) {
-                    gap(3)
-                    addView(host.label(string(R.string.short_brand), 26, colors.ink, true).apply {
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        setSingleLine()
-                        // Match the painted logo inside the 32dp icon, excluding transparent margins.
-                        val bounds = android.graphics.Rect()
-                        paint.getTextBounds(text.toString(), 0, text.length, bounds)
-                        val fitHeight = dp(19).toFloat() / bounds.height().coerceAtLeast(1)
-                        val fitWidth = dp(room - 4) / paint.measureText(text.toString())
-                        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize * minOf(fitHeight, fitWidth))
-                    })
-                }
-            }, WRAP_CONTENT, dp(48))
+            val available = config.screenWidthDp - 32 - 4 * 48 - 6
+            head.addView(PeakWordmark(host, colors), dp(available.coerceIn(48, 104)), dp(48))
         } else action(R.id.page_back, R.string.back_peak, R.drawable.month_previous, colors.surface) {
             (host as? MainActivity)?.returnFromPage()
         }
@@ -485,9 +464,9 @@ internal class CalendarScreen(
                 if (index > 0) tiles.gap(8)
                 val month = YearMonth.of(year, monthNumber)
                 val name = month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-                val tile = column().apply {
+                val tile = YearMonthTile(host).apply {
                     background = host.panel(colors, monthColors[(monthNumber - 1) % monthColors.size], colors.radius)
-                    setPadding(dp(7), dp(10), dp(10), dp(12))
+                    setPadding(dp(6), dp(8), dp(9), dp(10))
                     contentDescription = string(R.string.open_month, name)
                     isFocusable = true
                     onCalendarClick { navigate(shownPage.openMonth(month, today)) }
@@ -495,17 +474,22 @@ internal class CalendarScreen(
                 }
                 val current = month == YearMonth.from(today)
                 if (current) currentMonth = tile
-                tile.addView(host.label(name, 17, if (current) colors.onHighlight else colors.ink, true).apply {
-                    inset(4, 1)
-                    if (current) background = host.shape(colors.highlight, 7)
-                    setSingleLine()
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                tile.addView(row().apply {
+                    inset(5, 0)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    flex(host.label(name, 17, colors.ink, true).apply {
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    })
+                    if (current) {
+                        tile.isSelected = true
+                        addView(View(host).apply { background = host.shape(colors.highlight, 5) }, dp(8), dp(8))
+                    }
                 })
-                tile.gap(4)
+                tile.gap(2)
                 tile.addView(MonthPrint(host, CalendarMonth(month, weekFields), today, colors).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                })
+                }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
                 tiles.flex(tile)
             }
             repeat(columns - months.size) { tiles.gap(8); tiles.flex(Space(host)) }

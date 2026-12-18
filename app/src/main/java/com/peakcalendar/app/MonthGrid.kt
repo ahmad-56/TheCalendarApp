@@ -209,12 +209,22 @@ private class DateButton(context: Context, private val palette: CalendarStyle, p
     }
 }
 
-/** A year tile is one accessible month button with six chronological rows. */
+/** The month name gets its natural height and the dates share the remaining space. */
+internal class YearMonthTile(context: Context) : LinearLayout(context) {
+    init { orientation = VERTICAL }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val side = MeasureSpec.getSize(widthMeasureSpec)
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY))
+    }
+}
+
+/** Keep dates in chronological order and share unused space among the occupied weeks. */
 internal class MonthPrint(context: Context, calendar: CalendarMonth, private val today: LocalDate, private val colors: CalendarStyle) : View(context) {
     private val locale = resources.configuration.locales[0]
     private val headings = calendar.weekdays.map { it.getDisplayName(TextStyle.NARROW_STANDALONE, locale) }
     private val numbers = NumberFormat.getIntegerInstance(locale)
-    private val cells = calendar.yearRows
+    private val cells = calendar.yearRows.dropLastWhile { week -> week.all { it == null } }
     private val dayLabels = (0..31).map { numbers.format(it) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -222,24 +232,21 @@ internal class MonthPrint(context: Context, calendar: CalendarMonth, private val
         fontFeatureSettings = "tnum"
     }
     private val textPixels = context.label("1", 12, colors.ink).textSize
-    private val rowHeight = max(context.dp(20), ceil(textPixels * 1.5f).toInt())
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), rowHeight * (1 + cells.size))
-    }
 
     override fun onDraw(canvas: Canvas) {
         val cellWidth = width / 7f
+        val rowHeight = height.toFloat() / (1 + cells.size)
+        val size = minOf(textPixels, rowHeight * .76f, cellWidth * .68f)
         fun draw(value: String, column: Int, row: Int, current: Boolean = false, muted: Boolean = false) {
             val c = if (layoutDirection == LAYOUT_DIRECTION_RTL) 6 - column else column
             val left = c * cellWidth
-            val top = row * rowHeight.toFloat()
+            val top = row * rowHeight
             if (current) {
                 paint.color = colors.highlight
-                canvas.drawRoundRect(left, top, left + cellWidth, top + rowHeight, context.dp(5).toFloat(), context.dp(5).toFloat(), paint)
+                canvas.drawCircle(left + cellWidth / 2, top + rowHeight / 2, minOf(cellWidth, rowHeight) / 2, paint)
             }
             paint.color = when { current -> colors.onHighlight; muted -> colors.muted; else -> colors.ink }
-            paint.textSize = if (row == 0) textPixels * .85f else textPixels
+            paint.textSize = if (row == 0) size * .85f else size
             val y = top + (rowHeight - paint.ascent() - paint.descent()) / 2
             canvas.drawText(value, left + cellWidth / 2, y, paint)
         }

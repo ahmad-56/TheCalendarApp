@@ -75,7 +75,7 @@ class NavigationRegressionTest {
             scenario.onActivity { host ->
                 val root = host.findViewById<View>(R.id.outer)
                 val page = host.findViewById<View>(R.id.calendar_page)
-                val journal = host.findViewById<View>(R.id.journal_scroll)
+                val journal = host.findViewById<View>(R.id.journal_page)
                 val prefs = host.getSharedPreferences("appearance", 0)
                 val original = prefs.getBoolean("reduceMotion", false)
                 val down = SystemClock.uptimeMillis()
@@ -127,9 +127,9 @@ class NavigationRegressionTest {
             runner.waitForIdleSync()
             scenario.onActivity { host ->
                 val root = host.findViewById<View>(R.id.outer)
-                val journal = root.findViewById<TextView>(R.id.journal)
+                val journal = root.findViewById<ImageButton>(R.id.journal)
                 assertTrue(journal.isClickable && journal.isShown)
-                assertEquals(host.getString(R.string.journal), journal.text.toString())
+                assertEquals(host.getString(R.string.journal), journal.contentDescription)
                 assertTrue(root.findViewById<View>(R.id.open_search) is ImageButton)
                 assertFalse(root.descendants().filterIsInstance<TextView>().any { it.text == host.getString(R.string.nav_search) })
                 val month = root.descendants().filterIsInstance<MonthGrid>().single()
