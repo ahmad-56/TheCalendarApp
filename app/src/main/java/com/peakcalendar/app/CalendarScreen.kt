@@ -286,45 +286,28 @@ internal class CalendarScreen(
                 background = host.shape(colors.iconBackground, 10)
                 clipToOutline = true
                 setImageResource(colors.artwork)
+                contentDescription = string(R.string.app_name)
+                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             }, dp(32), dp(32))
         } else action(R.id.page_back, R.string.back_peak, R.drawable.month_previous, colors.surface) {
             (host as? MainActivity)?.returnFromPage()
         }
         head.gap(6)
-        val title = when (tab) {
-            1 -> R.string.journal
-            2 -> R.string.find_in_peak
-            else -> R.string.short_brand
-        }
-        val compact = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 390
-        val label = host.label(string(title), if (compact) 19 else 24, colors.ink, true).apply {
-            letterSpacing = -.035f
-            if (tab == 1) {
-                id = R.id.journal
-                isSelected = true
-            }
-            if (tab == 0) contentDescription = string(R.string.app_name)
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        }
-        if (tab != 1 && (narrow || config.fontScale > 1.3f)) {
+        if (tab == 0 || (tab == 2 && (narrow || config.fontScale > 1.3f))) {
             head.flex(Space(host))
-        } else head.flex(label)
-        if (tab != 1) {
-            val includeIcon = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) >= 375
-            head.addView(host.peakButton(colors, string(R.string.journal), click = toggleJournal).apply {
-                id = R.id.journal
-                typeface = host.resources.getFont(R.font.dm_sans_display)
-                textSize = 15f
-                background = android.graphics.drawable.InsetDrawable(
-                    host.ripple(colors, colors.cover, 12, colors.edge), dp(2))
-                if (includeIcon) {
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.journal_book, 0, 0, 0)
-                    compoundDrawableTintList = android.content.res.ColorStateList.valueOf(colors.ink)
-                    compoundDrawablePadding = dp(5)
+        } else {
+            val title = if (tab == 1) R.string.journal else R.string.find_in_peak
+            val compact = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 390
+            head.flex(host.label(string(title), if (compact) 19 else 24, colors.ink, true).apply {
+                letterSpacing = -.035f
+                if (tab == 1) {
+                    id = R.id.journal
+                    isSelected = true
                 }
-                inset(if (includeIcon) 12 else 10, 6)
-            }, WRAP_CONTENT, WRAP_CONTENT)
+                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+            })
         }
+        if (tab != 1) action(R.id.journal, R.string.journal, R.drawable.journal_book, colors.cover, toggleJournal)
         if (tab != 2) action(R.id.open_search, R.string.nav_search, R.drawable.search_lens, colors.tileTwo) {
             (host as? MainActivity)?.switchTab(2)
         }
@@ -332,12 +315,15 @@ internal class CalendarScreen(
             id = R.id.palette
             gravity = Gravity.CENTER
             minimumHeight = dp(48)
-            background = host.ripple(colors, android.graphics.Color.TRANSPARENT, 24)
+            background = android.graphics.drawable.InsetDrawable(
+                host.ripple(colors, colors.surface, colors.controlRadius, colors.edge), dp(2))
             contentDescription = string(R.string.palette_control, string(colors.label))
             isFocusable = true
+            tooltipText = contentDescription
+            useAgendaPress()
             onCalendarClick { paletteDialog() }
         }
-        selector.addView(PaletteMark(host, colors), dp(34), dp(34))
+        selector.addView(PaletteMark(host, colors), dp(28), dp(28))
         head.addView(selector, dp(48), dp(48))
         action(R.id.settings, R.string.settings, R.drawable.settings, colors.surface, openSettings)
     }
