@@ -77,6 +77,19 @@ class EventChangesTest {
         assertEquals(null, listOf(allDay).nextTimedStart(now, utc))
     }
 
+    @Test fun liveBannerKeepsTheFirstEventThroughMidnightAndHandsOffAtItsEnd() {
+        val zone = java.time.ZoneOffset.UTC
+        val first = event.copy(start = LocalTime.of(23, 30), endDate = day.plusDays(1), end = LocalTime.of(0, 20))
+        val second = first.copy(id = "second", start = LocalTime.of(23, 50), end = LocalTime.of(1, 0))
+        val all = listOf(second, first, first.copy(id = "without-end", end = null))
+        val start = day.atTime(first.start).toInstant(zone)
+        assertEquals(null, all.liveAt(start.minusMillis(1), zone))
+        assertEquals(first, all.liveAt(start, zone)?.event)
+        assertEquals(first, all.liveAt(start.plusSeconds(2999), zone)?.event)
+        assertEquals(second, all.liveAt(start.plusSeconds(3000), zone)?.event)
+        assertEquals(null, all.liveAt(start.plusSeconds(5400), zone))
+    }
+
     @Test fun upcomingSkipsPastStartsAndAcceptsFutureAllDayEvents() {
         val tomorrow = day.plusDays(1)
         val allDay = event.copy(id = "future", date = tomorrow, endDate = tomorrow, start = null, end = null)

@@ -1,12 +1,18 @@
 # Peak Calendar · Android release checklist
 
-The current evaluation version is **0.2.13** (version code **15**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
+The current evaluation version is **0.2.14** (version code **16**, package `com.peakcalendar.app`). Keep the package name stable and increment the integer version code for every Play upload. Use a new patch, minor or major display version for published builds. Verify the highest existing Play version code before first upload. The first release optimizes for smartphones without excluding other compatible Android devices.
 
 ## Distribution hold · 18 December 2026
 
 The tester reported “Harmful app blocked” on 0.2.13 as well. Keep the downloaded APK and existing app data intact. [Identify the exact file and investigate the warning](SECURITY.md#build-identity-and-remaining-checks) before distributing another build.
 
-## Evaluation evidence · 17 December 2026
+## Evaluation evidence · 18 December 2026
+
+### 0.2.14 · Local debug build
+
+- One scrolling row holds the reminder shortcuts. The pencil accepts whole days and weeks. Shared popups set their width before opening. The Now bar moves into the full Month banner and shows Live until the scheduled end.
+- All 45 unit tests passed. On API 37, 11 of 12 focused tests passed on the first run. The remaining screenshot test outlasted the save message. It passed after keeping the message visible longer in that test and scrolling the banner offscreen to exercise the floating controls. Debug lint reported 0 errors and 36 warnings.
+- Verified the debug APK checksum on the emulator and after an in-place USB update on a Galaxy S24 FE. The Play Protect investigation for the signed build remains open.
 
 ### 0.2.13 · Security review and signed test candidate
 

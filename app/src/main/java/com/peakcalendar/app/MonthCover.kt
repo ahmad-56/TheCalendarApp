@@ -84,6 +84,13 @@ internal class MonthCover(
         }
     }
 
+    fun setEventCoverage(fraction: Float) {
+        yearLabel.alpha = 1f - fraction
+        titleLabel.alpha = 1f - fraction
+        importantForAccessibility = if (fraction == 1f) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    }
+
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         if (isClickable) info.addAction(AccessibilityNodeInfo.AccessibilityAction(

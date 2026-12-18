@@ -41,12 +41,15 @@ internal class CalendarScreen(
     private val scroll = host.findViewById<android.widget.ScrollView>(R.id.calendar_scroll)
     private val feedback = host.findViewById<FrameLayout>(R.id.calendar_feedback)
     private var tab = 0
+    private var liveBanner: LiveEventBanner? = null
     private val locale get() = host.resources.configuration.locales[0]
     private val unitNumber = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
     private lateinit var colors: CalendarStyle
     private val nowBar = NowBar(host).also { bar ->
         val floating = host.findViewById<LinearLayout>(R.id.calendar_float)
+        floating.clipChildren = false
         floating.addView(bar)
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> bar.viewportChanged() }
         // Allow the page to pass around both chips. Reserve travel only at the end of the scroll.
         floating.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             val clearance = bottom - top
@@ -337,6 +340,7 @@ internal class CalendarScreen(
     }
 
     private fun cover(page: CalendarPage, today: LocalDate, compact: Boolean, priorProgress: Double?): FrameLayout {
+        liveBanner = null
         val shell = FrameLayout(host)
         shell.background = host.panel(colors, colors.cover, colors.radius, 4)
         shell.setPadding(dp(2), dp(2), dp(6), dp(6))
@@ -356,6 +360,13 @@ internal class CalendarScreen(
             val face = MonthCover(host, colors, page.month, unitNumber.format(page.date.year),
                 period.uppercase(locale))
             shell.addView(face, MATCH_PARENT, height)
+            if (page.month == YearMonth.from(today) && host.getSharedPreferences("appearance", 0)
+                    .getBoolean(NowBar.PREFERENCE, true)) {
+                liveBanner = LiveEventBanner(host, colors, face, scroll).also {
+                    shell.addView(it, MATCH_PARENT, height)
+                    it.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> nowBar.viewportChanged() }
+                }
+            }
             return shell
         }
         val year = page.date.year
@@ -450,7 +461,7 @@ internal class CalendarScreen(
     }
 
     fun updateUpcoming(events: List<CalendarEvent>) {
-        if (tab == 0 && ::colors.isInitialized) nowBar.bind(events, colors)
+        if (tab == 0 && ::colors.isInitialized) nowBar.bind(events, colors, liveBanner)
     }
 
     fun pauseUpcoming() = nowBar.pause()

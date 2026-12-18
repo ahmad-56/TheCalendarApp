@@ -12,6 +12,12 @@
     <item type="id" name="upcoming_events_button"/>
     <item type="id" name="tomorrow_events_button"/>
     <item type="id" name="now_bar"/>
+    <item type="id" name="live_event_banner"/>
+    <item type="id" name="live_event_status"/>
+    <string name="show_live_events">Now bar and live events</string>
+    <string name="live_event">Live</string>
+    <string name="starts_in_short">In %1$d min</string>
+    <string name="now_banner_details">%1$s · %2$s</string>
     <string name="agenda_ends_at">Ends %1$s</string>
     <string name="open_day">Nothing planned</string>
     <item type="id" name="home_agenda" />

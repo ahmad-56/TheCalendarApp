@@ -17,6 +17,9 @@ Phase A covers the main calendar through 0.2.11. Open boxes are follow-up work. 
 - [x] **Event details and reminders**. Use the end time on the last day of an overnight appointment in the day lists, sheet, evening summary and agenda widget when known. Keep the Now bar pinned to Calendar.
 - [x] **One-tap editing**. Tap the Now bar title or an event row to edit. Keep the agenda on the arrow and swipe up. Float compact Scout messages above the countdown and let the last event scroll clear.
 - [x] **Event editor**. Expand colors and calendars in place, group optional fields and add a scrolling reminder ruler. Offer a 30-minute default in onboarding and Settings.
+- [x] **Longer reminders**. Swipe one row for minute, hour, day and week presets. Tap the pencil to type a day or week count. Keep the preview and scheduled time consistent across clock changes.
+- [x] **Popup placement**. Set the width before opening so the sheet slides up without shifting sideways.
+- [x] **Live Month banner**. Carry the countdown into the full banner, show Live through the event's end, and restore the scene afterward. Keep the compact bar available offscreen. Offer an Appearance switch and respect Reduce Motion.
 - [x] **Month banners**. Give each month its own animated scene. Keep the date readable in all three themes and preserve the Journal slideshow.
 - [x] **Widgets**. Center the 1×1 and 2×2 dates, align times with tomorrow’s events, and offer a separate 4×2 seasonal banner. Test the three palettes and local month changes.
 - [ ] **Phone review**. Check the swipe with TalkBack, oversized type, gesture navigation and a populated photo library. Check scrolling with a large imported calendar. Confirm people can find the import and event creation actions on first use.

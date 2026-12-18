@@ -100,8 +100,9 @@ class DeveloperModeDialog : DialogFragment() {
 
         internal fun testEvent(title: String, calendar: PeakCalendar, now: java.time.ZonedDateTime): CalendarEvent {
             val start = now.plusMinutes(20)
+            val end = start.plusMinutes(30)
             return CalendarEvent(java.util.UUID.randomUUID().toString(), title, start.toLocalDate(),
-                start.toLocalTime(), null, calendar.color, "", calendarId = calendar.id)
+                start.toLocalTime(), end.toLocalTime(), calendar.color, "", endDate = end.toLocalDate(), calendarId = calendar.id)
         }
     }
 }

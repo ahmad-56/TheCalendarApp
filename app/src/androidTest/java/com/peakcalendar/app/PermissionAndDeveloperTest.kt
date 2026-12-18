@@ -60,7 +60,8 @@ class PermissionAndDeveloperTest {
                     host.fragmentManager.executePendingTransactions()
                     assertNull(host.fragmentManager.findFragmentByTag("settings"))
                     assertTrue(host.findViewById<View>(R.id.calendar_scroll).isShown)
-                    assertTrue(host.findViewById<View>(R.id.now_bar).isShown)
+                    assertTrue(host.findViewById<View>(R.id.now_bar).isShown ||
+                        host.findViewById<View>(R.id.live_event_banner)?.isShown == true)
                 }
                 val event = requireNotNull(created)
                 val saved = java.util.concurrent.CountDownLatch(1)
@@ -81,6 +82,7 @@ class PermissionAndDeveloperTest {
         assertTrue(start.inWindow(now.toInstant()))
         assertFalse(start.inWindow(now.toInstant().minusMillis(1)))
         assertEquals(LocalDate.of(2027, 1, 1), event.date)
+        assertEquals(start.instant.plusSeconds(1800), event.endDate.atTime(event.end).atZone(now.zone).toInstant())
         assertEquals(calendar.id, event.calendarId)
         assertTrue(event.reminders.isEmpty())
     }

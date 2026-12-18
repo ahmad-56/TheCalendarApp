@@ -289,6 +289,85 @@ class EventEditorFlowTest {
         }
     }
 
+    @Test fun liveEventFillsTheCoverUntilItEndsAndRespectsSettings() {
+        val prefs = app.getSharedPreferences("appearance", 0)
+        val initial = prefs.all[NowBar.PREFERENCE] as? Boolean
+        val motion = prefs.all["reduceMotion"] as? Boolean
+        val now = LocalDateTime.now()
+        fun event(offset: Long, duration: Long): CalendarEvent {
+            val start = now.plusMinutes(offset)
+            val end = start.plusMinutes(duration)
+            return CalendarEvent("live", "Studio check-in", start.toLocalDate(), start.toLocalTime(),
+                end.toLocalTime(), EventColor.GOLD, "", endDate = end.toLocalDate(), location = "Room 2")
+        }
+        val page = CalendarPage(now.toLocalDate())
+        lateinit var screen: CalendarScreen
+        fun status(host: MainActivity) = host.findViewById<android.widget.TextView>(R.id.live_event_status)
+        fun bar(host: MainActivity) = host.findViewById<NowBar>(R.id.now_bar)
+        fun cover(host: MainActivity) = host.findViewById<LiveEventBanner>(R.id.live_event_banner)
+        try {
+            prefs.edit().putBoolean(NowBar.PREFERENCE, true).putBoolean("reduceMotion", false).apply()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.ready()
+                scenario.onActivity { host ->
+                    host.setContentView(R.layout.calendar)
+                    screen = CalendarScreen(host, {}, {}, {}, {}, {})
+                    screen.display(page, page.date, CalendarStyle.CITRUS, listOf(event(12, 30)), WeekFields.ISO)
+                    if (host.motionAllowed()) assertTrue(bar(host).isShown)
+                }
+                val until = SystemClock.elapsedRealtime() + 11000
+                while (SystemClock.elapsedRealtime() < until) {
+                    var landed = false
+                    scenario.onActivity { landed = !bar(it).isShown && cover(it).isShown }
+                    if (landed) break
+                    SystemClock.sleep(75)
+                }
+                capture("countdown")
+                scenario.onActivity { host ->
+                    val face = host.findViewById<View>(R.id.period).parent as View
+                    assertEquals(face.width, cover(host).width)
+                    assertEquals(face.height, cover(host).height)
+                    assertFalse(bar(host).isShown)
+                    assertTrue(cover(host).isShown)
+                    assertTrue(status(host).text.startsWith("In "))
+                    assertTrue(cover(host).contentDescription.contains("Room 2"))
+                    screen.updateUpcoming(listOf(event(-5, 30)))
+                    assertEquals(host.getString(R.string.live_event), status(host).text.toString())
+                    assertTrue(cover(host).isShown)
+                }
+                capture("live")
+                scenario.onActivity { host ->
+                    val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
+                    scroll.scrollTo(0, scroll.getChildAt(0).height)
+                    if (!cover(host).inView()) assertTrue(bar(host).isShown)
+                    scroll.scrollTo(0, 0)
+                    assertTrue(cover(host).isShown)
+                    cover(host).performClick()
+                    assertEquals("live", host.editor().arguments.getString("eventId"))
+                    host.editor().dismiss()
+                    host.fragmentManager.executePendingTransactions()
+                    screen.updateUpcoming(listOf(event(-40, 30)))
+                    assertFalse(cover(host).isShown)
+                    assertFalse(bar(host).isShown)
+                    assertEquals(1f, host.findViewById<View>(R.id.period).alpha, .001f)
+                    prefs.edit().putBoolean("reduceMotion", true).apply()
+                    screen.updateUpcoming(listOf(event(5, 20)))
+                    assertTrue(cover(host).isShown)
+                    assertFalse(bar(host).isShown)
+                    prefs.edit().putBoolean(NowBar.PREFERENCE, false).apply()
+                    screen.updateUpcoming(listOf(event(5, 20)))
+                    assertFalse(cover(host).isShown)
+                    assertFalse(bar(host).isShown)
+                }
+            }
+        } finally {
+            prefs.edit().apply {
+                if (initial == null) remove(NowBar.PREFERENCE) else putBoolean(NowBar.PREFERENCE, initial)
+                if (motion == null) remove("reduceMotion") else putBoolean("reduceMotion", motion)
+            }.apply()
+        }
+    }
+
     @Test fun noticesClearTheNowBarAndUseDifferentScoutExpressions() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.ready()
@@ -304,7 +383,14 @@ class EventEditorFlowTest {
                 host.setContentView(R.layout.calendar)
                 screen = CalendarScreen(host, {}, {}, {}, {}, {})
                 screen.display(CalendarPage(now.toLocalDate()), now.toLocalDate(), CalendarStyle.CITRUS, items, WeekFields.ISO)
-                screen.showNotice(host.getString(R.string.event_saved), success = true, event = true)
+            }
+            runner.waitForIdleSync()
+            scenario.onActivity { host ->
+                // Test the floating state even if a slow screenshot spans the banner handoff.
+                val scroll = host.findViewById<ScrollView>(R.id.calendar_scroll)
+                scroll.scrollTo(0, host.dp(240))
+                screen.showNotice(host.getString(R.string.event_saved), success = true, event = true,
+                    deadline = SystemClock.elapsedRealtime() + 30_000)
             }
             capture("saved")
             fun check(host: MainActivity, saved: Boolean) {
@@ -335,7 +421,8 @@ class EventEditorFlowTest {
             scenario.onActivity { host ->
                 check(host, true)
                 host.findViewById<ScrollView>(R.id.calendar_scroll).scrollTo(0, Int.MAX_VALUE / 2)
-                screen.showNotice(host.getString(R.string.event_deleted), event = true, undo = {})
+                screen.showNotice(host.getString(R.string.event_deleted), event = true, undo = {},
+                    deadline = SystemClock.elapsedRealtime() + 30_000)
             }
             capture("deleted")
             scenario.onActivity { host ->
