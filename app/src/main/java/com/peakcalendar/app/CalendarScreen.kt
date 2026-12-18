@@ -283,12 +283,13 @@ internal class CalendarScreen(
         }
         if (tab == 0) {
             head.addView(ImageView(host).apply {
-                background = host.shape(colors.iconBackground, 10)
-                clipToOutline = true
+                background = android.graphics.drawable.InsetDrawable(
+                    host.shape(colors.iconBackground, colors.controlRadius, colors.edge), dp(2))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
                 setImageResource(colors.artwork)
                 contentDescription = string(R.string.app_name)
                 if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-            }, dp(32), dp(32))
+            }, dp(48), dp(48))
         } else action(R.id.page_back, R.string.back_peak, R.drawable.month_previous, colors.surface) {
             (host as? MainActivity)?.returnFromPage()
         }
