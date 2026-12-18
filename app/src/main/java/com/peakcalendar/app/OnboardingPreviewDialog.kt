@@ -32,6 +32,7 @@ class OnboardingPreviewDialog : DialogFragment() {
     private lateinit var first: DayOfWeek
     private lateinit var name: EditText
     private var step = Step.WELCOME
+    private var greeted = false
     private var today = LocalDate.now()
     private val tomorrow get() = today.plusDays(1)
     private var session: String? = null
@@ -52,6 +53,7 @@ class OnboardingPreviewDialog : DialogFragment() {
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         out.putString("step", step.name)
+        out.putBoolean("greeted", greeted)
         out.putInt("first", first.value)
         out.putString("name", name.text.toString())
         out.putString("session", session)
@@ -66,6 +68,7 @@ class OnboardingPreviewDialog : DialogFragment() {
         first = DayOfWeek.of((saved ?: arguments).getInt("first"))
         if (saved != null) {
             step = Step.valueOf(saved.getString("step")!!)
+            greeted = saved.getBoolean("greeted")
             session = saved.getString("session")
             uri = saved.getString("uri")?.let(Uri::parse)
             added = saved.getInt("added")
@@ -214,7 +217,8 @@ class OnboardingPreviewDialog : DialogFragment() {
                 background = host.panel(style, style.surface, 22)
                 setPadding(dp(2), dp(2), dp(5), dp(5))
                 val w = minOf(resources.configuration.screenWidthDp, 490) - 42
-                addView(OnboardingArt(host, style, fox), -1, dp(w * 206 / 364))
+                addView(OnboardingArt(host, style, fox, welcome && !greeted), -1, dp(w * 206 / 364))
+                if (welcome) greeted = true
             }, 14)
             val title = when (step) {
                 Step.WELCOME -> R.string.onboarding_intro

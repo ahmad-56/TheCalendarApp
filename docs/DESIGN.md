@@ -6,7 +6,7 @@ Peak Calendar is a local-first Android calendar. Its neobrutalist design uses th
 
 Scout is Peak’s fox mascot. The current app uses sitting, running and sleeping illustrations in the seasonal scenes and setup. Keep the yellow launcher icon and themed in-app mark.
 
-The approved character design adds a lavender neckerchief with two peaks. Keep the triangular ears, dark plum outline, angular ivory cheeks and single white-tipped tail recognizable at small sizes. The scarf and three-second welcome wave are design previews. They are absent from 0.2.13.
+The onboarding welcome illustration adds a lavender neckerchief with two peaks. Keep the triangular ears, dark plum outline, angular ivory cheeks and single white-tipped tail recognizable at small sizes. The three-second wave is in development after 0.2.13. The seasonal illustrations retain the original fox.
 
 For onboarding, play the wave once, with a blink and a delayed tail flick. Hold the final pose. Use the still artwork when motion is reduced. Keep Scout away from dates, event titles and essential controls. A decorative pose never replaces a status message.
 

@@ -1,17 +1,43 @@
 package com.peakcalendar.app
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import kotlin.math.min
 
 /** Compose the same vector layers as the December welcome illustration. */
-internal class OnboardingArt(ctx: Context, style: CalendarStyle, private val fox: Int) : View(ctx) {
+internal class OnboardingArt(ctx: Context, style: CalendarStyle, private val fox: Int,
+    private val playGreeting: Boolean) : View(ctx) {
+    private val scout = if (fox == R.drawable.banner_fox_sit) ScoutWave() else null
+    private var elapsed = 0f
+    private var wave: ValueAnimator? = null
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && scout != null && playGreeting && wave == null && context.motionAllowed()) {
+            wave = ValueAnimator.ofFloat(0f, 3000f).apply {
+                duration = 3000
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    elapsed = it.animatedFraction * 3000f
+                    invalidate()
+                }
+                start()
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        wave?.cancel()
+        super.onDetachedFromWindow()
+    }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val images = listOf(R.drawable.banner_glint, R.drawable.banner_peaks, R.drawable.banner_gondola,
         R.drawable.banner_snowfir, R.drawable.banner_snow, fox).associateWith { requireNotNull(ctx.getDrawable(it)) }
@@ -50,7 +76,7 @@ internal class OnboardingArt(ctx: Context, style: CalendarStyle, private val fox
         layer(R.drawable.banner_snowfir, 287, 107, 38)
         layer(R.drawable.banner_snow, -5, 50, 500)
         when (fox) {
-            R.drawable.banner_fox_sit -> layer(fox, 83, 91, 107)
+            R.drawable.banner_fox_sit -> scout?.draw(canvas, elapsed)
             R.drawable.banner_fox_run -> layer(fox, 94, 113, 132)
             else -> layer(fox, 95, 127, 115)
         }

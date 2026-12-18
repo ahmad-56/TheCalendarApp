@@ -1,6 +1,8 @@
 package com.peakcalendar.app
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +14,29 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @Suppress("DEPRECATION")
 class OnboardingPreviewTest {
+    @Test fun scoutWavesBlinksAndReturnsToRest() {
+        val scout = ScoutWave()
+        fun frame(ms: Float) = Bitmap.createBitmap(364, 206, Bitmap.Config.ARGB_8888).apply {
+            scout.draw(Canvas(this), ms)
+        }
+        val rest = frame(0f)
+        val wave = frame(910f)
+        val blink = frame(2210f)
+        val end = frame(3000f)
+        try {
+            assertTrue(rest.sameAs(end))
+            assertFalse(rest.sameAs(wave))
+            assertFalse(blink.sameAs(wave))
+            // The body stays planted while the paw moves.
+            assertEquals(rest.getPixel(135, 160), wave.getPixel(135, 160))
+            assertTrue((179..197).any { x ->
+                (120..145).any { y -> rest.getPixel(x, y) != wave.getPixel(x, y) }
+            })
+        } finally {
+            listOf(rest, wave, blink, end).forEach { it.recycle() }
+        }
+    }
+
     @Test fun confirmedFileImportsOnceAndPracticeDoesNotLeak() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext as android.app.Application
