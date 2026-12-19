@@ -6,6 +6,8 @@ captures/
 .cxx/
 .externalNativeBuild/
 *.apk
+# Only the verified Hack Club review build belongs at the repository root.
+!/Peak-Calendar-review.apk
 *.aab
 *.apks
 *.idsig

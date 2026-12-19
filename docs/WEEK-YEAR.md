@@ -1,6 +1,6 @@
 # Week and Year
 
-**Phase A part 2** · [Interaction checklist](../check/README.md)
+**Phase A part 2** · [Interaction checklist](CHECK.md)
 
 Choose **Settings → Calendar → Default view** to open in Month, Week or Year. Month is the initial choice. The preference takes effect on the next fresh launch. Returning to Peak or rotating a phone keeps the open tab and date. A date widget or reminder opens its own date in Month.
 

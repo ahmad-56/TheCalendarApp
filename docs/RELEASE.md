@@ -4,7 +4,7 @@ The current evaluation version is **0.2.15** (version code **17**, package `com.
 
 ## Distribution hold · 18 December 2026
 
-The tester reported “Harmful app blocked” on 0.2.13 as well. Keep the downloaded APK and existing app data intact. [Identify the exact file and investigate the warning](SECURITY.md#build-identity-and-remaining-checks) before distributing another build.
+The tester reported “Harmful app blocked” on 0.2.13 as well. Keep the downloaded APK and existing app data intact. [Identify the exact file and investigate the warning](SECURITY.md#build-identity-and-remaining-checks) before a production release. The [Hack Club APK](REVIEW.md) is for isolated emulator review only.
 
 ## Evaluation evidence · 18 December 2026
 
@@ -99,7 +99,7 @@ The tester reported “Harmful app blocked” on 0.2.13 as well. Keep the downlo
 - Passed 29 JVM unit tests and 38 Android instrumentation tests on an isolated 720 × 1600 API 37 emulator. Lint reported 0 errors and 41 warnings.
 - Tested cancellation and recreation of photo consent, independent search clearing and filter reset, star state after rotation, rapid label changes with reduced motion, and the 20-minute shortcut. The live shortcut test opens Settings from Journal, taps the button, checks the Now bar and reads the new event from SQLite. A fixed-time test crosses New Year’s midnight.
 - Visually confirmed the [Permissions panel](screenshots/0.2.4/permissions.png), a notification request and the error notice after denial. Tapping [Add event in 20 minutes](screenshots/0.2.4/developer.png) updated the [Now bar](screenshots/0.2.4/now-bar.png) and Today badge.
-- Before release, repeat the [interaction checks](../check/README.md) on physical phones. Include Android 8 photo selection, Android 12 exact alarms, Android 13+ notification denial and re-enabling, online map cancellation, large text and TalkBack.
+- Before release, repeat the [interaction checks](CHECK.md) on physical phones. Include Android 8 photo selection, Android 12 exact alarms, Android 13+ notification denial and re-enabling, online map cancellation, large text and TalkBack.
 
 ### 0.2.3 · Journal banner and agenda shortcuts
 

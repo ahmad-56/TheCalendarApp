@@ -1,11 +1,11 @@
 # Peak Calendar · Motion and interaction check
 
-Phase A covers the main calendar through 0.2.15. Open boxes are follow-up work. The [product roadmap](../docs/ROADMAP.md) tracks the broader feature plan. See [release verification](../docs/RELEASE.md) for the tested build and remaining device coverage.
+Phase A covers the main calendar through 0.2.15. Open boxes are follow-up work. The [product roadmap](ROADMAP.md) tracks the broader feature plan. See [release verification](RELEASE.md) for the tested build and remaining device coverage.
 
 ## Distribution hold · 18 December 2026
 
 - [x] Record the repeated “Harmful app blocked” warning on the signed 0.2.13 build and recheck the archived APK signatures.
-- [ ] Compare the original phone download with the archived SHA-256, investigate the classification and resolve it before distribution. See the [security review](../docs/SECURITY.md).
+- [ ] Compare the original phone download with the archived SHA-256, investigate the classification and resolve it before distribution. See the [security review](SECURITY.md).
 - [ ] Verify the resolution on a separate compatible phone with Play Protect enabled.
 
 ## Before Phase B · Finding the next action
@@ -51,7 +51,7 @@ Phase A covers the main calendar through 0.2.15. Open boxes are follow-up work. 
 
 ## Phase O · Onboarding
 
-The [first-run flow](../docs/ONBOARDING.md) is independent of Phase B. New installs start setup on launcher entry. Existing users can replay it in debug builds.
+The [first-run flow](ONBOARDING.md) is independent of Phase B. New installs start setup on launcher entry. Existing users can replay it in debug builds.
 
 - [x] **O1 · Visual review**. Preview the illustrated setup screens, tutorial and both endings in Sorbet.
 - [x] **O2 · Setup**. Connect first weekday, optional name and confirmed ICS or ZIP import. Respect skip, saved state and upgrades.
@@ -60,7 +60,7 @@ The [first-run flow](../docs/ONBOARDING.md) is independent of Phase B. New insta
 
 ## Phase B · Journal, Search, Settings and polish
 
-**On hold until requested.** The [Week and Year changes](../docs/WEEK-YEAR.md) are separate from Phase B.
+**On hold until requested.** The [Week and Year changes](WEEK-YEAR.md) are separate from Phase B.
 
 | Order when resumed | Scope |
 | --- | --- |
@@ -84,7 +84,7 @@ Preview major visual changes before implementation. Share a tested APK and updat
 
 - [ ] Exercise all flows, fix regressions and validate upgrades on the supported Android versions.
 - [ ] Complete accessibility, privacy, performance and reliability checks on physical phones.
-- [ ] Finish the [Google Play checklist](../docs/RELEASE.md) and testing tracks.
+- [ ] Finish the [Google Play checklist](RELEASE.md) and testing tracks.
 
 ## Developer experiments on hold
 

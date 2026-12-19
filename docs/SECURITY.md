@@ -4,6 +4,8 @@
 
 The signing change did not resolve the reported warning. Android's separate [update certificate check](https://developer.android.com/studio/publish/app-signing) also prevents this release from replacing a debug installation in place. Do not uninstall or clear the existing app to investigate. Neither local testing nor an emulator install establishes a false positive.
 
+The [0.2.15 Hack Club review build](REVIEW.md) is a debug APK for evaluation on an isolated emulator. The earlier warning remains unresolved. Production release is still on hold.
+
 ## What changed in 0.2.12
 
 - Compared the checked-in onboarding change at `fc41908` with `66ad9a6` and the three archived debug APKs for 0.2.10 through 0.2.12. The package, debug certificate, SDK targets, permissions and set of 1,544 classes outside Peak's namespace matched. The tutorial added no SDK or network endpoint. First-run import uses the existing system document picker.
@@ -43,4 +45,4 @@ The four archived APKs were checked again on 18 December with apksigner and aapt
 1. Preserve the original download, exact warning, Android version and transfer source privately. Compare the downloaded file with this table using SHA-256. On Windows use `Get-FileHash -LiteralPath '.\Peak-Calendar-0.2.13.apk' -Algorithm SHA256` in the folder containing the phone copy. Never substitute the locally built file for this comparison.
 2. If it differs, stop and investigate file identity and transfer history. If it matches, keep the fingerprint and check any available Play Console policy notices against that version. Investigate any specific violation before requesting a review.
 3. If a review is warranted, use the exact flagged APK with [Google Play Protect's appeal form](https://support.google.com/googleplay/android-developer/contact/protectappeals). Obtain approval before submitting anything. The form requests a hash from VirusTotal and [standard submissions](https://docs.virustotal.com/docs/how-it-works) can share files with others. Nothing has been submitted.
-4. Keep distribution paused until the finding is resolved. Verify with Play Protect on a separate compatible phone and complete the [release checks](RELEASE.md), including Play-delivered testing. Preserve the existing debug install because exports omit private data such as written notes.
+4. Keep the production release on hold until the finding is resolved. Verify with Play Protect on a separate compatible phone and complete the [release checks](RELEASE.md), including Play-delivered testing. Preserve the existing debug install because exports omit private data such as written notes.

@@ -53,7 +53,7 @@ Calendar opens first. Settings → Calendar → Default view sets the initial ta
 - The editor flows from title to calendar/color, all-day toggle, date and time pair, location, star, preparation and reminders. Disclosure reveals notes and template controls. Keep Cancel and Save reachable above the keyboard and place destructive actions away from Save.
 - Ask before opening the photo picker or requesting online map tiles. Let the system picker grant access to the chosen file. Keep notification prompts tied to a user action. Refresh permission status on return from Android settings.
 - Use one temporary notice per outcome. Confirm successful writes after persistence and report errors in the foreground. Deletion offers a timed Undo with all delivery flags intact.
-- Apply the new date, count or search text immediately. Cancel interrupted motion. Keep visual changes local to the label, field or control involved. See the [motion checklist](../check/README.md).
+- Apply the new date, count or search text immediately. Cancel interrupted motion. Keep visual changes local to the label, field or control involved. See the [motion checklist](CHECK.md).
 - Respect system animation settings and **Reduce motion**. Keep seasonal banner motion and vibration independently configurable. Pair gestures with visible alternatives. Expose selected states, accessible labels and dates in addition to color cues.
 - The optional Hijri line refers to the selected Gregorian date. Use Umm al-Qura with an adjustment from −2 to +2 days for display only.
 - Before a major visual revision, show a screenshot preview and collect design feedback. Follow implementation with actual device captures and a tested APK.
